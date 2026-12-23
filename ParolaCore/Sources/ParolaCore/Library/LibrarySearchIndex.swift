@@ -924,9 +924,7 @@ public actor LibrarySearchIndex {
         }
         guard length > 0 else { return nil }
         guard length > maxLength else { return collapsed }
-        let capped = collapsed.prefix(maxLength)
-        guard let lastSpace = capped.lastIndex(of: " ") else { return String(capped) + "…" }
-        return String(capped[..<lastSpace]) + "…"
+        return StreamingText.head(of: collapsed, maxChars: maxLength) + "…"
     }
 
     /// Writes any pending debounced snapshot to disk. Call before app termination.
@@ -1859,20 +1857,24 @@ public actor LibrarySearchIndex {
             let first = occurrences[group.range.lowerBound]
             let segmentStart = item.boundaries.isEmpty ? 0 : Int(item.boundaries[group.segment])
             let isLast = group.segment + 1 >= item.boundaries.count
-            let segmentEnd = isLast ? Int.max : Int(item.boundaries[group.segment + 1]) - 1
+            let nextStart = isLast ? Int.max : Int(item.boundaries[group.segment + 1])
             let hitEnd = first.start + first.length
             let windowStart = max(segmentStart, first.start - snippetLeadingContext)
-            let windowEnd = max(hitEnd, min(segmentEnd, hitEnd + snippetTrailingContext))
+            let windowEnd = max(hitEnd, min(nextStart, hitEnd + snippetTrailingContext))
             let lower = index(at: windowStart)
             let hitLower = index(at: first.start)
             let hitUpper = index(at: hitEnd)
-            let upper = index(at: windowEnd)
-            let aligned = alignedToWords(lower..<upper, in: body, keeping: hitLower..<hitUpper)
+            var upper = index(at: windowEnd)
+            // The body tells whether a space parts two segments: Chinese and Japanese have none, unless the entry was indexed when they did.
+            if windowEnd == nextStart, upper > hitUpper, body[body.index(before: upper)].isWhitespace { upper = body.index(before: upper) }
+            let endsSegment = windowEnd == nextStart || (windowEnd == nextStart - 1 && upper < body.endIndex && body[upper].isWhitespace)
+            let words = alignedToWords(lower..<upper, in: body, keeping: hitLower..<hitUpper)
+            let aligned = (windowStart == segmentStart ? lower : words.lowerBound)..<(endsSegment ? upper : words.upperBound)
             let alignedStart = windowStart + body.distance(from: lower, to: aligned.lowerBound)
             let text = String(body[aligned])
             let length = text.count
             let cutBefore = alignedStart > segmentStart
-            let cutAfter = isLast ? aligned.upperBound < body.endIndex : alignedStart + length < segmentEnd
+            let cutAfter = isLast ? aligned.upperBound < body.endIndex : !endsSegment && hitEnd < nextStart
             let shift = cutBefore ? 1 : 0
             var marks: [Highlight] = []
             for occurrence in occurrences[group.range] {
@@ -1989,7 +1991,7 @@ public actor LibrarySearchIndex {
         return (leading + body + trailing, mergeOverlapping(shifted))
     }
 
-    /// Pulls both cuts onto the nearest space, never past the hit itself: a snippet that starts or
+    /// Pulls both cuts onto the nearest whole word, never past the hit itself: a snippet that starts or
     /// ends mid-word reads as a typo rather than as an excerpt.
     private static func alignedToWords(
         _ window: Range<String.Index>,
@@ -2001,11 +2003,11 @@ public actor LibrarySearchIndex {
         let stopAdvancing = hit?.lowerBound ?? window.upperBound
         let stopRetreating = hit?.upperBound ?? window.lowerBound
         if lower > text.startIndex, !text[text.index(before: lower)].isWhitespace {
-            while lower < stopAdvancing, !text[lower].isWhitespace { lower = text.index(after: lower) }
+            lower = ScriptSpacing.firstCut(in: text, from: lower, before: stopAdvancing) ?? stopAdvancing
             while lower < stopAdvancing, text[lower].isWhitespace { lower = text.index(after: lower) }
         }
         if upper < text.endIndex, !text[upper].isWhitespace {
-            while upper > stopRetreating, !text[text.index(before: upper)].isWhitespace { upper = text.index(before: upper) }
+            upper = ScriptSpacing.lastCut(in: text, from: upper, after: stopRetreating) ?? stopRetreating
             while upper > stopRetreating, text[text.index(before: upper)].isWhitespace { upper = text.index(before: upper) }
         }
         return lower < upper ? lower..<upper : window

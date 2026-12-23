@@ -1,5 +1,6 @@
 import Foundation
 import os
+import ParolaCore
 
 /// `--stream`'s line on stderr: the end of the text decoded so far, drawn again in place as it grows.
 final class LiveText: Sendable {
@@ -47,10 +48,7 @@ final class LiveText: Sendable {
     static func fitted(_ text: String, width: Int) -> String {
         let flat = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let room = max(1, width - 3)
-        guard flat.count > room else { return flat }
-        let tail = flat.suffix(room)
-        guard let space = tail.firstIndex(of: " ") else { return String(tail) }
-        return String(tail[tail.index(after: space)...])
+        return StreamingText.tail(of: flat, maxChars: room)
     }
 
     static func terminalWidth() -> Int {

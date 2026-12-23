@@ -1095,10 +1095,12 @@ public actor LibraryStore {
         var boundaries: [LibrarySearchIndex.SegmentBoundary] = []
         boundaries.reserveCapacity(transcript.segments.count)
         var offset = 0
+        var last = ""
         for segment in transcript.segments {
             let trimmed = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
-            if !boundaries.isEmpty { offset += 1 }
+            offset += ScriptSpacing.separator(between: last, and: trimmed).count
+            last = trimmed
             boundaries.append(.init(textOffset: offset, seconds: segment.start))
             offset += trimmed.count
         }

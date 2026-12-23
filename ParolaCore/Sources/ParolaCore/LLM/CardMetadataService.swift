@@ -163,16 +163,8 @@ public enum CardMetadataService {
     }
 
     private static func wholeWords(_ characters: [Character], from start: Int, to end: Int) -> String {
-        var lower = start
-        var upper = end
-        if lower > 0, !characters[lower - 1].isWhitespace,
-           let space = characters[lower..<upper].firstIndex(where: \.isWhitespace) {
-            lower = space + 1
-        }
-        if upper < characters.count, !characters[upper].isWhitespace,
-           let space = characters[lower..<upper].lastIndex(where: \.isWhitespace) {
-            upper = space
-        }
+        let lower = ScriptSpacing.firstCut(in: characters, from: start, before: end) ?? start
+        let upper = ScriptSpacing.lastCut(in: characters, from: end, after: lower) ?? end
         return String(characters[lower..<upper]).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

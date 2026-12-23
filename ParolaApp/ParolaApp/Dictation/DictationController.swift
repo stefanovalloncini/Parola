@@ -79,11 +79,7 @@ final class DictationController {
 
     private static func capped(_ text: String) -> String {
         guard text.count > recentDictationCharLimit else { return text }
-        let tail = text.suffix(recentDictationCharLimit)
-        guard let wordStart = tail.firstIndex(where: { $0 == " " || $0 == "\n" }) else {
-            return String(tail)
-        }
-        return "…" + tail[tail.index(after: wordStart)...]
+        return "…" + StreamingText.tail(of: text, maxChars: recentDictationCharLimit)
     }
 
     var indicatorStyle: DictationIndicatorStyle = .nearField {
