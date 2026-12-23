@@ -295,6 +295,12 @@ struct DownloadLaneTests {
         again.cancel()
         await #expect(throws: CancellationError.self) { try await again.value }
         #expect(ran.withLock { $0.count } == 2)
+
+        let fetchedByARun = Task { try await lane.run("one", title: "One", bytes: 1, work: work("one")) }
+        await waitUntil { lane.download("one")?.state == .metered }
+        lane.letThrough(["one"])
+        try await fetchedByARun.value
+        #expect(lane.downloads.isEmpty)
     }
 
     @Test("a cancel ends one that runs, one that waits its turn and one that waits for the connection")

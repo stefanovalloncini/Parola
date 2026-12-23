@@ -9,6 +9,7 @@ extension AppModel {
             let found = await Task.detached(priority: .utility, operation: scan).value
             guard !Task.isCancelled else { return }
             self?.incompleteModels = found.incomplete
+            self?.downloadLane.letThrough(Set(found.installed.map(\.name)))
             self?.installModelList(found.listedCatalog)
         }
     }
