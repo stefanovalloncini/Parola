@@ -232,8 +232,6 @@ private actor SpokenUtterance: StreamingTranscriber {
         continuation?.finish()
     }
 
-    func currentModel() async -> String? { nil }
-
     var isListening: Bool { continuation != nil }
 
     func say(_ text: String) {
@@ -254,7 +252,6 @@ private actor MicRefused: StreamingTranscriber {
 
     func stop() async {}
     func cancel() async {}
-    func currentModel() async -> String? { nil }
 }
 
 @Suite("Dictation session")

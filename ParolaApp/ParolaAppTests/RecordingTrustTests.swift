@@ -39,7 +39,6 @@ private actor AudioOnlySession: StreamingTranscriber {
     }
     func stop() async {}
     func cancel() async {}
-    func currentModel() async -> String? { nil }
     func recordingAudioURL() async -> URL? { audio }
 }
 
@@ -56,7 +55,6 @@ private actor PausingSession: StreamingTranscriber {
     }
     func stop() async {}
     func cancel() async {}
-    func currentModel() async -> String? { nil }
     func audioWasCutShort() async -> Bool {
         reached = true
         await withCheckedContinuation { waiting = $0 }
@@ -79,7 +77,6 @@ private actor CutShortSession: StreamingTranscriber {
     }
     func stop() async {}
     func cancel() async {}
-    func currentModel() async -> String? { nil }
     func audioWasCutShort() async -> Bool { true }
 }
 

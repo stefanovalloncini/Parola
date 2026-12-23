@@ -52,7 +52,6 @@ private final class SpySession: StreamingTranscriber {
     }
     func stop() async { calls.withLock { $0.stops += 1 } }
     func cancel() async { calls.withLock { $0.cancels += 1 } }
-    func currentModel() async -> String? { nil }
 }
 
 private struct StubAudioSession: RecordingAudioSessioning {

@@ -37,7 +37,6 @@ private actor ScriptedPreviewSession: StreamingTranscriber {
         events.finish()
     }
 
-    func currentModel() async -> String? { parakeet }
 }
 
 /// A capture that meters as it starts and keeps the tee it is handed.

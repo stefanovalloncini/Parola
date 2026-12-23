@@ -48,7 +48,6 @@ private final class SpySession: StreamingTranscriber, @unchecked Sendable {
         lock.withLock { continuation }?.finish()
     }
 
-    func currentModel() async -> String? { nil }
 }
 
 @MainActor

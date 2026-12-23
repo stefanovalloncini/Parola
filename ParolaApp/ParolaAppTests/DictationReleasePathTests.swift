@@ -41,7 +41,6 @@ private final class ConfirmingSession: StreamingTranscriber, @unchecked Sendable
     }
     func stop() async { lock.withLock { continuation }?.finish() }
     func cancel() async { lock.withLock { continuation }?.finish() }
-    func currentModel() async -> String? { nil }
 }
 
 @MainActor

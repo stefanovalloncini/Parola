@@ -24,7 +24,6 @@ private actor HeldLandingSession: StreamingTranscriber {
 
     func stop() async {}
     func cancel() async {}
-    func currentModel() async -> String? { nil }
 
     func audioWasCutShort() async -> Bool {
         entered = true
@@ -58,7 +57,6 @@ private actor TrimmedAudioSession: StreamingTranscriber {
 
     func stop() async {}
     func cancel() async {}
-    func currentModel() async -> String? { nil }
 }
 
 /// Stands still: each sleep waits until the test opens its gate, and notes how long it asked for.

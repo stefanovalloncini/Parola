@@ -875,8 +875,6 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         purpose == .dictation ? RecordingScratch.dictationPrefix : "parola-recording"
     }
 
-    public func currentModel() -> String? { loadedModel }
-
     /// The take's on-disk audio: the in-flight file while recording, or the file a
     /// failure left behind. `nil` when the session doesn't persist audio.
     public func recordingAudioURL() async -> URL? {

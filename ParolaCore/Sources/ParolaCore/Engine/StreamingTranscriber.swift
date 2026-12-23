@@ -15,7 +15,6 @@ public protocol StreamingTranscriber: Sendable {
     /// Ends the take without its final decode and deletes any audio it kept: nothing is saved and
     /// no `.finished` arrives.
     func cancel() async
-    func currentModel() async -> String?
     /// Written from the capture thread as buffers arrive; a meter reads it when it draws.
     var levelMeter: LevelMeter { get }
     /// How far the session is behind the audio it heard, and whether it dropped any.

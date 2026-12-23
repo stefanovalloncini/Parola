@@ -39,7 +39,6 @@ private actor ScriptedLiveSession: StreamingTranscriber {
     }
 
     func cancel() async { events.finish() }
-    func currentModel() async -> String? { "openai_whisper-tiny" }
 }
 
 extension TranscriberMockSuites {

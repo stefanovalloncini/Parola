@@ -63,7 +63,6 @@ private final class MeteredSession: StreamingTranscriber {
 
     func stop() async {}
     func cancel() async {}
-    func currentModel() async -> String? { nil }
     func recordingAudioURL() async -> URL? { audio }
 }
 

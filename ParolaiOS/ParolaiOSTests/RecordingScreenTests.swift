@@ -48,7 +48,6 @@ private final class ProbeSession: StreamingTranscriber {
         continuation.withLock { $0?.finish() }
     }
 
-    func currentModel() async -> String? { nil }
 }
 
 @Suite("Recording screen")
