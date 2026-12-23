@@ -23651,31 +23651,31 @@
         }
       }
     },
-    "Built-in prompts are read-only. Add your own to get a new entry in the Transcript menu, and drag them to change the order.": {
+    "Your own prompts show in the Transcript menu; drag them to change the order. To change a built-in one, open it and choose Duplicate.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Integrierte Prompts sind schreibgeschützt. Eigene Prompts erscheinen als neuer Eintrag im Menü „Transkript“; ihre Reihenfolge lässt sich per Ziehen ändern."
+            "value": "Deine eigenen Prompts stehen im Menü „Transkript“; zum Ändern der Reihenfolge ziehen. Um einen integrierten zu ändern, öffne ihn und wähle „Duplizieren“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los prompts integrados son de solo lectura. Añade los tuyos para tener una opción nueva en el menú Transcripción, y arrástralos para cambiar el orden."
+            "value": "Tus prompts aparecen en el menú Transcripción; arrástralos para cambiar el orden. Para cambiar uno integrado, ábrelo y elige Duplicar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les prompts intégrés sont en lecture seule. Ajoutez les vôtres pour obtenir un nouvel élément dans le menu Transcription, et faites-les glisser pour changer l'ordre."
+            "value": "Vos prompts figurent dans le menu Transcription ; faites-les glisser pour changer l'ordre. Pour modifier un prompt intégré, ouvrez-le et choisissez Dupliquer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I prompt integrati sono di sola lettura. Aggiungi i tuoi per avere una nuova voce nel menu Trascrizione e trascinali per cambiarne l'ordine."
+            "value": "I tuoi prompt compaiono nel menu Trascrizione; trascinali per cambiare l'ordine. Per cambiarne uno integrato, aprilo e scegli Duplica."
           }
         }
       }
