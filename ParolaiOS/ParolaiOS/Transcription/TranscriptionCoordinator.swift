@@ -753,12 +753,12 @@ final class TranscriptionCoordinator {
                 activityStage = .saving
                 publishActivity(elapsed: elapsed)
                 let reason = takeFileFailure ?? FailureText.message(for: error)
-                let message = await landInterruptedTake(from: session, reason: reason, extras: takeExtras)
-                endTake(generation, outcome: message != reason ? .saved : .stopped)
-                if takeFileFailure == nil { postTakeNotice?(message) }
+                let landing = await landInterruptedTake(from: session, reason: reason, extras: takeExtras)
+                endTake(generation, outcome: landing.isSaved ? .saved : .stopped)
+                if takeFileFailure == nil { postTakeNotice?(landing.message) }
                 guard generation == recordingGeneration else { return }
                 deactivateAudioSessionIfIdle()
-                phase = .failed(message: message)
+                phase = .failed(message: landing.message)
             }
         }
     }
@@ -1167,8 +1167,7 @@ final class TranscriptionCoordinator {
                         if generation == recordingGeneration { phase = .idle }
                         return
                     }
-                    let kept = final.sourceURL == nil
-                        ? nil : String(localized: "The audio is kept, and Parola brings the recording back the next time it starts.")
+                    let kept = final.sourceURL == nil ? nil : Self.comesBack
                     let message = [fileFailure, FailureText.message(for: error), kept].compactMap(\.self).joined(separator: " ")
                     if generation == recordingGeneration { phase = .failed(message: message) }
                     postTakeNotice?(message)
@@ -1210,11 +1209,11 @@ final class TranscriptionCoordinator {
         let generation = recordingGeneration
         let extras = takeExtras
         Task {
-            let message = await landInterruptedTake(from: session, reason: reason, extras: extras)
-            endTake(take, outcome: message != reason ? .saved : .stopped)
-            postTakeNotice?(message)
-            guard message != reason, generation == recordingGeneration, takePhase == .failed(message: reason) else { return }
-            phase = .failed(message: message)
+            let landing = await landInterruptedTake(from: session, reason: reason, extras: extras)
+            endTake(take, outcome: landing.isSaved ? .saved : .stopped)
+            postTakeNotice?(landing.message)
+            guard landing.message != reason, generation == recordingGeneration, takePhase == .failed(message: reason) else { return }
+            phase = .failed(message: landing.message)
         }
     }
 
@@ -1251,8 +1250,18 @@ final class TranscriptionCoordinator {
         if let audio = audio ?? extras.checkpoint?.file { InflightRecovery.discard(audio) }
     }
 
+    /// What became of a take that broke off, worded for the person after the reason it did.
+    private struct InterruptedLanding {
+        var message: String
+        var isSaved = false
+    }
+
+    private static var comesBack: String {
+        String(localized: "The audio is kept, and Parola brings the recording back the next time it starts.")
+    }
+
     /// What a take that broke off keeps: an entry with the audio and the lines it had, or with the notes alone.
-    private func landInterruptedTake(from session: any StreamingTranscriber, reason: String, extras: TakeExtras) async -> String {
+    private func landInterruptedTake(from session: any StreamingTranscriber, reason: String, extras: TakeExtras) async -> InterruptedLanding {
         let audio = await session.recordingAudioURL()
         let bytes = audio.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize } ?? 0
         guard let audio, bytes > RecordingScratch.emptyTakeBytes else {
@@ -1264,23 +1273,23 @@ final class TranscriptionCoordinator {
         do {
             _ = try await land(await postProcessed(transcript), audio: audio, extras: extras)
         } catch {
-            return reason
+            return InterruptedLanding(message: reason + " " + Self.comesBack)
         }
         onSalvage?()
-        return reason + " The recording was saved to your library."
+        return InterruptedLanding(message: reason + " " + String(localized: "The recording was saved to your library."), isSaved: true)
     }
 
-    private func landNotesAlone(beside audio: URL?, reason: String, extras: TakeExtras) async -> String {
+    private func landNotesAlone(beside audio: URL?, reason: String, extras: TakeExtras) async -> InterruptedLanding {
         guard !extras.notes.isEmpty else {
             await extras.checkpoint?.close()
             if let audio { InflightRecovery.discard(audio) }
-            return reason
+            return InterruptedLanding(message: reason)
         }
         let nothingHeard = Transcript(segments: [], language: settings.runLanguage ?? "auto", modelName: "")
-        guard (try? await land(nothingHeard, audio: nil, extras: extras)) != nil else { return reason }
+        guard (try? await land(nothingHeard, audio: nil, extras: extras)) != nil else { return InterruptedLanding(message: reason) }
         if let audio { InflightRecovery.discard(audio) }
         onSalvage?()
-        return reason + " " + String(localized: "Your notes were saved to your library.")
+        return InterruptedLanding(message: reason + " " + String(localized: "Your notes were saved to your library."), isSaved: true)
     }
 
     /// A take started since owns the audio session; only an idle coordinator lets it go.

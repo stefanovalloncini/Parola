@@ -23977,6 +23977,35 @@
         }
       }
     },
+    "The recording was saved to your library.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme wurde in der Mediathek gesichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación se ha guardado en tu biblioteca."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'enregistrement a été sauvegardé dans votre bibliothèque."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione è stata salvata nella libreria."
+          }
+        }
+      }
+    },
     "New note": {
       "extractionState": "manual",
       "localizations": {
