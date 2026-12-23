@@ -48,6 +48,13 @@ struct BurnStyleSheet: View {
                     .tint(DS.Color.accent)
                     .axLeaf("BurnStyle.Toggle.Outline")
             }
+
+            if let note = PersonalDataHider(model).notHiddenNote {
+                SettingsWarning(note)
+                    .font(DS.Font.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("BurnStyle.Text.NotHidden")
+            }
         }
         .padding(DS.Spacing.regular)
     }

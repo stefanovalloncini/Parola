@@ -11,6 +11,7 @@ import ParolaTestSupport
 @Suite("Sheet buttons")
 struct SheetButtonsTests {
     nonisolated static let sheets = [
+        "PersonalData/PersonalDataReviewSheet",
         "Views/BurnStyleSheet",
         "Views/DuplicateImportSheet",
         "Views/Export/ExportSheet",

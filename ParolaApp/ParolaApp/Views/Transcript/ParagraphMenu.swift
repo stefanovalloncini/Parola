@@ -80,6 +80,7 @@ struct ParagraphMenu {
 
     var copyItems: [MenuActionItem] {
         let pasteboard = pasteboard
+        let model = model
         var items: [MenuActionItem] = []
         if let selected = context.selectedText {
             items.append(MenuActionItem(id: "copy", title: Text("Copy"), symbol: "doc.on.doc", leaf: "Chunk.MenuItem.Copy") {
@@ -99,7 +100,7 @@ struct ParagraphMenu {
                 id: "copy", title: isOneVoice ? Text("Copy Paragraph") : Text("Copy Turn"), symbol: "doc.on.doc",
                 leaf: "Chunk.MenuItem.CopyTurn"
             ) {
-                TranscriptPasteboard.write(turn, to: pasteboard)
+                PersonalDataHider.copy(turn, from: model, to: pasteboard)
             })
         }
         let link = host.entryID.flatMap { entryID in segment.flatMap { TranscriptPasteboard.link(entryID: entryID, seconds: $0.start) } }

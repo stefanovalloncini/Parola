@@ -42,13 +42,25 @@ enum TranscriptShareFile {
 struct LibraryEntryShareFile: Transferable {
     let title: String
     let bundleURL: URL
+    /// Set while personal data is hidden in what leaves the app.
+    var finder: PersonalDataFinder?
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .plainText) { file in
-            let text = try ParolaDocument.readPlainText(at: file.bundleURL)
-            return SentTransferredFile(
-                try TranscriptShareFile.write(title: file.title, text: text), allowAccessingOriginalFile: false
-            )
+            SentTransferredFile(try await file.write(), allowAccessingOriginalFile: false)
         }
+    }
+
+    func write() async throws -> URL {
+        let outgoing = try await Self.text(title: title, bundleURL: bundleURL, finder: finder)
+        return try TranscriptShareFile.write(title: outgoing.title, text: outgoing.text)
+    }
+
+    /// The text a row hands out, and its title.
+    static func text(title: String, bundleURL: URL, finder: PersonalDataFinder?) async throws -> (title: String, text: String) {
+        guard let finder else { return (title, try ParolaDocument.readPlainText(at: bundleURL)) }
+        let content = PersonalDataContent(transcript: try ParolaDocument.readSpokenTranscript(at: bundleURL), title: title)
+        let hidden = await finder.search(content).mask().hiding(content)
+        return (hidden.title ?? "", TranscriptParagraphRule.plainText(of: hidden.transcript))
     }
 }

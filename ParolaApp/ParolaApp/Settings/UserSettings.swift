@@ -48,6 +48,7 @@ final class UserSettings {
         case transcriptDisplayMode
         case upcomingMeetingsFromCalendar
         case userPrivacyMode
+        case hidesPersonalDataOnline
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -149,6 +150,9 @@ final class UserSettings {
         self.burnTextColorRaw = defaults.string(.burnTextColor)
         self.burnOutline = defaults.bool(.burnOutline)
         self.htmlExportThemeRaw = defaults.string(.htmlExportTheme)
+        self.hidesPersonalData = defaults.bool(.hidesPersonalData)
+        self.personalDataLeftKindsRaw = defaults.string(.personalDataLeftKinds)
+        self.personalDataWords = defaults.string(.personalDataWords)
         self.autoExportFolder = defaults.readJSON(AutoExportFolder.self, for: .autoExportFolder)
         self.autoExportRecording = defaults.bool(.autoExportRecording)
         self.autoExportSummary = defaults.bool(.autoExportSummary)
@@ -156,6 +160,7 @@ final class UserSettings {
         self.dictationHudOpacity = defaults.double(.dictationHudOpacity)
         self.lastFindQuery = defaults.string(.lastFindQuery)
         self.userPrivacyMode = defaults.bool(.userPrivacyMode)
+        self.hidesPersonalDataOnline = defaults.bool(.hidesPersonalDataOnline)
         self.pinnedModel = defaults.string(.pinnedModel)
         self.modelKeepLoadedRaw = defaults.string(.modelKeepLoaded)
         self.liveComputeUnitsRaw = defaults.string(.liveComputeUnits)
@@ -288,6 +293,29 @@ final class UserSettings {
             defaults.set(userPrivacyMode, for: .userPrivacyMode)
             report(.userPrivacyMode)
         }
+    }
+
+    // MARK: - Personal data
+
+    /// In everything that leaves the app as text: exports, copies, shares, prints and sends.
+    var hidesPersonalData: Bool = SettingKey.hidesPersonalData.defaultBool { didSet { defaults.set(hidesPersonalData, for: .hidesPersonalData) } }
+    /// The kinds left visible rather than the ones hidden, so a kind a later version finds starts hidden.
+    var personalDataLeftKindsRaw: String = SettingKey.personalDataLeftKinds.defaultString {
+        didSet { defaults.set(personalDataLeftKindsRaw, for: .personalDataLeftKinds) }
+    }
+    /// The words always hidden, as typed.
+    var personalDataWords: String = SettingKey.personalDataWords.defaultString { didSet { defaults.set(personalDataWords, for: .personalDataWords) } }
+    /// In what goes to an online AI service, whose answer gets the words back on this Mac.
+    var hidesPersonalDataOnline: Bool = SettingKey.hidesPersonalDataOnline.defaultBool {
+        didSet {
+            defaults.set(hidesPersonalDataOnline, for: .hidesPersonalDataOnline)
+            report(.hidesPersonalDataOnline)
+        }
+    }
+
+    var personalDataLeftKinds: Set<PersonalDataKind> {
+        get { Set(personalDataLeftKindsRaw.split(separator: ",").compactMap { PersonalDataKind(rawValue: String($0)) }) }
+        set { personalDataLeftKindsRaw = PersonalDataKind.choices.filter(newValue.contains).map(\.rawValue).joined(separator: ",") }
     }
 
     // MARK: - Words

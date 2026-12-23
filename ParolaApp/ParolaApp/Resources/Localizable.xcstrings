@@ -4855,6 +4855,35 @@
         }
       }
     },
+    "ADDRESS": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ADRESSE"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DIRECCIÓN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ADRESSE"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "INDIRIZZO"
+          }
+        }
+      }
+    },
     "Marks this moment in the current recording.": {
       "extractionState": "manual",
       "localizations": {
@@ -7481,6 +7510,64 @@
         }
       }
     },
+    "Hidden: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verborgen: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculto: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masqué : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascosti: %@"
+          }
+        }
+      }
+    },
+    "HIDDEN": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VERBORGEN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OCULTO"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MASQUÉ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NASCOSTO"
+          }
+        }
+      }
+    },
     "Hide Apps": {
       "extractionState": "manual",
       "localizations": {
@@ -8144,6 +8231,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nome per %@"
+          }
+        }
+      }
+    },
+    "NAME": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NAME"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOMBRE"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOM"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOME"
           }
         }
       }
@@ -11200,6 +11316,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ (non aperto)"
+          }
+        }
+      }
+    },
+    "%@ and %lld more": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ und %2$lld weitere"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ y %2$lld más"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ et %2$lld de plus"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ e altri %2$lld"
           }
         }
       }
@@ -15513,6 +15658,119 @@
         }
       }
     },
+    "%lld e-mail addresses": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld E-Mail-Adresse"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld E-Mail-Adressen"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld e-mail address"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld e-mail addresses"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld direcciones de correo"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dirección de correo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld direcciones de correo"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld adresses e-mail"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld adresse e-mail"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld adresses e-mail"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld indirizzi e-mail"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld indirizzo e-mail"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld indirizzi e-mail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld entries": {
       "extractionState": "manual",
       "localizations": {
@@ -15732,6 +15990,232 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld ore rimaste"
+          }
+        }
+      }
+    },
+    "%lld ID numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ID-Nummer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ID-Nummern"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ID number"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ID numbers"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld números de identidad"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld número de identidad"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld números de identidad"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numéros d’identité"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numéro d’identité"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numéros d’identité"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld codici personali"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld codice personale"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld codici personali"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld IBANs": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBANs"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBANs"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld IBAN"
+                }
+              }
+            }
           }
         }
       }
@@ -16183,6 +16667,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld di %lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld kinds": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$lld Arten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld de %2$lld tipos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld types sur %2$lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld tipi su %2$lld"
           }
         }
       }
@@ -17997,6 +18510,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esiste già un preset con questo nome."
+          }
+        }
+      }
+    },
+    "A project, a client, a nickname": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Projekt, ein Kunde, ein Spitzname"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un proyecto, un cliente, un apodo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un projet, un client, un surnom"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un progetto, un cliente, un soprannome"
           }
         }
       }
@@ -20857,6 +21399,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Già nella tua libreria"
+          }
+        }
+      }
+    },
+    "Also in Copy, Share, Print and Send To. Names and addresses can be missed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch beim Kopieren, Teilen, Drucken und Senden. Namen und Anschriften können übersehen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También al copiar, compartir, imprimir y enviar. Se puede escapar algún nombre o dirección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussi pour copier, partager, imprimer et envoyer. Des noms et des adresses peuvent échapper."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anche in Copia, Condividi, Stampa e Invia a. Qualche nome o indirizzo può sfuggire."
           }
         }
       }
@@ -27020,6 +27591,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cattura la tua voce mentre detti."
+          }
+        }
+      }
+    },
+    "CARD": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KARTE"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TARJETA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CARTE"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CARTA"
           }
         }
       }
@@ -36182,6 +36782,35 @@
         }
       }
     },
+    "Everything Parola finds": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles, was Parola findet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo lo que encuentre Parola"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce que Parola trouve"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutto quello che Parola trova"
+          }
+        }
+      }
+    },
     "Exact match": {
       "extractionState": "manual",
       "localizations": {
@@ -37112,6 +37741,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recupero dei sottotitoli…"
+          }
+        }
+      }
+    },
+    "File name": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateiname"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre del archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom du fichier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome del file"
           }
         }
       }
@@ -40185,6 +40843,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ho capito"
+          }
+        }
+      }
+    },
+    "ID NUMBER": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID-NUMMER"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NÚMERO DE IDENTIDAD"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NUMÉRO D’IDENTITÉ"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CODICE PERSONALE"
+          }
+        }
+      }
+    },
+    "ID and tax numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausweis- und Steuernummern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Números de identidad y fiscales"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numéros d’identité et fiscaux"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codici fiscali e d’identità"
+          }
+        }
+      }
+    },
+    "IBANs": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBANs"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBAN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBAN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBAN"
+          }
+        }
+      }
+    },
+    "IBAN": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBAN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBAN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBAN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IBAN"
           }
         }
       }
@@ -44689,6 +45463,35 @@
         }
       }
     },
+    "Looking for personal data…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönliche Daten werden gesucht…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando datos personales…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de données personnelles…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerco i dati personali…"
+          }
+        }
+      }
+    },
     "Once a day, in the background.": {
       "extractionState": "manual",
       "localizations": {
@@ -47318,6 +48121,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nome già usato"
+          }
+        }
+      }
+    },
+    "Names and street addresses can be missed. Read the text before you pass it on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen und Anschriften können übersehen werden. Lies den Text, bevor du ihn weitergibst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se puede escapar algún nombre o dirección. Lee el texto antes de pasarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des noms et des adresses peuvent échapper. Relisez le texte avant de le transmettre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualche nome o indirizzo può sfuggire. Rileggi il testo prima di passarlo ad altri."
+          }
+        }
+      }
+    },
+    "Names": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noms"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomi"
           }
         }
       }
@@ -50163,6 +51024,35 @@
         }
       }
     },
+    "Nothing found to hide": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts zu verbergen gefunden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nada que ocultar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à masquer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niente da nascondere"
+          }
+        }
+      }
+    },
     "Nothing has been recorded yet.": {
       "extractionState": "manual",
       "localizations": {
@@ -52219,6 +53109,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "IN PAUSA"
+          }
+        }
+      }
+    },
+    "Payment cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zahlungskarten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarjetas de pago"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes de paiement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carte di pagamento"
           }
         }
       }
@@ -55745,6 +56664,35 @@
         }
       }
     },
+    "Put a comma between two words. They are hidden as [HIDDEN], in capitals or not.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenne zwei Wörter mit einem Komma. Sie werden als [VERBORGEN] ausgegeben, groß- oder kleingeschrieben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separa las palabras con una coma. Se ocultan como [OCULTO], en mayúsculas o en minúsculas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Séparez les mots par une virgule. Ils deviennent [MASQUÉ], en majuscules ou non."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metti una virgola tra una parola e l’altra. Diventano [NASCOSTO], in maiuscolo o in minuscolo."
+          }
+        }
+      }
+    },
     "Press to start and stop": {
       "extractionState": "manual",
       "localizations": {
@@ -58693,6 +59641,93 @@
         }
       }
     },
+    "Replaces names, phone numbers and the like in exports, Copy, Share, Print and Send To. Your library keeps every word.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzt Namen, Telefonnummern und Ähnliches beim Exportieren, Kopieren, Teilen, Drucken und Senden. Deine Mediathek behält jedes Wort."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye nombres, teléfonos y datos parecidos al exportar, copiar, compartir, imprimir y enviar. Tu biblioteca conserva todas las palabras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace les noms, les numéros de téléphone et autres quand vous exportez, copiez, partagez, imprimez ou envoyez. Votre bibliothèque garde tous les mots."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisce nomi, numeri di telefono e simili quando esporti, copi, condividi, stampi o invii. La libreria tiene ogni parola."
+          }
+        }
+      }
+    },
+    "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Names and addresses can be missed. Choose what to hide in Export Presets.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzt Namen, Nummern und Adressen, bevor der Text hinausgeht, und setzt sie auf diesem Mac wieder in die Antwort ein. Namen und Anschriften können übersehen werden. Was verborgen wird, wählst du unter „Exportvorgaben“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Se puede escapar algún nombre o dirección. Elige qué ocultar en «Preajustes de exportación»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace les noms, les numéros et les adresses avant l’envoi du texte, puis les remet dans la réponse sur ce Mac. Des noms et des adresses peuvent échapper. Choisissez ce qu’il faut masquer dans « Préréglages d'exportation »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisce nomi, numeri e indirizzi prima che il testo esca, e li rimette nella risposta su questo Mac. Qualche nome o indirizzo può sfuggire. Scegli cosa nascondere in «Preset di esportazione»."
+          }
+        }
+      }
+    },
+    "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Names and addresses can be missed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzt Namen, Nummern und Adressen, bevor der Text hinausgeht, und setzt sie auf diesem Mac wieder in die Antwort ein. Namen und Anschriften können übersehen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Se puede escapar algún nombre o dirección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace les noms, les numéros et les adresses avant l’envoi du texte, puis les remet dans la réponse sur ce Mac. Des noms et des adresses peuvent échapper."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisce nomi, numeri e indirizzi prima che il testo esca, e li rimette nella risposta su questo Mac. Qualche nome o indirizzo può sfuggire."
+          }
+        }
+      }
+    },
     "Used instead of Parola's own for the one-line summary.": {
       "extractionState": "manual",
       "localizations": {
@@ -61061,6 +62096,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerca speaker…"
+          }
+        }
+      }
+    },
+    "See what was found, and leave some of it as it is": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansehen, was gefunden wurde, und einiges davon stehen lassen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver lo que se ha encontrado y dejar algo como está"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir ce qui a été trouvé et en laisser une partie telle quelle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda cosa è stato trovato e lascia qualcosa com’è"
           }
         }
       }
@@ -65926,6 +66990,35 @@
         }
       }
     },
+    "Street addresses": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anschriften"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direcciones postales"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresses postales"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indirizzi di casa e d’ufficio"
+          }
+        }
+      }
+    },
     "Also takes out “I mean”: “Monday, I mean, Tuesday” becomes “Monday, Tuesday”.": {
       "extractionState": "manual",
       "localizations": {
@@ -68248,6 +69341,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sei tu"
+          }
+        }
+      }
+    },
+    "This Mac can't look up names in this language, so more can be missed. Read the text before you pass it on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Mac kann in dieser Sprache keine Namen nachschlagen, es kann also mehr übersehen werden. Lies den Text, bevor du ihn weitergibst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac no puede buscar nombres en este idioma, así que se pueden escapar más. Lee el texto antes de pasarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Mac ne peut pas rechercher les noms dans cette langue : davantage peuvent échapper. Relisez le texte avant de le transmettre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo Mac non può cercare i nomi in questa lingua, quindi ne possono sfuggire di più. Rileggi il testo prima di passarlo ad altri."
           }
         }
       }
@@ -77576,6 +78698,232 @@
         }
       }
     },
+    "%lld payment cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Zahlungskarte"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Zahlungskarten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld payment card"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld payment cards"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tarjetas de pago"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tarjeta de pago"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tarjetas de pago"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cartes de paiement"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld carte de paiement"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cartes de paiement"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld carte di pagamento"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld carta di pagamento"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld carte di pagamento"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of your words": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld deiner Wörter"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld deiner Wörter"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of your words"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of your words"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de tus palabras"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de tus palabras"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de tus palabras"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de vos mots"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de vos mots"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de vos mots"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld delle tue parole"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld delle tue parole"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld delle tue parole"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld people": {
       "extractionState": "manual",
       "localizations": {
@@ -78091,6 +79439,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Servizio cloud non supportato: %@."
+          }
+        }
+      }
+    },
+    "Untick it to leave it as it is in this export": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Häkchen entfernen, damit es in diesem Export stehen bleibt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desmárcalo para dejarlo como está en esta exportación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décochez pour le laisser tel quel dans cet export"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Togli la spunta per lasciarlo com’è in questa esportazione"
           }
         }
       }
@@ -81233,6 +82610,35 @@
         }
       }
     },
+    "Words to always hide": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immer zu verbergende Wörter"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palabras que ocultar siempre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots à toujours masquer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parole da nascondere sempre"
+          }
+        }
+      }
+    },
     "Works with the catch hooks in Zapier, Make and n8n, or any server that takes a JSON POST.": {
       "extractionState": "manual",
       "localizations": {
@@ -82074,6 +83480,35 @@
         }
       }
     },
+    "Your organization hides personal data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Organisation verbirgt persönliche Daten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu organización oculta los datos personales."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre organisation masque les données personnelles."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua organizzazione nasconde i dati personali."
+          }
+        }
+      }
+    },
     "Your organization keeps AI on this Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -82157,6 +83592,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "La trascrizione appare qui mentre parli"
+          }
+        }
+      }
+    },
+    "Your words": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Wörter"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus palabras"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos mots"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le tue parole"
           }
         }
       }
@@ -82476,6 +83940,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "entro %@"
+          }
+        }
+      }
+    },
+    "E-mail addresses": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Adressen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direcciones de correo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresses e-mail"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indirizzi e-mail"
+          }
+        }
+      }
+    },
+    "E-MAIL": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-MAIL"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CORREO"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-MAIL"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-MAIL"
           }
         }
       }
@@ -83930,6 +85452,122 @@
         }
       }
     },
+    "Personal data isn't hidden in this file: it carries the recording or the whole transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Datei werden persönliche Daten nicht verborgen: Sie enthält die Aufnahme oder das ganze Transkript."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En este archivo no se ocultan los datos personales: lleva la grabación o la transcripción completa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les données personnelles ne sont pas masquées dans ce fichier : il contient l’enregistrement ou toute la transcription."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In questo file i dati personali non vengono nascosti: contiene la registrazione o tutta la trascrizione."
+          }
+        }
+      }
+    },
+    "Personal data is hidden in the presets and the summary. The recording and the Parola document keep every word.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In den Vorgaben und der Zusammenfassung werden persönliche Daten verborgen. Die Aufnahme und das Parola-Dokument behalten jedes Wort."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los datos personales se ocultan en los preajustes y en el resumen. La grabación y el documento de Parola conservan todas las palabras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les données personnelles sont masquées dans les préréglages et le résumé. L’enregistrement et le document Parola gardent tous les mots."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dati personali vengono nascosti nei preset e nel riassunto. La registrazione e il documento Parola tengono ogni parola."
+          }
+        }
+      }
+    },
+    "Personal Data": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönliche Daten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos personales"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données personnelles"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dati personali"
+          }
+        }
+      }
+    },
+    "Personal data": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönliche Daten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos personales"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Données personnelles"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dati personali"
+          }
+        }
+      }
+    },
     "Also in the menu of the reading controls.": {
       "extractionState": "manual",
       "localizations": {
@@ -84361,6 +85999,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tutte le frasi suggerite sono già nell'elenco."
+          }
+        }
+      }
+    },
+    "Phone numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefonnummern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Números de teléfono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numéros de téléphone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numeri di telefono"
+          }
+        }
+      }
+    },
+    "PHONE": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TELEFON"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TELÉFONO"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TÉLÉPHONE"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TELEFONO"
           }
         }
       }
@@ -88879,6 +90575,35 @@
         }
       }
     },
+    "Review…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfen…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rivedi…"
+          }
+        }
+      }
+    },
     "Revoke": {
       "extractionState": "manual",
       "localizations": {
@@ -89818,6 +91543,119 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld file non sono stati trascritti."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld names": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Name"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Namen"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld name"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld names"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nombres"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nombre"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nombres"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld noms"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nom"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld noms"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nomi"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nome"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nomi"
                 }
               }
             }
@@ -91468,6 +93306,119 @@
         }
       }
     },
+    "%lld street addresses": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Anschrift"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Anschriften"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld street address"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld street addresses"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld direcciones postales"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dirección postal"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld direcciones postales"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld adresses postales"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld adresse postale"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld adresses postales"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld indirizzi"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld indirizzo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld indirizzi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld subtitle files to import": {
       "extractionState": "manual",
       "localizations": {
@@ -91522,6 +93473,119 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 progetto da aprire"
+          }
+        }
+      }
+    },
+    "%lld phone numbers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Telefonnummer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Telefonnummern"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld phone number"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld phone numbers"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld teléfonos"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld teléfono"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld teléfonos"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numéros de téléphone"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numéro de téléphone"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numéros de téléphone"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numeri di telefono"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numero di telefono"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld numeri di telefono"
+                }
+              }
+            }
           }
         }
       }
@@ -99991,6 +102055,64 @@
         }
       }
     },
+    "Hide personal data from online services": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönliche Daten vor Onlinediensten verbergen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar los datos personales a los servicios en línea"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les données personnelles aux services en ligne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi i dati personali ai servizi online"
+          }
+        }
+      }
+    },
+    "Hide personal data": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönliche Daten verbergen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar datos personales"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer les données personnelles"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi i dati personali"
+          }
+        }
+      }
+    },
     "Hide Recording Pill": {
       "extractionState": "manual",
       "localizations": {
@@ -103690,6 +105812,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendario"
+          }
+        }
+      }
+    },
+    "Translation, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übersetzung, %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traducción, %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduction, %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduzione, %@"
           }
         }
       }
@@ -112988,6 +115139,35 @@
         }
       }
     },
+    "What to hide": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was verborgen wird"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué ocultar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qu’il faut masquer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cosa nascondere"
+          }
+        }
+      }
+    },
     "What was decided in “%@”?": {
       "extractionState": "manual",
       "localizations": {
@@ -114782,6 +116962,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiunge una nota a una cartella di Apple Notes."
+          }
+        }
+      }
+    },
+    "Parola looks on this Mac only. Names and street addresses can be missed, so read the text before you pass it on. Words you select and copy yourself, audio, videos, Parola documents, the command line tool and connected programs aren't covered.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sucht nur auf diesem Mac. Namen und Anschriften können übersehen werden, lies den Text also, bevor du ihn weitergibst. Nicht abgedeckt sind Wörter, die du selbst auswählst und kopierst, Audio, Videos, Parola-Dokumente, das Befehlszeilenprogramm und verbundene Programme."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola busca solo en este Mac. Se puede escapar algún nombre o dirección, así que lee el texto antes de pasarlo. No incluye las palabras que seleccionas y copias tú, el audio, los vídeos, los documentos de Parola, la herramienta de línea de comandos ni los programas conectados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola cherche uniquement sur ce Mac. Des noms et des adresses peuvent échapper : relisez le texte avant de le transmettre. Les mots que vous sélectionnez et copiez vous-même, l’audio, les vidéos, les documents Parola, l’outil en ligne de commande et les programmes connectés ne sont pas concernés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola cerca solo su questo Mac. Qualche nome o indirizzo può sfuggire, quindi rileggi il testo prima di passarlo ad altri. Restano fuori le parole che selezioni e copi tu, l’audio, i video, i documenti Parola, lo strumento da riga di comando e i programmi collegati."
           }
         }
       }

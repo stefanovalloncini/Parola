@@ -8,6 +8,8 @@ struct ExportSheet: View {
     @State private var copied = false
     @State private var copiedReset: Task<Void, Never>?
     @State private var takeNotes: [TakeNote]?
+    @State private var personalData = PersonalDataReview()
+    @State private var reviewsPersonalData = false
 
     var body: some View {
         SheetFrame(
@@ -19,7 +21,9 @@ struct ExportSheet: View {
         .sheetSize(width: 760, minHeight: 460, maxHeight: 620)
         .footerHasCancel()
         .task { takeNotes = await model.storedTakeNotes(of: model.selectedEntryID) }
+        .task(id: personalDataKey) { await personalData.search(for: personalDataKey, with: hider.finder) }
         .onDisappear { copiedReset?.cancel() }
+        .sheet(isPresented: $reviewsPersonalData) { PersonalDataReviewSheet(review: personalData) }
         .alert("Save as Preset", isPresented: $namingPreset) {
             TextField("Preset name", text: $presetName)
                 .axLeaf("Export.TextField.PresetName")
@@ -48,6 +52,21 @@ struct ExportSheet: View {
         return titled
     }
 
+    private var hider: PersonalDataHider { PersonalDataHider(model) }
+
+    /// What the search reads; nil while nothing is to be hidden.
+    private var personalDataKey: PersonalDataReview.Key? {
+        guard hider.isOn, let transcript = model.exportSource(for: spec), let takeNotes else { return nil }
+        var titled = ExportSpec.standard(for: spec.format)
+        titled.options.content = spec.options.content
+        titled.options.favoritesOnly = spec.options.favoritesOnly
+        titled.options.documentTitle = model.currentTranscriptTitle
+        titled.options.takeNotes = takeNotes
+        return PersonalDataReview.Key(
+            spec: titled, transcript: transcript, words: model.settings.personalDataWords, leftKinds: model.settings.personalDataLeftKindsRaw
+        )
+    }
+
     private var contentBody: some View {
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
@@ -64,7 +83,13 @@ struct ExportSheet: View {
             Divider()
 
             Group {
-                if let transcript = model.exportSource(for: spec) {
+                if hider.isOn, model.hasTranscript {
+                    if let copy = personalData.copy {
+                        ExportPreview(spec: copy.titling(spec), transcript: copy.transcript, revision: copy.revision)
+                    } else {
+                        InlineEmptyText("Looking for personal data…")
+                    }
+                } else if let transcript = model.exportSource(for: spec) {
                     ExportPreview(spec: previewSpec, transcript: transcript)
                 } else {
                     InlineEmptyText("No transcript loaded")
@@ -117,6 +142,35 @@ struct ExportSheet: View {
             ForEach(spec.format.optionFields) { field in
                 optionRow(field)
             }
+            personalDataRow
+        }
+    }
+
+    /// The app's one switch, here because the review is.
+    @ViewBuilder
+    private var personalDataRow: some View {
+        @Bindable var settings = model.settings
+        Toggle(isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData) {
+            ExportOptionLabel(title: "Hide personal data", detail: "Also in Copy, Share, Print and Send To. Names and addresses can be missed.")
+        }
+        .toggleStyle(.checkbox)
+        .disabled(hider.isManaged)
+        .axLeaf("Export.Toggle.HidePersonalData")
+        if hider.isOn {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
+                Text(verbatim: personalData.count.map { PersonalDataText.found($0) } ?? String(localized: "Looking for personal data…"))
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("Export.Text.PersonalDataFound")
+                Spacer(minLength: DS.Spacing.small)
+                Button("Review…") { reviewsPersonalData = true }
+                    .sheetButton()
+                    .disabled(personalData.count == nil)
+                    .help("See what was found, and leave some of it as it is")
+                    .axLeaf("Export.Button.ReviewPersonalData")
+            }
+            .padding(.leading, DS.Spacing.large)
         }
     }
 
@@ -262,7 +316,7 @@ struct ExportSheet: View {
                 .keyboardShortcut(.cancelAction)
                 .axLeaf("Export.Button.Close")
 
-            Button("Export…") { model.exportFromSheet() }
+            Button("Export…") { model.exportFromSheet(leaving: personalData.left) }
                 .sheetPrimaryAction()
                 .keyboardShortcut(.defaultAction)
                 .disabled(!model.hasTranscript)
@@ -272,7 +326,7 @@ struct ExportSheet: View {
 
     private func copyToClipboard() {
         Task {
-            if await model.copyExportToPasteboard(pasteboard: .general)?.value == true { showCopied() }
+            if await model.copyExportToPasteboard(pasteboard: .general, leaving: personalData.left)?.value == true { showCopied() }
         }
     }
 

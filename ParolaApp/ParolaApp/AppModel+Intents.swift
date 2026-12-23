@@ -74,7 +74,8 @@ extension AppModel {
         IntentPerformers.library.withLock { $0 = library }
         IntentPerformers.transcribeFile = { [weak self] url, request in
             guard let self else { throw IntentActionError.cancelled }
-            return try await self.transcribeFileFromIntent(url, request: request)
+            let text = try await self.transcribeFileFromIntent(url, request: request)
+            return await PersonalDataHider(self).outgoing(text: text).text
         }
         IntentPerformers.installedModels = { [weak self] in
             self?.availableModels.filter(\.isInstalled).map(\.name) ?? []
@@ -85,15 +86,20 @@ extension AppModel {
         }
         IntentPerformers.stopRecording = { [weak self] in
             guard let self else { throw IntentActionError.cancelled }
-            return try await self.stopRecordingFromIntent()
+            let text = try await self.stopRecordingFromIntent()
+            return await PersonalDataHider(self).outgoing(text: text).text
         }
         IntentPerformers.openLatest = { [weak self] in
             guard let self else { throw IntentActionError.cancelled }
-            return try await self.openLatestFromIntent()
+            let text = try await self.openLatestFromIntent()
+            return await PersonalDataHider(self).outgoing(text: text).text
         }
         IntentPerformers.openEntry = { [weak self] id in
             guard let self else { throw IntentActionError.cancelled }
             _ = try await self.openEntryForIntent(id)
+        }
+        IntentPerformers.personalDataFinder = { [weak self] in
+            self.flatMap { PersonalDataHider($0).finder }
         }
         IntentPerformers.exportSpec = { [weak self] format in
             self?.exportSpec(for: format) ?? ExportSpec.standard(for: format)

@@ -52,7 +52,8 @@ extension AppModel {
         let types = UTType(filenameExtension: fileExtension).map { [$0] } ?? []
         Task { [weak self] in
             guard let self, let url = await filePicker.chooseSaveDestination(
-                suggestedName: fileExtension.isEmpty ? name : "\(name).\(fileExtension)", allowedTypes: types
+                suggestedName: fileExtension.isEmpty ? name : "\(name).\(fileExtension)", allowedTypes: types,
+                message: PersonalDataHider(self).notHiddenNote
             ) else { return }
             do {
                 try await exportAudio(of: id, to: url)

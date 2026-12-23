@@ -171,8 +171,7 @@ struct ActionItemActions: View {
                 .axLeaf("ActionItems.Button.Reextract")
         }
         Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(OverviewActionItems.copyText(model), forType: .string)
+            PersonalDataHider.copy(OverviewActionItems.copyText(model), from: model)
         } label: {
             Label("Copy", systemImage: "doc.on.doc")
         }

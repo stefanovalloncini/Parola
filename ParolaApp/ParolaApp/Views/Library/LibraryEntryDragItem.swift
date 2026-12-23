@@ -35,34 +35,39 @@ enum RowDrag {
     }
 }
 
-/// A library row dragged out of the window: a copy of its document under its title, or its text for a text target.
+/// A library row dragged out of the window: a copy of its document under its title, or its text for a text target. While personal data is
+/// hidden only the text goes, since the document holds the whole transcript and its audio.
 struct LibraryEntryDragItem: Transferable, Identifiable {
     let id: LibraryEntry.ID
     let title: String
     let bundleURL: URL
+    var finder: PersonalDataFinder?
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .parolaDocument) { item in
             SentTransferredFile(try item.writeCopy(), allowAccessingOriginalFile: false)
         }
         .suggestedFileName { $0.fileName }
+        .exportingCondition { $0.finder == nil }
         DataRepresentation(exportedContentType: .utf8PlainText) { item in
-            Data(try ParolaDocument.readPlainText(at: item.bundleURL).utf8)
+            Data(try await LibraryEntryShareFile.text(title: item.title, bundleURL: item.bundleURL, finder: item.finder).text.utf8)
         }
         DataRepresentation(exportedContentType: .parolaRowDrag) { item in Data(item.id.utf8) }
     }
 
-    init(id: LibraryEntry.ID, title: String, bundleURL: URL) {
+    init(id: LibraryEntry.ID, title: String, bundleURL: URL, finder: PersonalDataFinder? = nil) {
         self.id = id
         self.title = title
         self.bundleURL = bundleURL
+        self.finder = finder
     }
 
-    init(entry: LibraryEntry, showsAITitle: Bool) {
+    init(entry: LibraryEntry, showsAITitle: Bool, finder: PersonalDataFinder? = nil) {
         self.init(
             id: entry.id,
             title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle),
-            bundleURL: entry.bundleURL
+            bundleURL: entry.bundleURL,
+            finder: finder
         )
     }
 

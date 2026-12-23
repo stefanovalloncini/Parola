@@ -58,11 +58,12 @@ struct SettingsTableTests {
         "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates", "cloudTranscriptionService",
         "ignoredSegmentRules", "findReplaceRules",
         "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
+        "hidesPersonalData", "personalDataLeftKinds", "personalDataWords",
         "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
         "batchExportFormatOptions",
         "autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary", "autoExportDocument",
         "destinations",
-        "aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode",
+        "aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode", "hidesPersonalDataOnline",
         "automationBridgeEnabled",
         "sparkleAutomatic", "SUAutomaticallyUpdate",
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
@@ -138,7 +139,10 @@ struct SettingsTableTests {
             "whisperChunksAtPauses", "whisperTemperature", "whisperSamplingCandidates", "cloudTranscriptionService",
         ],
         .ignoredSegments: ["ignoredSegmentRules"],
-        .exportFormats: ["exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
+        .exportFormats: [
+            "exportPresets", "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme",
+            "hidesPersonalData", "personalDataLeftKinds", "personalDataWords",
+        ],
         .batchExport: [
             "batchExportPresets", "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps",
             "batchExportFormatOptions",
@@ -146,7 +150,7 @@ struct SettingsTableTests {
         .autoExport: ["autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary", "autoExportDocument"],
         .sendTo: ["destinations"],
         .integrations: [],
-        .aiServices: ["aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"],
+        .aiServices: ["aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode", "hidesPersonalDataOnline"],
         .prompts: [],
         .automation: ["automationBridgeEnabled"],
         .updates: ["sparkleAutomatic", "SUAutomaticallyUpdate"],
@@ -168,10 +172,12 @@ struct SettingsTableTests {
         .snippets: [],
         .words: ["dictationCorrectionsEnabled", "learnsFromFixes"],
         .translation: ["translate", "translationSideBySide", "autoTranslate", "autoTranslateTarget", "autoTranslateTakes", "autoTranslateEngine"],
-        .exportFormats: ["subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme"],
+        .exportFormats: [
+            "subtitleCaptionLength", "markdownTimestamps", "txtExportTimestamps", "htmlExportTheme", "hidesPersonalData", "personalDataLeftKinds",
+        ],
         .autoExport: ["autoExportRecording", "autoExportSummary", "autoExportDocument"],
         .sendTo: [],
-        .aiServices: ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode"],
+        .aiServices: ["languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode", "hidesPersonalDataOnline"],
     ]
 
     private static let unscopedKeys = [
@@ -227,8 +233,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 206)
-        #expect(expected.count == 193)
+        #expect(Self.tableKeys.count == 210)
+        #expect(expected.count == 197)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -365,6 +371,10 @@ struct SettingsTableTests {
             "markdownTimestamps": .bool(false),
             "txtExportTimestamps": .bool(false),
             "htmlExportTheme": .string("light"),
+            "hidesPersonalData": .bool(false),
+            "personalDataLeftKinds": .string(""),
+            "personalDataWords": .string(""),
+            "hidesPersonalDataOnline": .bool(false),
             "autoExportRecording": .bool(false),
             "autoExportSummary": .bool(false),
             "autoExportDocument": .bool(false),

@@ -70,6 +70,8 @@ struct ExportNotice: Equatable, Identifiable {
     var whileTakeRuns = false
     /// The entry a failed export was of: its buttons act on the open transcript, so opening another one clears it.
     var entryID: LibraryEntry.ID?
+    /// A second line, for a notice without failures.
+    var detail: String?
 
     var succeeded: Bool { tone == .success }
     /// The take a notice is about, or its buttons act on; the notice lasts only as long as that take's session.

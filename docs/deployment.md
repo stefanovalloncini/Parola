@@ -30,6 +30,8 @@ governs every frontend.
 | `requireEnglishOnly` | bool | Forces English transcription. |
 | `aiServices` | array of dicts | AI services set up for everyone, listed first in Settings → AI Services. See below. |
 | `disableCloudTranscription` | bool | Keeps every file's audio on the Mac: no online service is offered for transcription, and one picked before falls back to the on-device model with a line saying why. `disableCloudLLM`, or an `allowedEngines` list without `cloud`, does the same. |
+| `hidePersonalData` | bool | Hides every kind of personal data Parola finds in exports, copies, shares, prints and Send To, whatever the person's own switch says. Names and street addresses can be missed. Audio, videos, `.parola` files, the `parola` CLI and the MCP server are not covered. |
+| `hidePersonalDataFromOnlineAI` | bool | Does the same in the text sent to online AI services; the answer gets the words back on the Mac. |
 
 Legacy booleans intersect with `enabledFeatures`; the most restrictive
 combination wins.

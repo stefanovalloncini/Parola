@@ -207,8 +207,7 @@ private struct CopyAnswerButton: View {
 
     var body: some View {
         Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(AskLibraryModel.copyText(answer, title: model.citedTitle), forType: .string)
+            PersonalDataHider.copy(AskLibraryModel.copyText(answer, title: model.citedTitle), from: model)
             copied = true
             reset?.cancel()
             reset = Task {

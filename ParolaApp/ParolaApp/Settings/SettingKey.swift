@@ -179,6 +179,9 @@ enum SettingKey: String, CaseIterable, Sendable {
     case markdownTimestamps
     case txtExportTimestamps
     case htmlExportTheme
+    case hidesPersonalData
+    case personalDataLeftKinds
+    case personalDataWords
 
     // MARK: - Batch Export
     case batchExportPresets
@@ -200,6 +203,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case languageModelSelection
     case remoteAIAcknowledged
     case userPrivacyMode = "parola.userPrivacyMode"
+    case hidesPersonalDataOnline
 
     // MARK: - Automation and Updates
     case automationBridgeEnabled
@@ -508,6 +512,10 @@ extension SettingKey {
         case .markdownTimestamps: .bool(false, .pane(.exportFormats))
         case .txtExportTimestamps: .bool(false, .pane(.exportFormats))
         case .htmlExportTheme: .string(HtmlExportTheme.light.rawValue, .pane(.exportFormats))
+        // No bridge write: a program that reads transcripts must not be the one that stops hiding what is in them.
+        case .hidesPersonalData: .bool(false, .pane(.exportFormats))
+        case .personalDataLeftKinds: .string("", .pane(.exportFormats))
+        case .personalDataWords: .string("", .pane(.exportFormats), survives: true)
 
         case .batchExportPresets: .owner(.pane(.batchExport))
         case .batchExportFormats: .string("txt,srt", .pane(.batchExport))
@@ -533,6 +541,7 @@ extension SettingKey {
             model.remoteAIAcknowledged = acknowledged
         }
         case .userPrivacyMode: .bool(false, .pane(.aiServices))
+        case .hidesPersonalDataOnline: .bool(false, .pane(.aiServices))
 
         case .automationBridgeEnabled: .bool(Self.bridgeEnabledByDefault, .pane(.automation))
         case .sparkleAutomatic: .bool(true, .pane(.updates))

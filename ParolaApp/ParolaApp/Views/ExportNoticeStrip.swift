@@ -34,9 +34,9 @@ struct ExportNoticeStrip: View {
         }
     }
 
-    /// What a bulk export left undone: the first failure, and how many more there are.
+    /// What a bulk export left undone: the first failure, and how many more there are. Without one, the notice's own second line.
     private var detail: String? {
-        guard let first = notice.failures.first else { return nil }
+        guard let first = notice.failures.first else { return notice.detail }
         var lines = ["\(first.name): \(first.reason)"]
         if notice.failures.count > 1 {
             lines.append(String(localized: "and \(notice.failures.count - 1) more"))

@@ -16,6 +16,8 @@ public struct ManagedConfiguration: @unchecked Sendable {
         case requireEnglishOnly
         case aiServices
         case disableCloudTranscription
+        case hidePersonalData
+        case hidePersonalDataFromOnlineAI
     }
 
     private let storage: UserDefaults
@@ -111,6 +113,16 @@ public struct ManagedConfiguration: @unchecked Sendable {
     /// Keeps every file's audio on this Mac: no online service is offered for transcription.
     public var disableCloudTranscription: Bool {
         managedDict?[Key.disableCloudTranscription.rawValue] as? Bool ?? false
+    }
+
+    /// Hides every kind of personal data in what leaves the app as text, whatever the person's own switch says.
+    public var hidePersonalData: Bool {
+        managedDict?[Key.hidePersonalData.rawValue] as? Bool ?? false
+    }
+
+    /// Hides it in what goes to an online AI service.
+    public var hidePersonalDataFromOnlineAI: Bool {
+        managedDict?[Key.hidePersonalDataFromOnlineAI.rawValue] as? Bool ?? false
     }
 
     /// The administrator's word on sending audio out: this switch, the one for cloud AI, or an engine allowlist that

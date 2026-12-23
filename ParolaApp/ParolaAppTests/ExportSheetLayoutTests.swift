@@ -226,6 +226,6 @@ struct ExportSheetLayoutTests {
         #expect(pasteboard.string(forType: .string)?.isEmpty == false)
         let sheet = try source()
         #expect(sheet.contains(#"Text(copied ? "Copied" : "Copy to Clipboard")"#))
-        #expect(sheet.contains("if await model.copyExportToPasteboard(pasteboard: .general)?.value == true { showCopied() }"))
+        #expect(sheet.contains("if await model.copyExportToPasteboard(pasteboard: .general, leaving: personalData.left)?.value == true { showCopied() }"))
     }
 }
