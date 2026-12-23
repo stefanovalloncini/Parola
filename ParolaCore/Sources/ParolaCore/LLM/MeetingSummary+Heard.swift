@@ -1,5 +1,4 @@
 import Foundation
-import NaturalLanguage
 
 extension MeetingSummary {
     /// What a transcript says and who says it, to tell an owner, a day or a task the model made up. Only what is surely made up
@@ -21,6 +20,7 @@ extension MeetingSummary {
         private let sharesLanguage: Bool
         private let days: DayNames
         private let daysSaid: Set<Int>
+        private var tagger: WordTagger?
 
         init(_ transcript: Transcript, notesIn language: String?) {
             let spoken = TextLanguageGuess.dominantLanguage(of: transcript.segments)
@@ -54,12 +54,16 @@ extension MeetingSummary {
             daysSaid = days.mentioned(in: words)
         }
 
+        func asking(_ tagger: WordTagger) -> Heard {
+            var copy = self
+            copy.tagger = tagger
+            return copy
+        }
+
         /// Whether the words before a task's colon are a person: a speaker, or a name to the system. "Urgent: call them" opens with neither.
+        /// With no tagger to ask, only a speaker counts, and any other words stay in the task.
         func isPerson(_ lead: String) -> Bool {
-            if speakers[Self.folded(lead)] != nil { return true }
-            let tagger = NLTagger(tagSchemes: [.nameType])
-            tagger.string = lead
-            return tagger.tag(at: lead.startIndex, unit: .word, scheme: .nameType).0 == .personalName
+            speakers[Self.folded(lead)] != nil || tagger?.isPerson(lead) == true
         }
 
         func owner(_ name: String?, of task: String) -> String? {

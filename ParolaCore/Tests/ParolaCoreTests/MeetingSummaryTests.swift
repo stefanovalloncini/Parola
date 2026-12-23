@@ -32,24 +32,44 @@ struct MeetingSummaryTests {
         return planning
     }
 
-    @Test("a decision and its owner survive the joining of parts unless the model names the later note that takes their place")
-    func joiningKeepsEveryNote() async throws {
-        let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
-        let early = "SUMMARY:\nAbout the office.\n\nDECISIONS:\n- Take the office near the station\n- Keep the logo\n\nACTION ITEMS:\n- Luca: call the agency (this afternoon)\n"
+    /// Knows the words these tests use, since what the system knows depends on the languages a Mac has.
+    private static let tagger = WordTagger(
+        isPerson: { $0 == "Giovanni" },
+        nouns: { note in
+            Set(note.split { !$0.isLetter }.map(String.init)).intersection([
+                "office", "station", "logo", "Street", "support", "flyers", "shop", "printer", "hotel", "Laura", "Friday", "March", "August",
+            ])
+        }
+    )
+
+    /// A meeting read in two parts, whose joining names pairs of notes.
+    private func planningInTwoParts(
+        task: String = "Luca: call the agency (this afternoon)", asked: @escaping @Sendable (String) -> Void = { _ in },
+        lookupLimit: Duration = .seconds(60), makeTagger: @escaping @Sendable (String) -> WordTagger?
+    ) async throws -> Summary {
+        let early = "SUMMARY:\nAbout the office.\n\nDECISIONS:\n- Take the office near the station\n- Keep the logo\n\nACTION ITEMS:\n- \(task)\n"
         let late = "SUMMARY:\nAbout the move.\n\nDECISIONS:\n- Take the office in Mazzini Street\n"
         var options = SummaryOptions(style: .meeting)
         options.outputLanguage = "en"
         // Room for about three of the five lines, so the meeting is read in two parts.
         let budget = TokenBudget(tokens: SummaryService.textInstructions(for: options).utf8.count / 4 + 130)
-        let service = SummaryService(budget: budget, features: FeatureSet(enabled: [.ai])) { instructions in
-            asked.withLock { $0.append(instructions ?? "") }
+        let service = SummaryService(
+            budget: budget, features: FeatureSet(enabled: [.ai]), makeTagger: makeTagger, lookupLimit: lookupLimit
+        ) { instructions in
+            asked(instructions ?? "")
             let joins = instructions?.contains("OVERTAKEN:") == true
             return MockLanguageModel(scriptedResponses: joins
                 ? ["SUMMARY:\nWhere the office goes.\n\nOVERTAKEN:\n1 by 3\n2 by 1\n3 by 99"]
                 : [early, late])
         }
 
-        let summary = try await service.summarise(planning, options: options)
+        return try await service.summarise(planning, options: options)
+    }
+
+    @Test("a decision and its owner survive the joining of parts unless the model names the later note that takes their place")
+    func joiningKeepsEveryNote() async throws {
+        let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let summary = try await planningInTwoParts(asked: { instructions in asked.withLock { $0.append(instructions) } }) { _ in Self.tagger }
 
         #expect(asked.withLock { $0.count } == 2)
         #expect(summary.text == """
@@ -61,6 +81,33 @@ struct MeetingSummaryTests {
         - Take the office in Mazzini Street
         """)
         #expect(summary.actionItems == ["Luca: call the agency (this afternoon)"])
+    }
+
+    @Test("without the system's word data, or with a system that never answers, every note stays as the model wrote it", .timeLimit(.minutes(1)))
+    func notesStayWithoutTheTagger() async throws {
+        let queues = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let never = DispatchSemaphore(value: 0)
+        defer { never.signal() }
+        let hasNoData: @Sendable (String) -> WordTagger? = { _ in nil }
+        let neverAnswers: @Sendable (String) -> WordTagger? = { _ in
+            let queue = String(cString: __dispatch_queue_get_label(nil))
+            queues.withLock { $0.append(queue) }
+            never.wait()
+            return nil
+        }
+        for makeTagger in [hasNoData, neverAnswers] {
+            let summary = try await planningInTwoParts(
+                task: "Giovanni: call the agency (this afternoon)", lookupLimit: .milliseconds(50), makeTagger: makeTagger
+            )
+            #expect(summary.actionItems == ["Giovanni: call the agency (this afternoon)"])
+            #expect(summary.text.hasSuffix("- Take the office near the station\n- Keep the logo\n- Take the office in Mazzini Street"))
+        }
+        let asked = queues.withLock { $0 }
+        #expect(asked.count == 1, "one look for the whole summary")
+        #expect(asked.allSatisfy { !$0.contains("cooperative") }, "never on the Swift pool")
+
+        let named = try await planningInTwoParts(task: "Giovanni: call the agency (this afternoon)") { _ in Self.tagger }
+        #expect(named.actionItems == ["call the agency (this afternoon)"])
     }
 
     @Test("a decision goes only for a later decision on the same thing, never for a person or a day they share, and a task never goes")
@@ -75,7 +122,7 @@ struct MeetingSummaryTests {
                 openPoints: ["When to launch the shop"], actionItems: ["Anna: book the hotel for Rome"]
             ),
         ]
-        let topics = MeetingSummary.Topics(of: parts, speakers: ["Laura", "Anna"], language: "en")
+        let topics = MeetingSummary.Topics(of: parts, speakers: ["Laura", "Anna"], language: "en").asking(Self.tagger)
         func joined(_ overtaken: [Int: Int]) -> SummaryDraft {
             MeetingSummary.joined(parts, outcome: MeetingOutcome(text: "Both.", overtaken: overtaken), topics: topics)
         }
@@ -107,7 +154,7 @@ struct MeetingSummaryTests {
 
     @Test("an owner or a date nobody said comes off the task, and so does the person who only asked for someone")
     func inventedOwnersComeOff() {
-        let heard = MeetingSummary.Heard(planning, notesIn: "en")
+        let heard = MeetingSummary.Heard(planning, notesIn: "en").asking(Self.tagger)
         func item(_ line: String) -> String? { MeetingSummary.actionItem(from: line, heard: heard) }
         #expect(item("luca: call the agency (this afternoon)") == "Luca: call the agency (this afternoon)")
         #expect(item("Giovanni: call the agency (Tuesday)") == "call the agency")
