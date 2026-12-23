@@ -277,6 +277,10 @@ The changes you are most likely to notice:
 - Chat says which model answers, and its suggested prompts stay within the text column.
 - The figures in Statistics are cards like the library's, with lines between the records.
 - A summary says who wrote it and asks you to check names and numbers, on its page and in the inspector.
+- Send To and exports show that they are under way and say when they are done, with the way to the file. A send that fails says so on any page, and so does one that Parola tried again later.
+- You can leave Transcribe Again while it runs. Its row in the sidebar leads back to it, and a notice says when the new transcript is there.
+- A notification tells you when a transcription fails, the queue stops or a video with subtitles is ready while you are in another app.
+- A queue that waits for Resume shows the pause sign in the sidebar, and Translate To says which transcript is being translated when it can't be used yet.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
@@ -365,6 +369,10 @@ The changes you are most likely to notice:
 - Corrected texts in Italian, Spanish, French and German.
 - VoiceOver finds each side of a meeting on its own lane while recording.
 - Ask Library answers a greeting or a thank-you as one, with questions to ask, instead of searching the recordings for "hello".
+- Quitting while Parola transcribed, translated, exported, sent something or burned subtitles ended that work without a word. Parola now asks first.
+- An edit, a summary, chapters or a chat that couldn't be saved, on a full disk for example, looked saved. A notice now says so, and Retry saves an edit even after you left the transcript.
+- A prompt's answer was lost when you opened another page before it came. It now waits behind a notice with Show. A summary, chapters or action items that fail after you left say so too.
+- Burning subtitles replaces an existing video only when the new one is whole. A crash or a force quit could leave half a video under its name.
 
 ## 1.0.0 — 2026-12-05
 
