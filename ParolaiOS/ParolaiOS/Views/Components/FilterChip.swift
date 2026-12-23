@@ -26,7 +26,8 @@ struct FilterChip: View {
                 }
             }
             .padding(.horizontal, tint == nil ? DS.Spacing.regular : 14)
-            .frame(height: DS.Layout.chipHeight)
+            .padding(.vertical, DS.Spacing.hair)
+            .frame(minHeight: DS.Layout.chipHeight)
             .foregroundStyle(isSelected ? DS.Color.onAccent : Color.primary)
             .background(Capsule(style: .continuous).fill(isSelected ? DS.Color.accentFill : Color(.secondarySystemFill)))
             .frame(minHeight: DS.Layout.chipTarget)

@@ -97,18 +97,24 @@ struct ChatSheet: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.top, DS.Spacing.regular)
-            HStack(spacing: DS.Spacing.small) {
-                ForEach(Self.suggestions.indices, id: \.self) { index in
-                    FilterChip(title: String(localized: Self.suggestions[index].title), isSelected: false) {
-                        send(Self.suggestions[index].prompt)
-                    }
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DS.Spacing.small) { suggestionChips }
+                VStack(spacing: 0) { suggestionChips }
             }
             .padding(.top, DS.Spacing.large)
+            .padding(.horizontal, DS.Layout.screenMargin)
             Spacer()
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var suggestionChips: some View {
+        ForEach(Self.suggestions.indices, id: \.self) { index in
+            FilterChip(title: String(localized: Self.suggestions[index].title), isSelected: false) {
+                send(Self.suggestions[index].prompt)
+            }
+        }
     }
 
     private var composer: some View {
