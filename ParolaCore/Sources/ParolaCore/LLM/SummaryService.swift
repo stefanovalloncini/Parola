@@ -83,7 +83,11 @@ public actor SummaryService {
         var (draft, leftOut) = try await draftInWindows(transcript, options: options, asks: asks)
         // A model can write action items it was told to leave out, so the option decides on every path.
         if !options.actionItems { draft.actionItems = [] }
-        if SummaryService.isBrief(transcript) { draft.chapters = [] }
+        if SummaryService.isBrief(transcript) {
+            draft.chapters = []
+            let heard = MeetingSummary.Heard(transcript, notesIn: options.outputLanguage)
+            draft.actionItems.removeAll { !heard.speaks(of: $0) }
+        }
         draft.chapters.sort { $0.start < $1.start }
         if let end = transcript.segments.map(\.end).max() {
             draft.chapters.removeAll { $0.start > end }
@@ -550,7 +554,7 @@ public actor SummaryService {
                 continue
             }
             let item = line.drop(while: { "-•* ".contains($0) }).trimmingCharacters(in: .whitespaces)
-            guard !item.isEmpty else { continue }
+            guard MeetingSummary.said(item) != nil else { continue }
             draft.actionItems.append(item)
         }
         flushParagraph()
