@@ -27,6 +27,7 @@ struct EmptyStateView<Actions: View>: View {
                 Label {
                     if let title {
                         Text(title)
+                            .foregroundStyle(DS.Color.primaryText)
                     }
                 } icon: {
                     Image(systemName: systemImage)
@@ -35,6 +36,7 @@ struct EmptyStateView<Actions: View>: View {
             } description: {
                 if let message {
                     Text(message)
+                        .foregroundStyle(DS.Color.secondaryText)
                 }
             } actions: {
                 if hasActions {
