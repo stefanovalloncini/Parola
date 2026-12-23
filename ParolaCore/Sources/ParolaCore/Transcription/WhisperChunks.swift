@@ -431,7 +431,8 @@ enum WhisperChunks {
         options: DecodingOptions,
         kit: WhisperKit,
         signOffs: (@Sendable (Double) -> Void)? = nil,
-        tracking: PieceProgress? = nil
+        tracking: PieceProgress? = nil,
+        lost: LostAudio? = nil
     ) async -> [TranscriptionResult]? {
         let window = kit.featureExtractor.windowSamples ?? Constants.defaultWindowSamples
         guard samples.count > window, options.chunkingStrategy == .vad else {
@@ -439,18 +440,20 @@ enum WhisperChunks {
         }
         let cut = Self.chunks(samples, window: window, vad: kit.voiceActivityDetector ?? EnergyVAD())
         let pieces = Self.pieces(cut.chunks, in: samples, moved: cut.moved)
-        return await transcribe(samples, options: options, kit: kit, pieces: pieces, signOffs: signOffs, tracking: tracking)
+        return await transcribe(samples, options: options, kit: kit, pieces: pieces, signOffs: signOffs, tracking: tracking, lost: lost)
     }
 
     /// The pieces decoded, the rests and sign-offs seen to, and each piece's lines kept to its own side of its cut.
-    /// `signOffs` hears how far the sign-off pass has got.
+    /// `signOffs` hears how far the sign-off pass has got. WhisperKit hands back a failed decode as a result and goes on: `lost` gathers
+    /// the audio of those, whose words are missing.
     static func transcribe(
         _ samples: [Float],
         options: DecodingOptions,
         kit: WhisperKit,
         pieces: [Piece],
         signOffs: (@Sendable (Double) -> Void)? = nil,
-        tracking: PieceProgress? = nil
+        tracking: PieceProgress? = nil,
+        lost: LostAudio? = nil
     ) async -> [TranscriptionResult] {
         var pieces = pieces
         tracking?.plan(pieces)
@@ -462,14 +465,18 @@ enum WhisperChunks {
         }
         if !late.isEmpty, !Task.isCancelled {
             ParolaLog.info(.engineWhisperKit, "decoded chunks again that opened past their speech", [.count: .int(late.count)])
-            for index in late { pieces[index].heardTo = pieces[index].end }
-            for (index, result) in zip(late, await decode(late.map { pieces[$0] }, of: samples, options: options, kit: kit)) {
+            let shorter = late.map { Piece(start: pieces[$0].start, end: pieces[$0].end, heardTo: pieces[$0].end) }
+            for (index, (piece, result)) in zip(late, zip(shorter, await decode(shorter, of: samples, options: options, kit: kit))) {
+                // One that fails leaves what the first decode heard.
+                guard case .success = result else { continue }
+                pieces[index] = piece
                 results[index] = result
             }
         }
         let rests = await decodedRests(
             of: pieces, results: results, in: samples, options: options, kit: kit, heldBack: signOffOpenings(kit.tokenizer)
         )
+        if !Task.isCancelled { note(Array(zip(pieces, results)) + rests.values, in: lost) }
         givingWayToTheirTalk(Array(zip(pieces, results)) + rests.values, in: samples, options: options)
         if !options.wordTimestamps {
             await placeSignOffs(of: pieces, results: results, in: samples, options: options, kit: kit, progress: signOffs)
@@ -487,6 +494,24 @@ enum WhisperChunks {
             }
         }
         return outcomes
+    }
+
+    /// The audio of the parts that failed, one place for parts that follow each other.
+    private static func note(_ parts: [(Piece, Result<[TranscriptionResult], any Error>)], in lost: LostAudio?) {
+        var failed: [Range<Int>] = []
+        for (piece, result) in parts.sorted(by: { $0.0.start < $1.0.start }) {
+            guard case .failure(let error) = result else { continue }
+            ParolaLog.error(.engineWhisperKit, "a chunk failed to decode, so its words are missing", [
+                .offset: .seconds(Double(piece.start) / Double(WhisperKit.sampleRate)),
+                .audioSeconds: .seconds(Double(piece.end - piece.start) / Double(WhisperKit.sampleRate)), .error: .error(error),
+            ])
+            if let last = failed.last, last.upperBound >= piece.start {
+                failed[failed.count - 1] = last.lowerBound..<max(last.upperBound, piece.end)
+            } else {
+                failed.append(piece.start..<piece.end)
+            }
+        }
+        for stretch in failed { lost?.add(seconds: Double(stretch.count) / Double(WhisperKit.sampleRate)) }
     }
 
     /// The rest of each piece closed early on a sign-off, decoded, by the piece's index. A rest after a sign-off alone in

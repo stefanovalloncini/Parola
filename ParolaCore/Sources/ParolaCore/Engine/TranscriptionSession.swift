@@ -334,6 +334,7 @@ public actor TranscriptionSession {
                 await FileAudioSource(url: audioURL).estimatedDuration()
             } ?? nil
             : nil
+        let lostByEngine = transcript.skippedAudio
         transcript.durationSeconds = readDuration
             ?? estimatedDuration
             ?? transcript.segments.map(\.end).max()
@@ -363,7 +364,7 @@ public actor TranscriptionSession {
         transcript.transcriptionSeconds =
             Double(engineElapsed.components.seconds)
             + Double(engineElapsed.components.attoseconds) / 1e18
-        transcript.skippedAudio = skippedAudio
+        transcript.skippedAudio = SkippedAudio.joined(skippedAudio, lostByEngine)
         transcript.audioTrack = played?.readsChosen == true ? options.audioTrack : nil
         if readURL != prepared { transcript.sourceURL = prepared }
         if MediaTimecode.mayCarryTimecode(prepared) {

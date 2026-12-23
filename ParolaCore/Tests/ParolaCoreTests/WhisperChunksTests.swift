@@ -479,6 +479,7 @@ struct WhisperChunksTests {
         let script = OSAllocatedUnfairLock<[String: [TranscriptionSegment]]>(initialState: [:])
         let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
         let held = OSAllocatedUnfairLock<[String: (suppressed: [Int], retries: Int)]>(initialState: [:])
+        let failing = OSAllocatedUnfairLock<Set<String>>(initialState: [])
 
         static func key(_ count: Int, words: Bool) -> String { "\(count)\(words ? "w" : "")" }
 
@@ -491,6 +492,7 @@ struct WhisperChunksTests {
             let key = Self.key(audioArray.count, words: decodeOptions?.wordTimestamps ?? false)
             asked.withLock { $0.append(key) }
             held.withLock { $0[key] = (decodeOptions?.suppressTokens ?? [], decodeOptions?.temperatureFallbackCount ?? 0) }
+            if failing.withLock({ $0.contains(key) }) { throw WhisperError.transcriptionFailed("scripted") }
             let segments = script.withLock { $0[key] } ?? []
             return [TranscriptionResult(text: "", segments: segments, language: "it", timings: TranscriptionTimings())]
         }
@@ -498,6 +500,54 @@ struct WhisperChunksTests {
 
     private static func scriptedKit() async throws -> ScriptedKit {
         try await ScriptedKit(WhisperKitConfig(model: "tiny", verbose: false, logLevel: .none, prewarm: false, load: false, download: false))
+    }
+
+    @Test("a chunk whose decode fails is counted as lost with its length, two in a row as one place, and the rest of the run stays")
+    func failedChunksAreCounted() async throws {
+        let kit = try await Self.scriptedKit()
+        let cuts = [0, 11, 23, 36, 46].map { Self.at(Double($0)) }
+        let pieces = zip(cuts, cuts.dropFirst()).map { WhisperChunks.Piece(start: $0, end: $1, heardTo: $1) }
+        let first = [TranscriptionSegment(start: 0, end: 9, text: " The first part of what was said here.", temperature: 0)]
+        let last = [TranscriptionSegment(start: 0, end: 9, text: " The last part of what was said here.", temperature: 0)]
+        kit.script.withLock {
+            $0[ScriptedKit.key(Self.at(11), words: false)] = first
+            $0[ScriptedKit.key(Self.at(10), words: false)] = last
+        }
+        kit.failing.withLock { $0 = [ScriptedKit.key(Self.at(12), words: false), ScriptedKit.key(Self.at(13), words: false)] }
+        let lost = LostAudio()
+        let options = DecodingOptions(temperature: 0, chunkingStrategy: .vad)
+        let outcomes = await WhisperChunks.transcribe(Self.voice(46), options: options, kit: kit, pieces: pieces, lost: lost)
+        let texts = outcomes.flatMap(\.segments).map(\.text)
+        let whole = LostAudio()
+        kit.failing.withLock { $0 = [] }
+        _ = await WhisperChunks.transcribe(Self.voice(46), options: options, kit: kit, pieces: pieces, lost: whole)
+
+        #expect(texts == [" The first part of what was said here.", " The last part of what was said here."])
+        #expect(lost.skipped == SkippedAudio(seconds: 25, places: 1))
+        #expect(whole.skipped == nil)
+    }
+
+    @Test("a chunk heard past its cut whose second decode fails keeps what the first one heard")
+    func failedSecondDecodeKeepsTheFirst() async throws {
+        let kit = try await Self.scriptedKit()
+        let (samples, _, talk) = Self.noVoiceAndTalk()
+        let past = WhisperChunks.Piece(start: talk.start, end: talk.end - Self.at(4), heardTo: talk.end)
+        kit.script.withLock {
+            $0[ScriptedKit.key(past.heardTo - past.start, words: true)] = [
+                TranscriptionSegment(start: 15, end: 16.4, text: " ci vediamo domani", temperature: 0, words: [
+                    WordTiming(word: " ci vediamo domani", tokens: [], start: 15, end: 16.4, probability: 1),
+                ]),
+            ]
+        }
+        kit.failing.withLock { $0 = [ScriptedKit.key(past.end - past.start, words: false)] }
+        let lost = LostAudio()
+        let options = DecodingOptions(chunkingStrategy: .vad)
+        let texts = await WhisperChunks.transcribe(samples, options: options, kit: kit, pieces: [past], lost: lost)
+            .flatMap(\.segments).map(\.text)
+
+        #expect(kit.asked.withLock { $0 }.contains(ScriptedKit.key(past.end - past.start, words: false)))
+        #expect(texts == [" ci vediamo domani"])
+        #expect(lost.skipped == nil)
     }
 
     /// Decoded alone, the rest after a memo's near "grazie" came back as "Grazie." again; with the sign-offs held back it
