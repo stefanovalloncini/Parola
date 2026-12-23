@@ -83,10 +83,11 @@ struct LibraryListView: View {
     }
 
     @Environment(AppModel.self) private var model
-    @Environment(\.horizontalSizeClass) private var hSize
     @Binding var selection: LibraryEntry.ID?
     @Binding var category: EntryCategory?
     let sort: LibrarySort
+    /// Beside an open transcript, whose row then stays marked.
+    var isSidebar = false
     let zoomNamespace: Namespace.ID
     let actions: Actions
 
@@ -222,12 +223,12 @@ struct LibraryListView: View {
         if let title = group.title {
             Text(title)
                 .font(.headline)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary)
                 .textCase(nil)
         } else if isSearching {
             Text("\(resultCount) results")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
                 .textCase(nil)
         }
     }
@@ -324,10 +325,13 @@ struct LibraryListView: View {
             }
             Spacer(minLength: 0)
         }
+        // A selected row turns its text white, for a fill this list doesn't draw.
+        .foregroundStyle(Color.primary, Color.secondary)
         .padding(.vertical, DS.Spacing.tight)
         .contentShape(Rectangle())
         .listRowInsets(EdgeInsets(top: 6, leading: DS.Layout.screenMargin, bottom: 6, trailing: DS.Layout.screenMargin))
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 36 + DS.Spacing.regular + DS.Layout.screenMargin }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 36 + DS.Spacing.regular }
+        .listRowSeparator(isSidebar && selection == entry.id ? .hidden : .automatic)
         .listRowBackground(rowBackground(for: entry.id))
         .accessibilityElement(children: .combine)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -359,14 +363,14 @@ struct LibraryListView: View {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 11))
                     .foregroundStyle(DS.Color.accentInk)
-                    .accessibilityHidden(true)
+                    .accessibilityLabel(Text("Pinned"))
             }
         }
     }
 
     @ViewBuilder
     private func rowBackground(for id: LibraryEntry.ID) -> some View {
-        if hSize == .regular, selection == id {
+        if isSidebar, selection == id {
             RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous)
                 .fill(DS.Color.selectionWash)
                 .padding(.horizontal, DS.Spacing.small)
