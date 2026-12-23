@@ -92,8 +92,11 @@ extension AppModel {
     /// Runs whenever a summary lands, so a late one gets its file and a regenerated one replaces it.
     func exportSummary(_ summary: Summary, of entryID: LibraryEntry.ID) -> Task<Void, Never>? {
         guard settings.autoExportSummary || someWatchedFolderExportsSummary, let folder = settings.autoExportFolder else { return nil }
-        let text = summary.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = summary.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
+        if !summary.actionItems.isEmpty {
+            text += "\n\n## " + String(localized: "Action Items") + "\n\n" + summary.actionItems.map { "- \($0)" }.joined(separator: "\n")
+        }
         return Task { [weak self, library] in
             guard let loaded = try? await library.load(entryID), self?.writesSummary(of: loaded) == true else { return }
             guard case .resolved(let url, _) = await Self.resolve(folder) else {

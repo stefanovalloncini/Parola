@@ -241,7 +241,7 @@ public enum ObsidianNoteRenderer {
 
         let hasSummary = !text.isEmpty || !actionItems.isEmpty
         var blocks = hasSummary ? ["## Summary"] : []
-        if !text.isEmpty { blocks.append(text) }
+        if !text.isEmpty { blocks.append(headingsUnderSection(text)) }
         if !actionItems.isEmpty {
             blocks.append("### Action items")
             blocks.append(actionItems.map { "- [ ] \($0)" }.joined(separator: "\n"))
@@ -255,6 +255,16 @@ public enum ObsidianNoteRenderer {
             )
         }
         return blocks.joined(separator: "\n\n")
+    }
+
+    /// The summary's own headings, moved down so the biggest is one level under the note's "## Summary".
+    private static func headingsUnderSection(_ text: String) -> String {
+        let lines = text.components(separatedBy: "\n")
+        let levels = lines.map { $0.prefixMatch(of: /#{1,6}(?=\s)/)?.output.count ?? 0 }
+        guard let biggest = levels.filter({ $0 > 0 }).min(), biggest < 3 else { return text }
+        return zip(lines, levels).map { line, level in
+            level > 0 ? String(repeating: "#", count: min(6, level + 3 - biggest)) + line.dropFirst(level) : line
+        }.joined(separator: "\n")
     }
 
     private static func notesSection(_ payload: DeliveryPayload) -> String? {
