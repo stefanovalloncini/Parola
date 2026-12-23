@@ -90,7 +90,10 @@ struct ShortcutContextMenu: View {
             ],
             [
                 MenuActionItem(id: "hide", title: Text("Hide Shortcuts"), perform: { ShortcutHiding.hide(place, in: store) }),
-                MenuActionItem(id: "edit", title: Text("Edit Shortcuts…"), perform: { model.openSettings(route: .shortcuts) }),
+                MenuActionItem(id: "edit", title: Text("Edit Shortcuts…"), perform: {
+                    store.asksForButtons = true
+                    model.openSettings(route: .shortcuts)
+                }),
             ],
         ]
     }

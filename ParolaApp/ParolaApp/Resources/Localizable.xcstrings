@@ -4768,31 +4768,31 @@
         }
       }
     },
-    "Adds a marker to the recording from any app while one runs. Off by default.": {
+    "Marks this moment in the current recording.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setzt einen Marker in der Aufnahme, aus jeder App, solange eine läuft. Standardmäßig aus."
+            "value": "Markiert diesen Moment in der laufenden Aufnahme."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade un marcador a la grabación desde cualquier app mientras hay una en curso. Desactivado de forma predeterminada."
+            "value": "Marca este momento en la grabación en curso."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute un marqueur à l'enregistrement depuis n'importe quelle app, pendant qu'il tourne. Désactivé par défaut."
+            "value": "Marque ce moment dans l'enregistrement en cours."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiunge un marcatore alla registrazione da qualsiasi app, mentre ne è in corso una. Disattivata per default."
+            "value": "Segna questo momento nella registrazione in corso."
           }
         }
       }
@@ -4971,31 +4971,31 @@
         }
       }
     },
-    "Mutes or unmutes your microphone from any app while a recording runs. Off by default.": {
+    "Mutes or unmutes your microphone in the current recording.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schaltet das Mikrofon stumm oder wieder ein, aus jeder App, solange eine Aufnahme läuft. Standardmäßig aus."
+            "value": "Schaltet dein Mikrofon in der laufenden Aufnahme stumm oder wieder ein."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Silencia o activa tu micrófono desde cualquier app mientras hay una grabación en curso. Desactivado de forma predeterminada."
+            "value": "Silencia o reactiva tu micrófono en la grabación en curso."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coupe ou réactive votre micro depuis n'importe quelle app, pendant qu'un enregistrement tourne. Désactivé par défaut."
+            "value": "Coupe ou réactive votre micro dans l'enregistrement en cours."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disattiva o riattiva il tuo microfono da qualsiasi app, mentre è in corso una registrazione. Disattivata per default."
+            "value": "Disattiva o riattiva il microfono nella registrazione in corso."
           }
         }
       }
@@ -5029,31 +5029,31 @@
         }
       }
     },
-    "Pauses or resumes the recording from any app while one runs. Off by default.": {
+    "Pauses or resumes the current recording.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pausiert die Aufnahme oder setzt sie fort, aus jeder App, solange eine läuft. Standardmäßig aus."
+            "value": "Pausiert die laufende Aufnahme oder setzt sie fort."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pausa o reanuda la grabación desde cualquier app mientras hay una en curso. Desactivado de forma predeterminada."
+            "value": "Pone en pausa o reanuda la grabación en curso."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Met en pause ou reprend l'enregistrement depuis n'importe quelle app, pendant qu'il tourne. Désactivé par défaut."
+            "value": "Met en pause ou reprend l'enregistrement en cours."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mette in pausa o riprende la registrazione da qualsiasi app, mentre ne è in corso una. Disattivata per default."
+            "value": "Mette in pausa o riprende la registrazione in corso."
           }
         }
       }
@@ -32979,6 +32979,35 @@
         }
       }
     },
+    "Dictation, in any app": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diktat, in jeder App"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictado, en cualquier app"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictée, dans toutes les apps"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettatura, in qualsiasi app"
+          }
+        }
+      }
+    },
     "Dictation shortcut": {
       "extractionState": "manual",
       "localizations": {
@@ -56485,6 +56514,35 @@
         }
       }
     },
+    "Recording, in any app": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme, in jeder App"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación, en cualquier app"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement, dans toutes les apps"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione, in qualsiasi app"
+          }
+        }
+      }
+    },
     "Recording shortcut": {
       "extractionState": "manual",
       "localizations": {
@@ -64385,60 +64443,60 @@
         }
       }
     },
-    "Starts dictation from any app. The Dictation pane shows the same shortcut.": {
+    "Starts dictation in the app you're using.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Startet das Diktat aus jeder App. Der Bereich „Diktat“ zeigt denselben Kurzbefehl."
+            "value": "Startet das Diktat in der App, die du gerade verwendest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inicia el dictado desde cualquier app. El panel Dictado muestra el mismo atajo."
+            "value": "Inicia el dictado en la app que estés usando."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démarre la dictée depuis n'importe quelle app. La sous-fenêtre Dictée affiche le même raccourci."
+            "value": "Démarre la dictée dans l'app que vous utilisez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avvia la dettatura da qualsiasi app. Il pannello Dettatura mostra la stessa scorciatoia."
+            "value": "Avvia la dettatura nell'app che stai usando."
           }
         }
       }
     },
-    "Starts or stops a microphone recording from any app. Off by default.": {
+    "Starts or stops a microphone recording.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Startet oder stoppt eine Mikrofonaufnahme aus jeder App. Standardmäßig aus."
+            "value": "Startet oder stoppt eine Mikrofonaufnahme."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inicia o detiene una grabación del micrófono desde cualquier app. Desactivado de forma predeterminada."
+            "value": "Inicia o detiene una grabación del micrófono."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démarre ou arrête un enregistrement du microphone depuis n'importe quelle app. Désactivé par défaut."
+            "value": "Démarre ou arrête un enregistrement du micro."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avvia o ferma una registrazione dal microfono da qualsiasi app. Disattivata per default."
+            "value": "Avvia o ferma una registrazione dal microfono."
           }
         }
       }
@@ -86561,35 +86619,6 @@
         }
       }
     },
-    "Shortcut buttons": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schnellzugriffe"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Botones de atajo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Boutons de raccourci"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pulsanti scorciatoia"
-          }
-        }
-      }
-    },
     "Keys that work in any app, and the buttons in Parola's window.": {
       "extractionState": "manual",
       "localizations": {
@@ -86615,6 +86644,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tasti che funzionano in qualsiasi app e i pulsanti nella finestra di Parola."
+          }
+        }
+      }
+    },
+    "Buttons in Parola's window": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasten im Parola-Fenster"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botones de la ventana de Parola"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boutons de la fenêtre de Parola"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsanti nella finestra di Parola"
           }
         }
       }
@@ -86648,31 +86706,31 @@
         }
       }
     },
-    "Tiles under the sidebar's list, on every page.": {
+    "Under the list, on every page.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kacheln unter der Liste der Seitenleiste, auf jeder Seite."
+            "value": "Unter der Liste, auf jeder Seite."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recuadros bajo la lista de la barra lateral, en todas las páginas."
+            "value": "Bajo la lista, en todas las páginas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Des vignettes sous la liste de la barre latérale, sur chaque page."
+            "value": "Sous la liste, sur chaque page."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riquadri sotto l’elenco della barra laterale, in ogni pagina."
+            "value": "Sotto l'elenco, in ogni pagina."
           }
         }
       }
@@ -86706,60 +86764,31 @@
         }
       }
     },
-    "A row of buttons under the Library title. Each one starts a recording or opens a tool.": {
+    "In a row under the title.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine Reihe von Tasten unter dem Titel „Mediathek“. Jede startet eine Aufnahme oder öffnet ein Werkzeug."
+            "value": "In einer Reihe unter dem Titel."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una fila de botones bajo el título Biblioteca. Cada uno inicia una grabación o abre una herramienta."
+            "value": "En una fila bajo el título."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une rangée de boutons sous le titre de la bibliothèque. Chacun lance un enregistrement ou ouvre un outil."
+            "value": "Sur une ligne, sous le titre."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una riga di pulsanti sotto il titolo della libreria. Ognuno avvia una registrazione o apre uno strumento."
-          }
-        }
-      }
-    },
-    "Anywhere on your Mac": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Überall auf dem Mac"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En cualquier lugar del Mac"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partout sur votre Mac"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ovunque sul Mac"
+            "value": "In una riga sotto il titolo."
           }
         }
       }
@@ -88184,31 +88213,31 @@
         }
       }
     },
-    "Starts or stops Live Captions from any app. Off by default.": {
+    "Starts or stops Live Captions.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Startet oder stoppt Live-Untertitel aus jeder App. Standardmäßig aus."
+            "value": "Startet oder stoppt die Live-Untertitel."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inicia o detiene los subtítulos en directo desde cualquier app. Desactivado de forma predeterminada."
+            "value": "Inicia o detiene los subtítulos en directo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Démarre ou arrête les sous-titres en direct depuis n'importe quelle app. Désactivé par défaut."
+            "value": "Démarre ou arrête les sous-titres en direct."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avvia o ferma i sottotitoli in tempo reale da qualsiasi app. Disattivata per default."
+            "value": "Avvia o ferma i sottotitoli in tempo reale."
           }
         }
       }
@@ -88242,31 +88271,31 @@
         }
       }
     },
-    "Shows or hides the Scratchpad from any app. Off by default.": {
+    "Shows or hides the Scratchpad, a floating note to dictate into.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blendet den Notizblock aus jeder App ein oder aus. Standardmäßig aus."
+            "value": "Blendet den Notizblock ein oder aus, eine schwebende Notiz zum Diktieren."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra u oculta el borrador desde cualquier app. Desactivado de forma predeterminada."
+            "value": "Muestra u oculta el borrador, una nota flotante en la que dictar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche ou masque le brouillon depuis n'importe quelle app. Désactivé par défaut."
+            "value": "Affiche ou masque le brouillon, une note flottante où dicter."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra o nasconde lo scratchpad da qualsiasi app. Disattivata per default."
+            "value": "Mostra o nasconde lo scratchpad, una nota mobile in cui dettare."
           }
         }
       }
@@ -108674,31 +108703,31 @@
         }
       }
     },
-    "Click, then press a mouse button other than the left and right ones. It starts dictation the way the shortcut does.": {
+    "Click, then press any mouse button but the left and right ones.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klicken, dann eine Maustaste außer der linken und rechten drücken. Sie startet das Diktat wie das Tastaturkürzel."
+            "value": "Klicken, dann eine beliebige Maustaste außer der linken und rechten drücken."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz clic y luego pulsa un botón del ratón que no sea el izquierdo ni el derecho. Inicia el dictado igual que el atajo."
+            "value": "Haz clic y pulsa cualquier botón del ratón menos el izquierdo y el derecho."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cliquez, puis appuyez sur un bouton de souris autre que le gauche et le droit. Il lance la dictée comme le raccourci."
+            "value": "Cliquez, puis appuyez sur n'importe quel bouton de la souris sauf le gauche et le droit."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fai clic, poi premi un tasto del mouse diverso dal sinistro e dal destro. Avvia la dettatura come la scorciatoia."
+            "value": "Fai clic, poi premi un tasto qualsiasi del mouse tranne il sinistro e il destro."
           }
         }
       }
@@ -108732,31 +108761,31 @@
         }
       }
     },
-    "Stops a dictation and drops what it heard, in any app. Escape until you record another key.": {
+    "Stops a dictation and drops what it heard. It's Escape until you record another key.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beendet das Diktat und verwirft das Gehörte, in jeder App. Escape, bis du eine andere Taste aufnimmst."
+            "value": "Stoppt ein Diktat und verwirft das Gehörte. Es ist Escape, bis du eine andere Taste aufnimmst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detiene el dictado y descarta lo que ha oído, en cualquier app. Es Escape hasta que grabes otra tecla."
+            "value": "Detiene un dictado y descarta lo que oyó. Es Escape hasta que grabes otra tecla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrête la dictée et oublie ce qu’elle a entendu, dans n’importe quelle app. C’est Échap tant que vous n’enregistrez pas une autre touche."
+            "value": "Arrête une dictée et oublie ce qu'elle a entendu. C'est Échap jusqu'à ce que vous enregistriez une autre touche."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ferma la dettatura e scarta quello che ha sentito, in qualsiasi app. È Esc finché non registri un altro tasto."
+            "value": "Ferma una dettatura e scarta quello che ha sentito. È Esc finché non registri un altro tasto."
           }
         }
       }
@@ -109660,31 +109689,31 @@
         }
       }
     },
-    "Works like the dictation shortcut, for a question. With text selected, it's about that text. Otherwise it's about your library. The answer shows in the dictation pill.": {
+    "Ask about the selected text or, with nothing selected, about your library. The answer shows on screen.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funktioniert wie der Kurzbefehl für Diktat, aber für eine Frage. Ist Text ausgewählt, geht es um diesen Text, sonst um deine Mediathek. Die Antwort erscheint in der Diktatanzeige."
+            "value": "Frag etwas zum ausgewählten Text oder, wenn nichts ausgewählt ist, zu deiner Mediathek. Die Antwort erscheint auf dem Bildschirm."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funciona como el atajo de dictado, pero para una pregunta. Si hay texto seleccionado, es sobre ese texto. Si no, es sobre tu biblioteca. La respuesta aparece en el indicador de dictado."
+            "value": "Pregunta sobre el texto seleccionado o, si no hay nada seleccionado, sobre tu biblioteca. La respuesta aparece en pantalla."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fonctionne comme le raccourci de dictée, pour une question. Si du texte est sélectionné, elle porte sur ce texte. Sinon, elle porte sur votre bibliothèque. La réponse s'affiche dans l'indicateur de dictée."
+            "value": "Posez une question sur le texte sélectionné ou, sans sélection, sur votre bibliothèque. La réponse s'affiche à l'écran."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funziona come la scorciatoia per la dettatura, ma per una domanda. Se hai selezionato del testo, la domanda è su quel testo. Altrimenti è sulla tua libreria. La risposta appare nell'indicatore della dettatura."
+            "value": "Fai una domanda sul testo selezionato o, se non selezioni nulla, sulla tua libreria. La risposta compare sullo schermo."
           }
         }
       }
@@ -110356,60 +110385,60 @@
         }
       }
     },
-    "Select text, then hold Shift with the dictation shortcut or mouse button and say what to change. With nothing selected, what you ask for is written at the cursor. You can also record a shortcut of its own.": {
+    "Select text, hold Shift with the dictation shortcut and say what to change. With nothing selected, Parola writes what you ask for.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wähle Text aus, halte dann Umschalt zusammen mit dem Diktat-Kurzbefehl oder der Maustaste und sag, was sich ändern soll. Ohne Auswahl wird das Gewünschte an der Einfügemarke geschrieben. Du kannst auch einen eigenen Kurzbefehl aufnehmen."
+            "value": "Text auswählen, mit dem Diktat-Kurzbefehl die Umschalttaste halten und die Änderung sagen. Ohne Auswahl schreibt Parola, worum du bittest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selecciona texto y mantén pulsada Mayúsculas con el atajo o el botón del ratón del dictado mientras dices qué cambiar. Sin nada seleccionado, lo que pidas se escribe en el cursor. También puedes grabar un atajo propio."
+            "value": "Selecciona texto, mantén Mayúsculas con el atajo de dictado y di qué cambiar. Sin selección, Parola escribe lo que pidas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sélectionnez du texte, puis maintenez Maj avec le raccourci ou le bouton de souris de la dictée et dites ce qu’il faut changer. Sans sélection, ce que vous demandez est écrit au curseur. Vous pouvez aussi enregistrer un raccourci dédié."
+            "value": "Sélectionnez du texte, maintenez Maj avec le raccourci de dictée et dites quoi changer. Sans sélection, Parola écrit ce que vous demandez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seleziona del testo, poi tieni premuto Maiusc con la scorciatoia o il tasto del mouse della dettatura e di’ cosa cambiare. Senza selezione, ciò che chiedi viene scritto al cursore. Puoi anche registrare una scorciatoia apposta."
+            "value": "Seleziona del testo, tieni premuto Maiuscole con la scorciatoia e di' cosa cambiare. Se non selezioni nulla, Parola scrive quello che chiedi."
           }
         }
       }
     },
-    "The dictation shortcut already uses Shift, so Shift can't start an edit. Record a shortcut for editing the selected text by voice.": {
+    "Your dictation shortcut already uses Shift. Record another one here to change selected text by voice.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Diktat-Kurzbefehl nutzt schon Umschalt, daher kann Umschalt keine Bearbeitung starten. Nimm einen Kurzbefehl auf, um den ausgewählten Text per Sprache zu bearbeiten."
+            "value": "Dein Diktat-Kurzbefehl verwendet schon die Umschalttaste. Nimm hier einen anderen auf, um ausgewählten Text per Stimme zu ändern."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El atajo del dictado ya usa Mayúsculas, así que Mayúsculas no puede iniciar una edición. Graba un atajo para editar con la voz el texto seleccionado."
+            "value": "Tu atajo de dictado ya usa Mayúsculas. Graba aquí otro para cambiar con la voz el texto seleccionado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le raccourci de la dictée utilise déjà Maj, donc Maj ne peut pas lancer une modification. Enregistrez un raccourci pour modifier à la voix le texte sélectionné."
+            "value": "Votre raccourci de dictée utilise déjà Maj. Enregistrez-en un autre ici pour modifier le texte sélectionné à la voix."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La scorciatoia della dettatura usa già Maiusc, quindi Maiusc non può avviare una modifica. Registra una scorciatoia per modificare a voce il testo selezionato."
+            "value": "La tua scorciatoia per la dettatura usa già Maiuscole. Registrane qui un'altra per cambiare a voce il testo selezionato."
           }
         }
       }

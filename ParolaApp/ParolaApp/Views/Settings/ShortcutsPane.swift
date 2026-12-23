@@ -17,6 +17,11 @@ struct ShortcutsPane: View {
         return dictation?.needsAccessibility == true || system || model.dictationLoneKey != nil
     }
 
+    private var hasRecordingShortcuts: Bool {
+        model.features.isEnabled(.micRecording) || model.features.isEnabled(.liveCaptions)
+            || SystemShortcut.pauseRecording.isAvailable(in: model.features)
+    }
+
     private var accessibilityDetail: String {
         shortcutNeedsAccessibility
             ? String(localized: "Shortcuts.Accessibility.NeededForShortcut")
@@ -24,13 +29,25 @@ struct ShortcutsPane: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+                .onChange(of: model.shortcuts.asksForButtons, initial: true) { _, asks in
+                    guard asks else { return }
+                    model.shortcuts.asksForButtons = false
+                    // The form has no rows to scroll to until its first layout.
+                    Task { proxy.scrollTo(ShortcutButtonsSection.anchor, anchor: .top) }
+                }
+        }
+        .onAppear { model.dictationPermissions.refreshGlobeKey() }
+    }
+
+    private var form: some View {
         @Bindable var settings = model.settings
         return SettingsForm {
-            ShortcutButtonsSection()
-            SettingsSection("Anywhere on your Mac") {
-                if model.features.isEnabled(.dictation) {
+            if model.features.isEnabled(.dictation) {
+                SettingsSection("Dictation, in any app") {
                     SettingRow("Dictation shortcut",
-                               description: "Starts dictation from any app. The Dictation pane shows the same shortcut.") {
+                               description: "Starts dictation in the app you're using.") {
                         HotkeyRecorder(
                             keyCode: $settings.dictationKeyCode,
                             modifierRawValue: $settings.dictationKeyModifiers,
@@ -42,7 +59,7 @@ struct ShortcutsPane: View {
                     }
                     GlobeKeyNote(axID: "Shortcuts.Button.OpenKeyboardSettings")
                     SettingRow("Dictation mouse button",
-                               description: "Click, then press a mouse button other than the left and right ones. It starts dictation the way the shortcut does.") {
+                               description: "Click, then press any mouse button but the left and right ones.") {
                         MouseButtonRecorder(
                             buttonNumber: $settings.dictationMouseButton,
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
@@ -52,7 +69,7 @@ struct ShortcutsPane: View {
                     if model.features.isEnabled(.ai) { AskByVoiceRow() }
                     DictateAndTranslateRow()
                     SettingRow("Cancel dictation key",
-                               description: "Stops a dictation and drops what it heard, in any app. Escape until you record another key.") {
+                               description: "Stops a dictation and drops what it heard. It's Escape until you record another key.") {
                         HotkeyRecorder(
                             keyCode: $settings.dictationCancelKeyCode,
                             modifierRawValue: $settings.dictationCancelKeyModifiers,
@@ -64,37 +81,39 @@ struct ShortcutsPane: View {
                             onRecordingChanged: { model.dictationKeyRecordingChanged($0) }
                         )
                     }
-                }
-                if model.features.isEnabled(.micRecording) {
-                    SettingRow("Recording shortcut",
-                               description: "Starts or stops a microphone recording from any app. Off by default.") {
-                        SystemShortcutControl(shortcut: .recording, switchLeaf: "Shortcuts.Toggle.MicHotkeyEnabled")
-                    }
-                }
-                if model.features.isEnabled(.liveCaptions) {
-                    SettingRow("Live Captions shortcut",
-                               description: "Starts or stops Live Captions from any app. Off by default.") {
-                        SystemShortcutControl(shortcut: .liveCaptions, switchLeaf: "Shortcuts.Toggle.CaptionsHotkeyEnabled")
-                    }
-                }
-                if model.features.isEnabled(.dictation) {
                     SettingRow("Scratchpad shortcut",
-                               description: "Shows or hides the Scratchpad from any app. Off by default.") {
+                               description: "Shows or hides the Scratchpad, a floating note to dictate into.") {
                         SystemShortcutControl(shortcut: .scratchpad, switchLeaf: "Shortcuts.Toggle.ScratchpadHotkeyEnabled")
                     }
                 }
-                if SystemShortcut.pauseRecording.isAvailable(in: model.features) {
-                    SettingRow("Pause recording shortcut",
-                               description: "Pauses or resumes the recording from any app while one runs. Off by default.") {
-                        SystemShortcutControl(shortcut: .pauseRecording, switchLeaf: "Shortcuts.Toggle.PauseHotkeyEnabled")
+            }
+            if hasRecordingShortcuts {
+                SettingsSection("Recording, in any app") {
+                    if model.features.isEnabled(.micRecording) {
+                        SettingRow("Recording shortcut",
+                                   description: "Starts or stops a microphone recording.") {
+                            SystemShortcutControl(shortcut: .recording, switchLeaf: "Shortcuts.Toggle.MicHotkeyEnabled")
+                        }
                     }
-                    SettingRow("Add marker shortcut",
-                               description: "Adds a marker to the recording from any app while one runs. Off by default.") {
-                        SystemShortcutControl(shortcut: .addMarker, switchLeaf: "Shortcuts.Toggle.MarkerHotkeyEnabled")
+                    if model.features.isEnabled(.liveCaptions) {
+                        SettingRow("Live Captions shortcut",
+                                   description: "Starts or stops Live Captions.") {
+                            SystemShortcutControl(shortcut: .liveCaptions, switchLeaf: "Shortcuts.Toggle.CaptionsHotkeyEnabled")
+                        }
                     }
-                    SettingRow("Mute microphone shortcut",
-                               description: "Mutes or unmutes your microphone from any app while a recording runs. Off by default.") {
-                        SystemShortcutControl(shortcut: .muteMicrophone, switchLeaf: "Shortcuts.Toggle.MuteHotkeyEnabled")
+                    if SystemShortcut.pauseRecording.isAvailable(in: model.features) {
+                        SettingRow("Pause recording shortcut",
+                                   description: "Pauses or resumes the current recording.") {
+                            SystemShortcutControl(shortcut: .pauseRecording, switchLeaf: "Shortcuts.Toggle.PauseHotkeyEnabled")
+                        }
+                        SettingRow("Add marker shortcut",
+                                   description: "Marks this moment in the current recording.") {
+                            SystemShortcutControl(shortcut: .addMarker, switchLeaf: "Shortcuts.Toggle.MarkerHotkeyEnabled")
+                        }
+                        SettingRow("Mute microphone shortcut",
+                                   description: "Mutes or unmutes your microphone in the current recording.") {
+                            SystemShortcutControl(shortcut: .muteMicrophone, switchLeaf: "Shortcuts.Toggle.MuteHotkeyEnabled")
+                        }
                     }
                 }
             }
@@ -109,9 +128,9 @@ struct ShortcutsPane: View {
                 )
             }
             SettingHelper(text: "Help ▸ Keyboard Shortcuts lists every menu shortcut, plus the ones above that are on.")
+            ShortcutButtonsSection()
             ResetPaneButton(scope: .shortcuts)
         }
-        .onAppear { model.dictationPermissions.refreshGlobeKey() }
     }
 }
 
@@ -125,8 +144,8 @@ private struct EditByVoiceRow: View {
         SettingRow(
             "Edit by voice",
             descriptionVerbatim: shiftEdits
-                ? String(localized: "Select text, then hold Shift with the dictation shortcut or mouse button and say what to change. With nothing selected, what you ask for is written at the cursor. You can also record a shortcut of its own.")
-                : String(localized: "The dictation shortcut already uses Shift, so Shift can't start an edit. Record a shortcut for editing the selected text by voice.")
+                ? String(localized: "Select text, hold Shift with the dictation shortcut and say what to change. With nothing selected, Parola writes what you ask for.")
+                : String(localized: "Your dictation shortcut already uses Shift. Record another one here to change selected text by voice.")
         ) {
             OwnKeyRecorder(
                 name: String(localized: "Edit by voice"), keyCode: $settings.dictationEditKeyCode, modifiers: $settings.dictationEditKeyModifiers,
@@ -143,7 +162,7 @@ private struct AskByVoiceRow: View {
         @Bindable var settings = model.settings
         SettingRow(
             "Ask by voice",
-            description: "Works like the dictation shortcut, for a question. With text selected, it's about that text. Otherwise it's about your library. The answer shows in the dictation pill."
+            description: "Ask about the selected text or, with nothing selected, about your library. The answer shows on screen."
         ) {
             OwnKeyRecorder(
                 name: String(localized: "Ask by voice"), keyCode: $settings.dictationQuestionKeyCode, modifiers: $settings.dictationQuestionKeyModifiers,
@@ -287,19 +306,22 @@ private struct SystemShortcutControl: View {
 
 /// The Library page's and the sidebar's shortcut buttons: one list, and where it shows.
 private struct ShortcutButtonsSection: View {
+    static let anchor = "Shortcuts.Buttons"
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let store = model.shortcuts
-        SettingsSection("Shortcut buttons") {
-            SettingRow("In the sidebar", description: "Tiles under the sidebar's list, on every page.") {
+        SettingsSection("Buttons in Parola's window") {
+            SettingRow("In the sidebar", description: "Under the list, on every page.") {
                 Toggle("", isOn: Binding(get: { store.inSidebar }, set: { store.setInSidebar($0) }))
                     .labelsHidden()
                     .axLeaf("Shortcuts.Toggle.InSidebar")
             }
+            .id(Self.anchor)
             SettingRow(
                 "On the Library page",
-                description: "A row of buttons under the Library title. Each one starts a recording or opens a tool."
+                description: "In a row under the title."
             ) {
                 Picker("", selection: Binding(get: { store.libraryPage }, set: { store.setLibraryPage($0) })) {
                     ForEach(LibraryPageShortcuts.allCases) { placement in
