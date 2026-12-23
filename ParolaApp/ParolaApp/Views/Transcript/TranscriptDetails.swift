@@ -271,7 +271,7 @@ struct TranscriptDetails: View {
         InfoMenuRow(
             label: "Translated to",
             value: LanguageDisplay.name(for: translation.targetLanguage) ?? translation.targetLanguage,
-            help: nil,
+            help: model.translationBusyReason,
             isEnabled: model.canTranslateTranscript,
             leaf: "Info.Menu.Translation"
         ) {

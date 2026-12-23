@@ -19,6 +19,7 @@ struct TranslateMenu: View {
         } else {
             Button("Translate To") {}
                 .disabled(true)
+                .help(model.translationBusyReason ?? "")
                 .axLeaf("Menu.Transcript.TranslateTo")
         }
         if model.mainTranscriptCommandsEnabled && kept.count >= 2 {
