@@ -616,41 +616,6 @@
         }
       }
     },
-    "Add pattern": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muster hinzufügen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add pattern"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir patrón"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter un motif"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi pattern"
-          }
-        }
-      }
-    },
     "Add rule": {
       "extractionState": "manual",
       "localizations": {
@@ -1258,41 +1223,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La tua organizzazione ha disattivato gli LLM cloud."
-          }
-        }
-      }
-    },
-    "Delete pattern": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muster löschen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete pattern"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar patrón"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer le motif"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elimina pattern"
           }
         }
       }
@@ -2053,37 +1983,31 @@
         }
       }
     },
-    "Patterns": {
+    "Phrases": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muster"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Patterns"
+            "value": "Phrasen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Patrones"
+            "value": "Frases"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motifs"
+            "value": "Phrases"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pattern"
+            "value": "Frasi"
           }
         }
       }
@@ -2228,72 +2152,31 @@
         }
       }
     },
-    "Search patterns": {
+    "Search phrases": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muster suchen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search patterns"
+            "value": "Phrasen suchen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar patrones"
+            "value": "Buscar frases"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher des motifs"
+            "value": "Rechercher des phrases"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cerca nei pattern"
-          }
-        }
-      }
-    },
-    "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it's saved. Suggested phrases are ones speech models sometimes invent over silence or music.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segmente, deren Text genau einem Muster entspricht, werden vor dem Sichern aus dem Transkript entfernt, ohne Rücksicht auf Groß- und Kleinschreibung und umgebende Satzzeichen. Die vorgeschlagenen Phrasen sind solche, die Sprachmodelle manchmal bei Stille oder Musik erfinden."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it's saved. Suggested phrases are ones speech models sometimes invent over silence or music."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los segmentos cuyo texto coincide exactamente con un patrón, sin tener en cuenta mayúsculas ni la puntuación que lo rodea, se eliminan de la transcripción antes de guardarla. Las frases sugeridas son las que los modelos de voz a veces inventan durante el silencio o la música."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les segments dont le texte correspond exactement à un motif, sans tenir compte de la casse ni de la ponctuation autour, sont retirés de la transcription avant son enregistrement. Les phrases suggérées sont celles que les modèles vocaux inventent parfois pendant les silences ou la musique."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I segmenti il cui testo è uguale a un pattern, ignorando maiuscole e punteggiatura ai bordi, vengono tolti dalla trascrizione prima del salvataggio. Le frasi suggerite sono quelle che i modelli di trascrizione a volte inventano durante il silenzio o la musica."
+            "value": "Cerca frasi"
           }
         }
       }
@@ -3593,37 +3476,31 @@
         }
       }
     },
-    "Use this pattern": {
+    "Use this phrase": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieses Muster verwenden"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use this pattern"
+            "value": "Diese Phrase verwenden"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usar este patrón"
+            "value": "Usar esta frase"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utiliser ce motif"
+            "value": "Utiliser cette phrase"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa questo pattern"
+            "value": "Usa questa frase"
           }
         }
       }
@@ -7076,31 +6953,31 @@
         }
       }
     },
-    "Add Pattern": {
+    "Add Phrase": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muster hinzufügen"
+            "value": "Phrase hinzufügen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añadir patrón"
+            "value": "Añadir frase"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajouter un motif"
+            "value": "Ajouter une phrase"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiungi pattern"
+            "value": "Aggiungi frase"
           }
         }
       }
@@ -12963,31 +12840,31 @@
         }
       }
     },
-    "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it’s saved. Suggested phrases are ones speech models sometimes invent over silence or music.": {
+    "Segments whose text exactly matches a phrase, ignoring case and punctuation around it, are removed from the transcript before it’s saved. Suggested phrases are ones speech models sometimes invent over silence or music.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Segmente, deren Text genau einem Muster entspricht, werden vor dem Sichern aus dem Transkript entfernt, ohne Rücksicht auf Groß- und Kleinschreibung und umgebende Satzzeichen. Die vorgeschlagenen Phrasen sind solche, die Sprachmodelle manchmal bei Stille oder Musik erfinden."
+            "value": "Segmente, deren Text genau einer Phrase entspricht, werden vor dem Sichern aus dem Transkript entfernt, ohne Rücksicht auf Groß- und Kleinschreibung und umgebende Satzzeichen. Die vorgeschlagenen Phrasen sind solche, die Sprachmodelle manchmal bei Stille oder Musik erfinden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los segmentos cuyo texto coincide exactamente con un patrón, sin tener en cuenta mayúsculas ni la puntuación que lo rodea, se eliminan de la transcripción antes de guardarla. Las frases sugeridas son las que los modelos de voz a veces inventan durante el silencio o la música."
+            "value": "Los segmentos cuyo texto coincide exactamente con una frase de la lista, sin tener en cuenta mayúsculas ni la puntuación que lo rodea, se eliminan de la transcripción antes de guardarla. Las frases sugeridas son las que los modelos de voz a veces inventan durante el silencio o la música."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les segments dont le texte correspond exactement à un motif, sans tenir compte de la casse ni de la ponctuation autour, sont retirés de la transcription avant son enregistrement. Les phrases suggérées sont celles que les modèles vocaux inventent parfois pendant les silences ou la musique."
+            "value": "Les segments dont le texte correspond exactement à une phrase de la liste, sans tenir compte de la casse ni de la ponctuation autour, sont retirés de la transcription avant son enregistrement. Les phrases suggérées sont celles que les modèles vocaux inventent parfois pendant les silences ou la musique."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I segmenti il cui testo è uguale a un pattern, ignorando maiuscole e punteggiatura ai bordi, vengono tolti dalla trascrizione prima del salvataggio. Le frasi suggerite sono quelle che i modelli di trascrizione a volte inventano durante il silenzio o la musica."
+            "value": "I segmenti il cui testo è uguale a una frase della lista, ignorando maiuscole e punteggiatura ai bordi, vengono tolti dalla trascrizione prima del salvataggio. Le frasi suggerite sono quelle che i modelli di trascrizione a volte inventano durante il silenzio o la musica."
           }
         }
       }

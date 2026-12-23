@@ -26,7 +26,7 @@ struct IgnoredSegmentsSettings: View {
                                     .foregroundStyle(rule.enabled ? Color.primary : Color.secondary)
                                     .autocorrectionDisabled()
                                     .textInputAutocapitalization(.never)
-                                Toggle("Use this pattern", isOn: $rule.enabled).labelsHidden()
+                                Toggle("Use this phrase", isOn: $rule.enabled).labelsHidden()
                             }
                         }
                     }
@@ -38,7 +38,7 @@ struct IgnoredSegmentsSettings: View {
                 Button {
                     model.ignoredSegmentRules.append(IgnoredSegmentRule(pattern: ""))
                 } label: {
-                    Label("Add Pattern", systemImage: "plus.circle.fill")
+                    Label("Add Phrase", systemImage: "plus.circle.fill")
                         .foregroundStyle(DS.Color.accentInk)
                 }
                 Button {
@@ -56,7 +56,7 @@ struct IgnoredSegmentsSettings: View {
                         .foregroundStyle(DS.Color.accentInk)
                 }
             } header: {
-                Text("Patterns")
+                Text("Phrases")
             } footer: {
                 Text(footer)
             }
@@ -68,7 +68,7 @@ struct IgnoredSegmentsSettings: View {
                 added = (count, model.ignoredSegmentRules.count)
             }
         }
-        .searchable(when: showsControls, text: $query, prompt: "Search patterns")
+        .searchable(when: showsControls, text: $query, prompt: "Search phrases")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { EditButton() }
             if showsControls {
@@ -78,7 +78,7 @@ struct IgnoredSegmentsSettings: View {
     }
 
     private var footer: String {
-        let base = String(localized: "Segments whose text exactly matches a pattern, ignoring case and punctuation around it, are removed from the transcript before it’s saved. Suggested phrases are ones speech models sometimes invent over silence or music.")
+        let base = String(localized: "Segments whose text exactly matches a phrase, ignoring case and punctuation around it, are removed from the transcript before it’s saved. Suggested phrases are ones speech models sometimes invent over silence or music.")
         guard let added, added.total == model.ignoredSegmentRules.count else { return base }
         return base + " " + String(localized: "Phrases added: \(added.count).")
     }
