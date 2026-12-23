@@ -21,21 +21,23 @@ enum ToolProcess {
         environment: [String: String]? = nil,
         budget: Duration,
         clock: any Clock<Duration> = ContinuousClock(),
-        capturesFirstLine: Bool = false
+        capturesFirstLine: Bool = false,
+        output: FileHandle = .nullDevice,
+        errors: FileHandle = .nullDevice
     ) async throws -> Result {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         if let environment { process.environment = environment }
         process.standardInput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
+        process.standardError = errors
         var lines: PipeLines?
         if capturesFirstLine {
             let pipe = Pipe()
             process.standardOutput = pipe
             lines = PipeLines(pipe)
         } else {
-            process.standardOutput = FileHandle.nullDevice
+            process.standardOutput = output
         }
         let exit: ExitSignal
         do {
