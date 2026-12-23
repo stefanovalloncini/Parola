@@ -49,17 +49,17 @@ struct RecordingSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { requestDiscard() } label: { Image(systemName: "xmark") }
                         .accessibilityLabel(waitsForWriter ? Text("Close") : Text("Discard recording"))
+                        .confirmationDialog(
+                            "Discard this recording?",
+                            isPresented: Binding(get: { gate.isConfirming }, set: { if !$0 { gate.keep() } }),
+                            titleVisibility: .visible
+                        ) {
+                            Button("Discard Recording", role: .destructive) { gate.confirm(discard: discard) }
+                            Button("Keep Recording", role: .cancel) { gate.keep() }
+                        } message: {
+                            if !coordinator.notes.isEmpty { Text("The audio and any notes are deleted.") }
+                        }
                 }
-            }
-            .confirmationDialog(
-                "Discard this recording?",
-                isPresented: Binding(get: { gate.isConfirming }, set: { if !$0 { gate.keep() } }),
-                titleVisibility: .visible
-            ) {
-                Button("Discard Recording", role: .destructive) { gate.confirm(discard: discard) }
-                Button("Keep Recording", role: .cancel) { gate.keep() }
-            } message: {
-                if !coordinator.notes.isEmpty { Text("The audio and any notes are deleted.") }
             }
             .alert(
                 "Can’t dictate now",
@@ -179,6 +179,9 @@ struct RecordingSheet: View {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 clock
                     .font(.system(size: timerSize, weight: .light, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, DS.Layout.screenMargin)
             }
         }
     }
@@ -274,7 +277,7 @@ struct RecordingSheet: View {
                     )
                 }
                 Capsule().fill(DS.Color.recordingFill).frame(width: 2, height: 64)
-                    .opacity(coordinator.isPaused ? 0 : 1)
+                    .opacity(coordinator.isPaused || isPreparing ? 0 : 1)
             }
             .frame(maxWidth: .infinity)
         }
@@ -286,7 +289,7 @@ struct RecordingSheet: View {
     private var liveText: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                if coordinator.liveSegments.isEmpty, coordinator.livePartialText.isEmpty {
+                if !isPreparing, coordinator.liveSegments.isEmpty, coordinator.livePartialText.isEmpty {
                     Text("Listening…")
                         .foregroundStyle(DS.Color.liveTail)
                 }
@@ -393,6 +396,7 @@ struct RecordingSheet: View {
                     .font(.system(size: side * 0.37))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: side, height: side)
+                    .contentShape(.circle)
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
@@ -419,6 +423,7 @@ struct RecordingSheet: View {
                 Image(systemName: "flag.fill")
                     .font(.system(size: side * 0.37))
                     .frame(width: side, height: side)
+                    .contentShape(.circle)
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .buttonStyle(.plain)
