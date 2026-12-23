@@ -55,6 +55,8 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
     case emptyReply
     /// The reply lost, repeated or changed the mark a snippet goes in place of.
     case snippetNotKept
+    /// The reply lost, changed or made up a number, a date, a name or an address, and so did a second one.
+    case factsNotKept
     /// The reply stopped at the model's length limit.
     case replyCutOff
     /// The take was meant for another language.
@@ -78,6 +80,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case .serviceFailed: "serviceFailed"
         case .emptyReply: "emptyReply"
         case .snippetNotKept: "snippetNotKept"
+        case .factsNotKept: "factsNotKept"
         case .replyCutOff: "replyCutOff"
         case .notTranslated: "notTranslated"
         case .unknown: "unknown"
@@ -96,6 +99,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case "modelStopped": self = .modelStopped
         case "emptyReply": self = .emptyReply
         case "snippetNotKept": self = .snippetNotKept
+        case "factsNotKept": self = .factsNotKept
         case "replyCutOff": self = .replyCutOff
         case "notTranslated": self = (try? container.decode(DictationTranslationFailure.self, forKey: key)).map(Self.notTranslated) ?? .unknown
         case "serviceFailed":

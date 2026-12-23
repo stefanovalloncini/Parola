@@ -8583,6 +8583,35 @@
         }
       }
     },
+    "Not cleaned up: the reply changed what you said": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht bereinigt: Die Antwort hat geändert, was du gesagt hast"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin limpiar: la respuesta ha cambiado lo que has dicho"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non nettoyé : la réponse a changé ce que vous avez dit"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza pulizia: la risposta ha cambiato quello che hai detto"
+          }
+        }
+      }
+    },
     "Not cleaned up: the reply was cut off": {
       "extractionState": "manual",
       "localizations": {
@@ -8695,6 +8724,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non tradotto: ci è voluto troppo tempo"
+          }
+        }
+      }
+    },
+    "Not translated: the translation changed a number": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: Die Übersetzung hat eine Zahl geändert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: la traducción ha cambiado un número"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : la traduction a changé un nombre"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: la traduzione ha cambiato un numero"
           }
         }
       }
@@ -107988,6 +108046,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non modificato: il servizio di IA ha rifiutato o non ha risposto"
+          }
+        }
+      }
+    },
+    "Not edited: the reply changed something you didn't ask for": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht bearbeitet: Die Antwort hat etwas geändert, worum du nicht gebeten hast"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin editar: la respuesta ha cambiado algo que no has pedido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non modifié : la réponse a changé quelque chose que vous n'avez pas demandé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non modificato: la risposta ha cambiato qualcosa che non hai chiesto"
           }
         }
       }

@@ -36,6 +36,7 @@ enum DictationEditText {
         case .serviceFailed(let service?): String(localized: "Not edited: \(service) refused or didn't answer", bundle: bundle)
         case .serviceFailed(nil): String(localized: "Not edited: the AI service refused or didn't answer", bundle: bundle)
         case .emptyReply: String(localized: "Not edited: the reply was empty", bundle: bundle)
+        case .factsNotKept: String(localized: "Not edited: the reply changed something you didn't ask for", bundle: bundle)
         case .replyCutOff: String(localized: "Not edited: the reply was cut off", bundle: bundle)
         case .timedOut, .modelStopped, .snippetNotKept, .notTranslated, .unknown: String(localized: "Not edited: the model couldn't finish", bundle: bundle)
         }
@@ -135,29 +136,34 @@ extension AppModel {
         let preferred = resolvedLanguageModelChoice(for: .dictationCleanup)
         let picked = languageModelSelection[.dictationCleanup]
         let cloud: LanguageModelProviderChoice? = picked.isRemote && preferred == picked ? picked : nil
+        let language = dictationBaseLanguage()
         return { [weak self] request in
             guard let choice = request.model(preferred: preferred, cloud: cloud, budget: { TokenBudget(for: $0) }) else {
                 return .refused(DictationEditText.tooLong(onMac: preferred == .onDevice))
             }
             guard let self else { return .refused(DictationEditText.failed(.unknown)) }
-            let model: any LanguageModel
             do {
-                model = self.aiJobs.counted(
-                    try await self.makeLanguageModel(choice: choice, task: .dictationCleanup, instructions: request.prompt.instructions)
-                )
-            } catch {
-                return .refused(DictationEditText.failed(await self.editFailure(choice, building: true)))
-            }
-            do {
-                let reply = try await PromptRunner.run(request.prompt, on: request.input, model: model)
+                let reply = try await request.reply(language: language) { try await self.editReply(to: $0, on: $1, choice: choice) }
                 let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
                 return text.isEmpty ? .refused(DictationEditText.failed(.emptyReply)) : .edited(text)
             } catch is ReplyCutOff {
                 return .refused(DictationEditText.failed(.replyCutOff))
+            } catch let failure as DictationCleanupFailure {
+                return .refused(DictationEditText.failed(failure))
             } catch {
                 return .refused(DictationEditText.failed(await self.editFailure(choice, building: false)))
             }
         }
+    }
+
+    private func editReply(to prompt: Prompt, on input: String, choice: LanguageModelProviderChoice) async throws -> String {
+        let model: any LanguageModel
+        do {
+            model = aiJobs.counted(try await makeLanguageModel(choice: choice, task: .dictationCleanup, instructions: prompt.instructions))
+        } catch {
+            throw editFailure(choice, building: true)
+        }
+        return try await PromptRunner.run(prompt, on: input, model: model)
     }
 
     private func editFailure(_ choice: LanguageModelProviderChoice, building: Bool) -> DictationCleanupFailure {

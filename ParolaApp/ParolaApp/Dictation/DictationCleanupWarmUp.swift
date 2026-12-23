@@ -8,7 +8,8 @@ enum DictationCleanupWarmUp {
     /// For a take in `styleID`, once its app is known.
     static func start(styleID: String, appName: String?, on model: AppModel) {
         guard styleID != DictationModePreset.voiceID, let prompt = model.dictationPrompt(id: styleID) else { return }
-        start(PromptDictationProcessor(defaultPrompt: prompt).contextualizing(prompt, with: appName, context: .empty).instructions, on: model)
+        let named = prompt.naming(language: model.dictationBaseLanguage())
+        start(PromptDictationProcessor(defaultPrompt: named).contextualizing(named, with: appName, context: .empty).instructions, on: model)
     }
 
     /// Only for a model on this Mac that fits in memory beside the speech model.

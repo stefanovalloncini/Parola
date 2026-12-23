@@ -100,6 +100,25 @@ public struct DictationTranslation: Sendable {
         }
     }
 
+    struct NumbersChanged: Error {}
+
+    /// The whole translation with the numbers that were said. The translator gets many of them wrong in words, so each one it changed is
+    /// given again in digits; throws ``NumbersChanged`` when that doesn't help either.
+    static func whole(_ text: String, from source: String, to target: String, with translate: Translate) async throws -> String? {
+        let said = StatedFacts(in: MarkedSnippets.withoutMarks(text), language: source)
+        var sent = text
+        for _ in 1...3 {
+            guard let reply = try await whole(sent, with: translate) else { return nil }
+            let translated = StatedFacts(in: MarkedSnippets.withoutMarks(reply), language: target)
+            let numbers = ReplyCheck.numbers(of: said, in: translated)
+            if numbers.missing.isEmpty, numbers.madeUp.isEmpty { return reply }
+            guard let digits = StatedFacts(in: sent, language: source).writingInDigits(lostIn: translated) else { break }
+            try Task.checkCancellation()
+            sent = digits
+        }
+        throw NumbersChanged()
+    }
+
     /// All of `text` in the other language, its line breaks and its marks in place; nil when any of it didn't come back.
     static func whole(_ text: String, with translate: Translate) async throws -> String? {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { Line(String($0)) }
@@ -162,6 +181,8 @@ public enum DictationTranslationFailure: Sendable, Equatable, Codable {
     case timedOut
     /// The translator stopped, or gave back only a part.
     case incomplete
+    /// The translation lost, changed or made up a number.
+    case numbersNotKept
     /// The model that was asked to translate stopped at its length limit.
     case replyCutOff
     case serviceFailed(service: String?)
@@ -172,6 +193,7 @@ public enum DictationTranslationFailure: Sendable, Equatable, Codable {
         case .modelUnavailable, .fallbackUnavailable: pair
         case .timedOut: .timedOut
         case .replyCutOff: .replyCutOff
+        case .factsNotKept: .numbersNotKept
         case .serviceFailed(let service): .serviceFailed(service: service)
         case .notTranslated(let own): own
         case .modelStopped, .emptyReply, .snippetNotKept, .unknown: .incomplete
