@@ -36,7 +36,7 @@ public enum SubtitleBurner {
 
     /// Burns the transcript into a copy of the video, reporting export progress (0–1) roughly twice a second.
     /// The captions are the cues an SRT export with `options` would write, fitted to the frame. `sound`, when given, is
-    /// the file whose audio the copy carries in place of the video's own.
+    /// the file whose audio the copy carries in place of the video's own. `output` appears, or is replaced, only once the copy is whole.
     public static func burn(
         transcript: Transcript,
         video: URL,
@@ -110,9 +110,8 @@ public enum SubtitleBurner {
         videoComposition.renderSize = renderSize
         videoComposition.frameDuration = frameDuration(minFrameDuration: minFrameDuration, nominalFrameRate: nominalFrameRate)
 
-        if FileManager.default.fileExists(atPath: output.path) {
-            try FileManager.default.removeItem(at: output)
-        }
+        UnfinishedBurn.sweep(output.deletingLastPathComponent())
+        let unfinished = UnfinishedBurn.file(beside: output)
 
         guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
             throw ParolaError.ioError("Could not create AVAssetExportSession")
@@ -134,12 +133,17 @@ public enum SubtitleBurner {
         defer { progressTask?.cancel() }
 
         do {
-            try await export.export(to: output, as: .mp4)
+            try await export.export(to: unfinished, as: .mp4)
+            try Task.checkCancellation()
+            OutputMarker.mark(unfinished)
+            guard rename(unfinished.path, output.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
         } catch {
+            try? FileManager.default.removeItem(at: unfinished)
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
             throw ParolaError.ioError("Export failed: \(error.localizedDescription)")
         }
-        OutputMarker.mark(output)
     }
 
     /// The shortest frame (under 1/240 s is a glitch), else the nominal rate, else 30 fps.

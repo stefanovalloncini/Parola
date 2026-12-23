@@ -201,16 +201,21 @@ struct BurnSubtitlesTests {
         #expect(model.canCancel == false)
     }
 
-    @Test("a quit asks before it ends a burn, a no keeps it going, and a yes leaves no half-written video")
+    @Test("a quit asks before it ends a burn, a no keeps it going, and a yes waits for the burn's clean-up and leaves an older video alone")
     func quitAsksBeforeEndingABurn() async throws {
         let picker = TestFilePicker()
         let model = makeBurnModel(picker: picker) { _, _, output, _, progress in
-            try Data("half".utf8).write(to: output)
+            let unfinished = output.appendingPathExtension("unfinished")
+            try Data("half".utf8).write(to: unfinished)
+            defer { try? FileManager.default.removeItem(at: unfinished) }
             progress(0.25)
             try await Task.sleep(for: .seconds(60))
         }
         model.transcript = Self.makeTranscript()
         let name = "quit-\(UUID().uuidString).mp4"
+        let older = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        try Data("older".utf8).write(to: older)
+        defer { try? FileManager.default.removeItem(at: older) }
         await startBurn(model, picker: picker, output: name)
         await Self.waitUntil { model.burn.burnJob?.state == .running(progress: 0.25) }
         let output = try #require(model.burn.burnJob?.output)
@@ -231,7 +236,8 @@ struct BurnSubtitlesTests {
         #expect(reply == .terminateLater)
         await Self.waitUntil { quits != nil }
         #expect(quits == true)
-        #expect(!FileManager.default.fileExists(atPath: output.path))
+        #expect(!FileManager.default.fileExists(atPath: output.appendingPathExtension("unfinished").path))
+        #expect(try Data(contentsOf: output) == Data("older".utf8))
     }
 
     @Test("Cancel for a run in the window leaves a burn behind it running")

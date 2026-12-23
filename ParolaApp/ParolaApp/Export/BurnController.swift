@@ -101,7 +101,6 @@ final class BurnController {
                 self.updateBurn(job.id, to: .finished)
                 self.host?.runFinished(.video(name: outputURL.lastPathComponent, failure: nil), hasNotice: false)
             } catch is CancellationError {
-                try? FileManager.default.removeItem(at: outputURL)
                 if self.burnJob?.id == job.id { self.burnJob = nil }
             } catch {
                 ParolaLog.error(
@@ -135,7 +134,7 @@ final class BurnController {
 
     static let quitLimit: Duration = .seconds(2)
 
-    /// Ends the burn and waits until its half-written video is gone, so a quit leaves no file that looks finished.
+    /// Ends the burn and waits until the unfinished file it was writing is gone.
     func endForQuit(clock: any Clock<Duration>) async {
         guard burnIsRunning, let task = burnTask else { return }
         abandonBurn()
