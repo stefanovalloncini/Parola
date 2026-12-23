@@ -75,7 +75,7 @@ struct LibraryPageHeader: View {
     let filters: LibraryFilterBar
     /// An empty page has nothing to narrow or order; a filter already on stays so it can be cleared.
     let showsListControls: Bool
-    /// The Dictations page's History | Saved picker leads the controls.
+    /// The Dictations page's History | Saved picker stands beside the title, where it is on both of its pages.
     var showsDictationsPicker = false
     /// Whether the next run's settings chip sits in the control row.
     var showsIntakeSettings = false
@@ -116,7 +116,7 @@ struct LibraryPageHeader: View {
             }
             VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                 if hasSubtitle {
-                    titleText
+                    titleLine
                 }
                 row(fold: Self.fold(unfoldedRowWidth: unfoldedRowWidth, intakeFoldedRowWidth: intakeFoldedRowWidth, rowWidth: rowWidth))
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
@@ -140,6 +140,13 @@ struct LibraryPageHeader: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width($0) }
     }
 
+    private var titleLine: some View {
+        HStack(spacing: DS.Spacing.regular) {
+            titleText
+            if showsDictationsPicker { DictationsPagePicker() }
+        }
+    }
+
     private var titleText: some View {
         Text(verbatim: title)
             .font(DS.Font.display)
@@ -152,7 +159,7 @@ struct LibraryPageHeader: View {
 
     /// The controls ride the subtitle's line; a page with no subtitle puts them on the title's, so none is left alone on a row of its own.
     private func row(fold: Fold) -> some View {
-        HStack(alignment: .lastTextBaseline, spacing: DS.Spacing.small) {
+        HStack(alignment: hasSubtitle ? .lastTextBaseline : .center, spacing: DS.Spacing.small) {
             if hasSubtitle {
                 Text(verbatim: subtitle)
                     .font(DS.Font.secondaryDigits)
@@ -161,7 +168,7 @@ struct LibraryPageHeader: View {
                     .modifier(OptionalHelp(help: subtitleHelp))
                     .accessibilityLabel(Text(verbatim: spokenSubtitle ?? subtitle))
             } else {
-                titleText
+                titleLine
             }
             Spacer(minLength: DS.Spacing.regular)
             controls(fold: fold)
@@ -175,10 +182,6 @@ struct LibraryPageHeader: View {
 
     @ViewBuilder
     private func controls(fold: Fold) -> some View {
-        if showsDictationsPicker {
-            DictationsPagePicker()
-                .padding(.trailing, DS.Spacing.small)
-        }
         if showsIntakeSettings {
             IntakeSettingsButton(iconOnly: fold != .unfolded)
             if showsFilters || showsListControls { ChipGroupDivider() }
