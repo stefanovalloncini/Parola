@@ -352,6 +352,7 @@ The changes you are most likely to notice:
 - Parola no longer crashes in small windows on macOS 27.0, or hangs there when a recording is stopped right after it starts.
 - VoiceOver can read and flip the switches in Settings and in the sheets.
 - Corrected texts in Italian, Spanish, French and German.
+- VoiceOver finds each side of a meeting on its own lane while recording.
 
 ## 1.0.0 — 2026-12-05
 
