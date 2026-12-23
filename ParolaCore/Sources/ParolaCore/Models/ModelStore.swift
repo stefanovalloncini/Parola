@@ -9,10 +9,34 @@ public struct ModelScan: Sendable {
     public var addedFolders: [AddedModelFolder] = []
     /// The added folders that pass the check, as the pickers list them. `catalog` and `installed` hold them too.
     public var addedVariants: [ModelVariant] = []
+    /// The catalog models with files on disk that can't run as they are, by id.
+    public var incomplete: [String: IncompleteModel] = [:]
+    /// The models folder can't be reached: the disk it is on isn't connected.
+    public var folderIsAway = false
 
     /// `catalog` as every picker and listing shows it: a variant offered only once installed stays out until it is.
     public var listedCatalog: [ModelInfo] {
         catalog.filter { ModelCatalog.isListed($0.name, installed: $0.isInstalled) }
+    }
+}
+
+/// A model whose files are partly here. Its download fetches only what is missing.
+public struct IncompleteModel: Sendable, Hashable {
+    public enum Reason: Sendable, Hashable {
+        /// A download that stopped before its last file.
+        case interrupted
+        /// It was whole once, and a file has gone or is cut short.
+        case damaged
+        /// It is whole, but this release reads a newer version of it.
+        case outdated
+    }
+
+    public let reason: Reason
+    public let heldBytes: Int64
+
+    public init(reason: Reason, heldBytes: Int64) {
+        self.reason = reason
+        self.heldBytes = heldBytes
     }
 }
 
@@ -171,6 +195,11 @@ public final class ModelStore: Sendable {
 
     public var directory: URL { modelsDirectory }
 
+    /// Whether the models folder is out of reach. A missing folder is made with the store, so one that still isn't there is on a disk that is away.
+    public var folderIsAway: Bool {
+        !FileManager.default.fileExists(atPath: modelsDirectory.path)
+    }
+
     /// Free room on the models folder's volume. It counts purgeable space, which takes tens of milliseconds, so keep it off the main thread.
     public func diskSpace() -> DiskSpace? {
         readDiskSpace(modelsDirectory)
@@ -275,6 +304,7 @@ public final class ModelStore: Sendable {
     private struct ScanRoots: Sendable {
         let listings: [RootListing]
         let allowedVariants: [ModelVariant]
+        let folderIsAway: Bool
     }
 
     private struct CachedScan: Sendable {
@@ -283,7 +313,7 @@ public final class ModelStore: Sendable {
         let scan: ModelScan
 
         func matches(_ roots: ScanRoots) -> Bool {
-            allowedVariants == roots.allowedVariants && stamps == roots.listings.map(\.stamp)
+            allowedVariants == roots.allowedVariants && stamps == roots.listings.map(\.stamp) && scan.folderIsAway == roots.folderIsAway
         }
     }
 
@@ -347,13 +377,15 @@ public final class ModelStore: Sendable {
         }
         return ScanRoots(
             listings: listings,
-            allowedVariants: managedConfiguration.filterAllowed(ModelCatalog.all)
+            allowedVariants: managedConfiguration.filterAllowed(ModelCatalog.all),
+            folderIsAway: folderIsAway
         )
     }
 
     private func performScan(_ roots: ScanRoots) -> ModelScan {
         var catalogEntries: [ModelInfo] = []
         var installedByID: [String: ModelInfo] = [:]
+        var incomplete: [String: IncompleteModel] = [:]
 
         for variant in roots.allowedVariants {
             let url = installedURL(for: variant.downloadSource)
@@ -368,6 +400,8 @@ public final class ModelStore: Sendable {
             ))
             if onDisk {
                 installedByID[variant.id] = modelInfo(for: variant, url: url, isInstalled: true)
+            } else if !builtIn, let reason = incompleteReason(at: url, for: variant) {
+                incomplete[variant.id] = IncompleteModel(reason: reason, heldBytes: Int64(directorySize(url) ?? 0))
             }
         }
 
@@ -423,8 +457,25 @@ public final class ModelStore: Sendable {
             catalog: catalogEntries,
             installed: installedByID.values.sorted { $0.name < $1.name },
             addedFolders: addedFolders,
-            addedVariants: addedVariants
+            addedVariants: addedVariants,
+            incomplete: incomplete,
+            folderIsAway: roots.folderIsAway
         )
+    }
+
+    /// Why a folder that isn't a whole install holds model files; nil when it holds none, or another checkpoint's.
+    private func incompleteReason(at url: URL, for variant: ModelVariant) -> IncompleteModel.Reason? {
+        let entries = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        if let sidecar = try? DownloadSidecar.read(at: url.appendingPathComponent(HuggingFaceDownloader.sidecarFilename)) {
+            if sidecar.repairs == true { return .damaged }
+            return containsModelWeights(in: entries) || HuggingFaceDownloader.holdsParts(at: url) ? .interrupted : nil
+        }
+        if let pin = variant.downloadSource.pin, let revision = HuggingFaceDownloader.installedRevision(at: url), revision != pin.revision {
+            return .outdated
+        }
+        guard containsModelWeights(in: entries) else { return nil }
+        let whole = compiledBundlesAreComplete(in: entries) && HuggingFaceDownloader.holdsEveryFile(at: url)
+        return whole && variant.downloadSource.pin == nil ? nil : .damaged
     }
 
     /// A model directory counts as installed only when no download sidecar remains and the
@@ -441,11 +492,13 @@ public final class ModelStore: Sendable {
         return containsModelWeights(in: entries)
             && compiledBundlesAreComplete(in: entries)
             && checkpointMatches(variant, at: url)
+            && HuggingFaceDownloader.holdsEveryFile(at: url)
     }
 
     /// A finished download of the pinned commit, every file it names still there. Another commit's files read as not installed.
     private func holdsPinnedFiles(_ pin: ModelDownloadPin, at url: URL) -> Bool {
-        guard HuggingFaceDownloader.installedRevision(at: url) == pin.revision else { return false }
+        guard HuggingFaceDownloader.installedRevision(at: url) == pin.revision,
+              HuggingFaceDownloader.holdsEveryFile(at: url) else { return false }
         return pin.include.allSatisfy { entry in
             guard entry.hasSuffix("/") else { return FileManager.default.fileExists(atPath: url.appendingPathComponent(entry).path) }
             let folder = url.appendingPathComponent(String(entry.dropLast()), isDirectory: true)
@@ -562,6 +615,7 @@ public final class ModelStore: Sendable {
             ParolaLog.error(.models, "unknown model \(ModelToken(variant))")
             throw ParolaError.unknownModel(variant, suggestion: suggestion.id)
         }
+        try checkFolderIsHere(for: variant)
         try checkRoomForDownload(variant: variant)
         let awake = KeepAwake.system.hold("Downloading a model")
         defer { awake.end() }
@@ -578,6 +632,29 @@ public final class ModelStore: Sendable {
                 urlSession: urlSession
             )
         }
+    }
+
+    /// Makes an installed model read as not installed, so its next download checks every file and fetches only the ones that fail.
+    public func recheck(variant: String) throws {
+        guard let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource else { throw ParolaError.modelNotFound(variant) }
+        let folder = installedURL(for: source)
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        try HuggingFaceDownloader.markForRepair(at: folder, repo: source.huggingFaceRepo, revision: source.pin?.revision ?? "main")
+    }
+
+    /// Gives back the space of a download the person gave up on, once it has let go of the folder. A finished model is left alone.
+    public func discardUnfinishedDownload(variant: String) async throws {
+        guard let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource else { return }
+        try await downloadGate.serialized(variant) {
+            try HuggingFaceDownloader.discardUnfinished(at: self.installedURL(for: source))
+        }
+    }
+
+    func checkFolderIsHere(for variant: String) throws {
+        guard folderIsAway,
+              (try? FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)) == nil else { return }
+        ParolaLog.notice(.models, "download refused: the models folder is out of reach")
+        throw ParolaError.modelDownloadFailed(variant, underlying: FixedFailureText.modelsFolderAway)
     }
 
     /// Refuses before anything is fetched or created: only the bytes the install folder doesn't hold yet count, plus the spare.

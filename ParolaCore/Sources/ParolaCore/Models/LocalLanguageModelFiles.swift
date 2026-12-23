@@ -16,9 +16,10 @@ extension ModelStore {
     public func isInstalled(_ model: LocalLanguageModel) -> Bool {
         HuggingFaceDownloader.installedRevision(at: languageModelDirectory(for: model)) == model.revision
             && FileManager.default.fileExists(atPath: languageModelFile(for: model).path)
+            && HuggingFaceDownloader.holdsEveryFile(at: languageModelDirectory(for: model))
     }
 
-    /// Downloads the model through the same policy, room and keep-awake checks as a speech model; an interrupted download starts over.
+    /// Downloads the model through the same policy, room and keep-awake checks as a speech model, going on from what an earlier try left.
     public func download(
         _ model: LocalLanguageModel,
         urlSession: URLSession = .shared,
@@ -30,8 +31,9 @@ extension ModelStore {
         }
         try checkDownloadsAllowed()
         let destination = languageModelDirectory(for: model)
+        try checkFolderIsHere(for: model.displayName)
         try checkRoom(
-            needing: model.sizeBytes + Self.spareDiskBytes,
+            needing: max(0, model.sizeBytes - Int64(sizeOnDisk(at: destination) ?? 0)) + Self.spareDiskBytes,
             for: model.displayName,
             logging: [.bytes: .bytes(model.sizeBytes)]
         )
@@ -53,6 +55,13 @@ extension ModelStore {
                 ParolaLog.error(.models, "language model download failed", [.error: .error(error)])
                 throw error
             }
+        }
+    }
+
+    /// Gives back the space of a download the person gave up on, once it has let go of the folder.
+    public func discardUnfinishedDownload(_ model: LocalLanguageModel) async throws {
+        try await downloadGate.serialized(model.id) {
+            try HuggingFaceDownloader.discardUnfinished(at: self.languageModelDirectory(for: model))
         }
     }
 

@@ -61,7 +61,12 @@ extension AppModel {
                     })
                 }
             } catch {
-                if !Task.isCancelled { self.lastError = FailureText.message(for: error) }
+                if Task.isCancelled {
+                    // A task of its own: this one is cancelled, and the store would turn it away.
+                    await Task { try? await ModelStore.shared.discardUnfinishedDownload(variant: name) }.value
+                } else {
+                    self.lastError = FailureText.message(for: error)
+                }
             }
             self.modelDownloads[name] = nil
             self.modelDownloadTasks[name] = nil

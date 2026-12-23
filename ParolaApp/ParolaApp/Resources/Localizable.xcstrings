@@ -45781,6 +45781,35 @@
         }
       }
     },
+    "Your models folder is on a disk that isn't connected. Connect it, or choose another folder in Settings › Local Models.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr Modellordner liegt auf einer Festplatte, die nicht verbunden ist. Verbinden Sie sie oder wählen Sie unter Einstellungen › Lokale Modelle einen anderen Ordner."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu carpeta de modelos está en un disco que no está conectado. Conéctalo o elige otra carpeta en Ajustes › Modelos locales."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre dossier des modèles est sur un disque qui n'est pas connecté. Connectez-le ou choisissez un autre dossier dans Réglages › Modèles locaux."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cartella dei modelli è su un disco non collegato. Collegalo o scegli un'altra cartella in Impostazioni › Modelli locali."
+          }
+        }
+      }
+    },
     "Models folder": {
       "extractionState": "manual",
       "localizations": {
@@ -96294,31 +96323,31 @@
         }
       }
     },
-    "Parola couldn't download %@ because the disk is full. Free up some space or choose another models folder, then try again. The download picks up where it stopped.": {
+    "Parola couldn't download %@ because the disk is full. Free up some space or choose another models folder, then try again.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola konnte %@ nicht herunterladen, da die Festplatte voll ist. Speicherplatz freigeben oder einen anderen Modellordner wählen, dann erneut versuchen. Der Download setzt dort fort, wo er aufgehört hat."
+            "value": "Parola konnte %@ nicht herunterladen, da die Festplatte voll ist. Speicherplatz freigeben oder einen anderen Modellordner wählen, dann erneut versuchen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no ha podido descargar %@ porque el disco está lleno. Libera espacio o elige otra carpeta de modelos y vuelve a intentarlo. La descarga continúa donde se quedó."
+            "value": "Parola no ha podido descargar %@ porque el disco está lleno. Libera espacio o elige otra carpeta de modelos y vuelve a intentarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola n'a pas pu télécharger %@, car le disque est plein. Libérez de l'espace ou choisissez un autre dossier des modèles, puis réessayez. Le téléchargement reprend là où il s'est arrêté."
+            "value": "Parola n'a pas pu télécharger %@, car le disque est plein. Libérez de l'espace ou choisissez un autre dossier des modèles, puis réessayez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non è riuscita a scaricare %@ perché il disco è pieno. Libera spazio o scegli un'altra cartella per i modelli, poi riprova. Il download riprende da dove si era fermato."
+            "value": "Parola non è riuscita a scaricare %@ perché il disco è pieno. Libera spazio o scegli un'altra cartella per i modelli, poi riprova."
           }
         }
       }

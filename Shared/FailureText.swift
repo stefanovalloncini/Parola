@@ -299,17 +299,21 @@ enum FailureText {
         return String(localized: "\(model) can't transcribe \(language). Pick a model that can, such as \(modelDisplayName(alternative)).", bundle: bundle)
     }
 
-    /// The one wording for a model download that stopped: the model's name, what went wrong when it is known, and that a retry resumes.
+    /// The one wording for a model download that stopped: the model's name, what went wrong when it is known, and that a retry resumes unless a full disk took the room back.
     private nonisolated static func modelDownload(_ name: String, underlying: String, bundle: Bundle) -> String {
         let model = modelDisplayName(name)
         switch underlying {
         case FixedFailureText.downloadOffline:
             return offlineDownload(model: model, bundle: bundle)
+        #if os(macOS)
+        case FixedFailureText.modelsFolderAway:
+            return String(localized: "Your models folder is on a disk that isn't connected. Connect it, or choose another folder in Settings › Local Models.", bundle: bundle)
+        #endif
         case FixedFailureText.downloadDiskFull:
             #if os(macOS)
-            return String(localized: "Parola couldn't download \(model) because the disk is full. Free up some space or choose another models folder, then try again. The download picks up where it stopped.", bundle: bundle)
+            return String(localized: "Parola couldn't download \(model) because the disk is full. Free up some space or choose another models folder, then try again.", bundle: bundle)
             #else
-            return String(localized: "Parola couldn't download \(model) because the device is full. Free up some space, then try again. The download picks up where it stopped.", bundle: bundle)
+            return String(localized: "Parola couldn't download \(model) because the device is full. Free up some space, then try again.", bundle: bundle)
             #endif
         default:
             let lead = String(localized: "Parola couldn't download \(model).", bundle: bundle)
