@@ -289,13 +289,14 @@ public actor LibraryQuestionSession {
             return LibraryAnswer(question: question, text: "", passages: [], missedPeriod: true)
         }
         var terms = look.terms, found = look.found
+        let words = look.words ?? (terms.isEmpty ? nil : LibraryPassages.Words(found.documents))
         let turns = LibraryPassages.replayedTurns(answers, room: budget.tokens / 6, budget: budget)
         let used = budget.estimate(LibraryPassages.header) + budget.estimate(look.lead) + budget.estimate(question)
             + turns.reduce(0) { $0 + budget.estimate($1.text) + 4 } + 16
         func pack(limit: Int) -> [LibraryPassage] {
             LibraryPassages.pack(
-                documents: found.documents, terms: terms, leaned: look.leaned, asksDecision: look.asksDecision, perRecording: look.perRecording,
-                room: budget.tokens - used, budget: budget, limit: limit
+                documents: found.documents, words: words, terms: terms, leaned: look.leaned, asksDecision: look.asksDecision,
+                perRecording: look.perRecording, room: budget.tokens - used, budget: budget, limit: limit
             )
         }
         var passages = pack(limit: Self.maxPassages)
@@ -356,6 +357,8 @@ public actor LibraryQuestionSession {
         var found: (documents: [LibraryQuestionDocument], leavesOut: Bool)
         /// What the model has to know of these recordings that no passage says.
         var lead = ""
+        /// The words of what was found, once they were read.
+        var words: LibraryPassages.Words?
         /// The words that come from the question before.
         var leaned: Set<String> = []
         var asksDecision = false
@@ -401,14 +404,16 @@ public actor LibraryQuestionSession {
         }
         guard !terms.isEmpty else { return Look(found: await scopedDocuments()) }
         var documents = await retrieve(terms: terms, among: allowed)
-        let foreign = await translatedTerms(of: question, unlessIn: documents, terms: terms, leansOnAnother: !leaned.isEmpty)
+        var words = LibraryPassages.Words(documents)
+        let foreign = await translatedTerms(of: question, unlessIn: documents, words: words, terms: terms, leansOnAnother: !leaned.isEmpty)
         if !foreign.isEmpty {
             terms += foreign.filter { !terms.contains($0) }
             documents = await retrieve(terms: terms, among: allowed)
+            words = LibraryPassages.Words(documents)
         }
         if documents.isEmpty, let recordings { return await reading(recordings, as: asked.period.map(named) ?? "the user's library") }
         lastTerms = terms
-        var look = Look(terms: terms, found: (documents, false), leaned: leaned, asksDecision: asked.asksDecision)
+        var look = Look(terms: terms, found: (documents, false), words: words, leaned: leaned, asksDecision: asked.asksDecision)
         if let period = asked.period, let recordings { look.lead = lead(recordings, as: named(period)) }
         return look
     }
@@ -440,9 +445,11 @@ public actor LibraryQuestionSession {
     }
 
     /// The question's words in the language of the recordings, when one of them is in no recording or they fit one in another language.
-    private func translatedTerms(of question: String, unlessIn documents: [LibraryQuestionDocument], terms: [String], leansOnAnother: Bool) async -> [String] {
+    private func translatedTerms(
+        of question: String, unlessIn documents: [LibraryQuestionDocument], words: LibraryPassages.Words, terms: [String], leansOnAnother: Bool
+    ) async -> [String] {
         guard let spoken = StatedFacts.language(of: question) else { return [] }
-        let hits = LibraryPassages.Hits(documents, terms: terms)
+        let hits = LibraryPassages.Hits(words, terms: terms)
         var targets = [documents.indices.max { hits.reach($0) < hits.reach($1) }.map { documents[$0].language }].compactMap { $0 }
         if documents.isEmpty || hits.lacksAWord && !leansOnAnother {
             let counts = Dictionary(await source.recordings(in: scope).map { ($0.language, 1) }, uniquingKeysWith: +)
@@ -550,10 +557,10 @@ enum LibraryPassages {
     /// The passages that fit `room` tokens: the lines that hold the most terms with the line before and the two after,
     /// or with no terms, stretches spread over the whole of each recording. Numbered by recording, then by time.
     static func pack(
-        documents: [LibraryQuestionDocument], terms: [String], leaned: Set<String> = [], asksDecision: Bool = false, perRecording: Int = .max,
-        room: Int, budget: TokenBudget, limit: Int
+        documents: [LibraryQuestionDocument], words: Words? = nil, terms: [String], leaned: Set<String> = [], asksDecision: Bool = false,
+        perRecording: Int = .max, room: Int, budget: TokenBudget, limit: Int
     ) -> [LibraryPassage] {
-        let candidates = terms.isEmpty ? coverage(documents) : hits(documents, terms: terms, leaned: leaned, asksDecision: asksDecision)
+        let candidates = terms.isEmpty ? coverage(documents) : hits(documents, words: words, terms: terms, leaned: leaned, asksDecision: asksDecision)
         var left = room
         var picked: [Candidate] = []
         for candidate in candidates {
@@ -583,75 +590,87 @@ enum LibraryPassages {
         let text: String
     }
 
-    /// A question's words over the recordings found for them: which words of a line stand for each, and how much each one tells.
+    /// The words of the recordings found for a question, line by line.
+    struct Words {
+        let lines: [[[String]]]
+        let titles: [[String]]
+
+        init(_ documents: [LibraryQuestionDocument]) {
+            lines = documents.map { $0.segments.map(LibraryPassages.words(of:)) }
+            titles = documents.map { LibraryPassages.words(in: $0.title) }
+        }
+
+        init(lines: [[String]]) {
+            self.lines = [lines]
+            titles = [[]]
+        }
+    }
+
+    /// A question's words over the recordings found for them: which ones each line holds, and how much each one tells.
     struct Hits {
         private let terms: [String]
-        /// Words of the recordings a misspelled term was most likely meant to be.
-        private var meant: [String: Set<String>] = [:]
-        private var weights: [String: Double] = [:]
-        private let lines: [[[String]]]
-        private let titles: [[String]]
-        private let asksDecision: Bool
+        private let weights: [Double]
+        /// A bit for each term a line or a title holds, and `settling` for a word of a decision.
+        private let lines: [[UInt64]]
+        private let titles: [UInt64]
+        private let all: UInt64
+        private static let settling: UInt64 = 1 << 63
 
-        init(_ documents: [LibraryQuestionDocument], terms: [String], leaned: Set<String> = [], asksDecision: Bool = false) {
-            self.init(
-                lines: documents.map { $0.segments.map(LibraryPassages.words(of:)) }, titles: documents.map { LibraryPassages.words(in: $0.title) },
-                terms: terms, leaned: leaned, asksDecision: asksDecision
-            )
-        }
-
-        init(lines: [[[String]]], titles: [[String]], terms: [String], leaned: Set<String> = [], asksDecision: Bool = false) {
+        init(_ words: Words, terms: [String], leaned: Set<String> = [], asksDecision: Bool = false) {
+            let terms = Array(terms.prefix(60))
+            var vocabulary = Set(words.titles.joined())
+            for line in words.lines.joined() { vocabulary.formUnion(line) }
+            var bits: [String: UInt64] = [:]
+            for (index, term) in terms.enumerated() {
+                var standing = vocabulary.filter { LibraryPassages.fits($0, term) }
+                // No recording holds it: a word it was most likely meant to be.
+                if standing.isEmpty, term.count >= 5 { standing = vocabulary.filter { LibraryPassages.isSlip($0, of: term) } }
+                for word in standing { bits[word, default: 0] |= 1 << UInt64(index) }
+            }
+            if asksDecision { for word in vocabulary where AskedRecordings.settles(word) { bits[word, default: 0] |= Self.settling } }
+            func held(_ words: [String]) -> UInt64 { words.reduce(0) { $0 | (bits[$1] ?? 0) } }
+            let lines = words.lines.map { $0.map(held) }
             self.terms = terms
-            self.asksDecision = asksDecision
             self.lines = lines
-            self.titles = titles
-            let vocabulary = Set(lines.joined().joined()).union(titles.joined())
-            for term in terms where term.count >= 5 && !vocabulary.contains(where: { LibraryPassages.fits($0, term) }) {
-                meant[term] = vocabulary.filter { LibraryPassages.isSlip($0, of: term) }
-            }
-            for term in terms {
-                let count = lines.joined().count { holds($0, term) }
-                weights[term] = (leaned.contains(term) ? 0.4 : 1) / (1 + log(Double(1 + count)))
+            titles = words.titles.map(held)
+            all = terms.isEmpty ? 0 : (1 << UInt64(terms.count)) - 1
+            weights = terms.enumerated().map { index, term in
+                let count = lines.joined().count { $0 & (1 << UInt64(index)) != 0 }
+                return (leaned.contains(term) ? 0.4 : 1) / (1 + log(Double(1 + count)))
             }
         }
 
-        private func holds(_ words: [String], _ term: String) -> Bool {
-            words.contains { LibraryPassages.fits($0, term) || meant[term]?.contains($0) == true }
+        private func weight(_ held: UInt64) -> Double {
+            weights.indices.reduce(0) { $0 + (held & (1 << UInt64($1)) != 0 ? weights[$1] : 0) }
         }
-
-        private func weight(_ held: [String]) -> Double { held.reduce(0) { $0 + (weights[$1] ?? 0) } }
 
         /// Every line's weight in one recording, 0 for a line that holds no term; what its title holds counts for each.
         func scores(in rank: Int) -> [Double] {
-            let title = terms.filter { holds(titles[rank], $0) }
+            let title = titles[rank] & all
             return lines[rank].map { line in
-                let own = terms.filter { holds(line, $0) }
-                let settles = asksDecision && line.contains(where: AskedRecordings.settles)
-                guard !own.isEmpty || settles && !title.isEmpty else { return 0 }
-                return weight(own) + weight(title.filter { !own.contains($0) }) * 0.9 + (settles ? 0.3 : 0)
+                let own = line & all, settles = line & Self.settling != 0
+                guard own != 0 || settles && title != 0 else { return 0 }
+                return weight(own) + weight(title & ~own) * 0.9 + (settles ? 0.3 : 0)
             }
         }
 
         /// The weight of a title that holds every term, so the question is about that recording as a whole; nil for any other.
-        func wholeTitle(_ rank: Int) -> Double? { terms.allSatisfy { holds(titles[rank], $0) } ? weight(terms) * 0.9 : nil }
+        func wholeTitle(_ rank: Int) -> Double? { titles[rank] & all == all ? weight(all) * 0.9 : nil }
 
         /// One of the longer terms is in none of the recordings.
         var lacksAWord: Bool {
-            terms.contains { term in
-                term.count >= 5 && !titles.contains { holds($0, term) } && !lines.contains { $0.contains { holds($0, term) } }
-            }
+            let anywhere = zip(titles, lines).reduce(UInt64(0)) { $1.1.reduce($0 | $1.0, |) }
+            return terms.enumerated().contains { $1.count >= 5 && anywhere & (1 << UInt64($0)) == 0 }
         }
 
         /// What the recording holds of the terms anywhere.
-        func reach(_ rank: Int) -> Double {
-            weight(terms.filter { term in holds(titles[rank], term) || lines[rank].contains { holds($0, term) } })
-        }
+        func reach(_ rank: Int) -> Double { weight(lines[rank].reduce(titles[rank], |)) }
     }
 
     private static func hits(
-        _ documents: [LibraryQuestionDocument], terms: [String], leaned: Set<String>, asksDecision: Bool
+        _ documents: [LibraryQuestionDocument], words: Words?, terms: [String], leaned: Set<String>, asksDecision: Bool
     ) -> [Candidate] {
-        let hits = Hits(documents, terms: terms, leaned: leaned, asksDecision: asksDecision)
+        let hits = Hits(words ?? Words(documents), terms: terms, leaned: leaned, asksDecision: asksDecision)
         var out: [Candidate] = []
         for (rank, document) in documents.enumerated() {
             let segments = document.segments
