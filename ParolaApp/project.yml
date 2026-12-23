@@ -52,8 +52,6 @@ targets:
     sources:
       - path: ../Shared
       - path: ParolaApp
-        excludes:
-          - "Resources/Assets.xcassets/AppIcon.appiconset/.gitkeep"
     info:
       path: ParolaApp/Info.plist
       properties:
