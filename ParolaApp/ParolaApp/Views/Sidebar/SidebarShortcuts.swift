@@ -152,7 +152,7 @@ private struct SidebarTileLabel<Glyph: View>: View {
 
     private var isKey: Bool { controlActiveState == .key }
 
-    /// The label sits under the glyph, so two lines fit between them and the tile's foot (8 + 18 + 4 + 28 + 8 = 66) and first lines line up across a row in Italian.
+    /// The label sits under the glyph, so two lines fit between them and the tile's foot (8 + 18 + 4 + 28 + 8 = 66) and first lines line up across a row in Italian. The narrow trailing side leaves "transkribieren" its line at the sidebar's least width.
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             glyph
@@ -161,11 +161,12 @@ private struct SidebarTileLabel<Glyph: View>: View {
                 .font(DS.Font.secondary.weight(.medium))
                 .foregroundStyle(isKey ? DS.Color.primaryText : DS.Color.secondaryText)
                 .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .allowsTightening(true)
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
-        .padding(DS.Spacing.small)
+        .padding([.vertical, .leading], DS.Spacing.small)
+        .padding(.trailing, DS.Spacing.tight)
         .frame(maxWidth: .infinity, minHeight: SidebarShortcuts.tileHeight, maxHeight: SidebarShortcuts.tileHeight, alignment: .leading)
     }
 }
