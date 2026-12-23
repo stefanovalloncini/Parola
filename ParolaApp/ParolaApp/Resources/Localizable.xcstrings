@@ -83728,31 +83728,31 @@
         }
       }
     },
-    "How fast Parola reads. The reading toolbar menu changes the same setting.": {
+    "Also in the menu of the reading controls.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie schnell Parola vorliest. Das Vorlesemenü in der Symbolleiste ändert dieselbe Einstellung."
+            "value": "Auch im Menü der Vorlesesteuerung."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La velocidad a la que lee Parola. El menú de lectura de la barra de herramientas cambia el mismo ajuste."
+            "value": "También en el menú de los controles de lectura."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La vitesse de lecture de Parola. Le menu de la barre de lecture modifie le même réglage."
+            "value": "Aussi dans le menu des commandes de lecture."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La velocità di lettura. Il menu della barra strumenti cambia la stessa impostazione."
+            "value": "Anche nel menu dei controlli di lettura."
           }
         }
       }
