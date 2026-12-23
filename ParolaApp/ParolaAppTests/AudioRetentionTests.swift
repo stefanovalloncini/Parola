@@ -20,7 +20,7 @@ struct AudioRetentionTests {
     private static let tenSeconds = AudioRetention.Measured(seconds: 10, audioTracks: 1)
 
     private func makeModel(
-        _ label: String, clock: WallClock, library: URL? = nil, defaults: UserDefaults? = nil, measured: AudioRetention.Measured? = tenSeconds
+        _ label: String, clock: WallClock, library: URL? = nil, defaults: UserDefaults? = nil, measured: AudioRetention.Measured? = Self.tenSeconds
     ) -> AppModel {
         let model = AppModel(bootstrap: AppBootstrap(
             mode: .test, library: library ?? makeTempLibraryURL("retention-\(label)"), defaultsOverride: defaults ?? temporaryDefaults(),
@@ -34,7 +34,7 @@ struct AudioRetentionTests {
     }
 
     /// Ten seconds of words from a Whisper file run, which could have translated them.
-    private func words(until end: Double = 9.5, model: String = whisper, ran: Double? = 4) -> Transcript {
+    private func words(until end: Double = 9.5, model: String = Self.whisper, ran: Double? = 4) -> Transcript {
         var transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: end, text: "kept words")], language: "it", modelName: model
         )
@@ -365,21 +365,21 @@ struct AudioRetentionTests {
         await first.audioRemoval.retention.look()
         #expect(!hasAudio(entry))
 
-        try FileManager.default.removeItem(at: folder)
-        try FileManager.default.copyItem(at: backup, to: folder)
+        // The next launch opens the copy, as if it had been put back in the library's place.
         clock.now += 1.1 * Self.day
-        let next = makeModel("restored", clock: clock, library: folder, defaults: defaults)
+        let next = makeModel("restored", clock: clock, library: backup, defaults: defaults)
         await next.refreshLibraryAndWait()
+        let restored = try #require(next.libraryEntry(id: entry.id))
         await next.audioRemoval.retention.look()
-        #expect(hasAudio(entry))
+        #expect(hasAudio(restored))
         #expect(next.audioRemoval.retention.ask?.reason == .notAgreed)
         #expect(next.audioRemoval.retention.ask?.recordings.map(\.id) == [entry.id])
 
         try FileManager.default.removeItem(at: next.audioRemoval.retention.agreementURL)
-        let last = makeModel("restored", clock: clock, library: folder, defaults: defaults)
+        let last = makeModel("restored", clock: clock, library: backup, defaults: defaults)
         await last.refreshLibraryAndWait()
         await last.audioRemoval.retention.look()
-        #expect(hasAudio(entry))
+        #expect(hasAudio(restored))
         #expect(last.audioRemoval.retention.ask?.reason == .notAgreed)
     }
 
