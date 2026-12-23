@@ -2943,6 +2943,151 @@
         }
       }
     },
+    "Transcription stopped unexpectedly. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Transkription wurde unerwartet beendet. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción se ha detenido de forma inesperada. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription s'est arrêtée de façon inattendue. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione si è interrotta inaspettatamente. Riprova."
+          }
+        }
+      }
+    },
+    "Parola ran out of memory. Close some apps or pick a smaller model, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola hatte nicht genug Arbeitsspeicher. Einige Apps schließen oder ein kleineres Modell wählen, dann erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola se ha quedado sin memoria. Cierra algunas apps o elige un modelo más pequeño y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a plus assez de mémoire. Fermez quelques apps ou choisissez un modèle plus petit, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ha esaurito la memoria. Chiudi qualche app o scegli un modello più piccolo, poi riprova."
+          }
+        }
+      }
+    },
+    "The speech model couldn't start. Try again, or pick another model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Sprachmodell konnte nicht gestartet werden. Erneut versuchen oder ein anderes Modell wählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo de voz no ha podido iniciarse. Vuelve a intentarlo o elige otro modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle vocal n'a pas pu démarrer. Réessayez ou choisissez un autre modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il modello vocale non è riuscito ad avviarsi. Riprova o scegli un altro modello."
+          }
+        }
+      }
+    },
+    "%@ can't transcribe %@. Pick another model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kann kein %@ transkribieren. Ein anderes Modell wählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no puede transcribir %@. Elige otro modelo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un autre modèle."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non trascrive %@. Scegli un altro modello."
+          }
+        }
+      }
+    },
+    "%@ can't transcribe %@. Pick a model that can, such as %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kann kein %@ transkribieren. Ein Modell wählen, das es kann, etwa %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no puede transcribir %@. Elige un modelo que sí pueda, como %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un modèle qui le peut, comme %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non trascrive %@. Scegli un modello che lo fa, come %@."
+          }
+        }
+      }
+    },
     "They'll appear the next time you open Parola.": {
       "extractionState": "manual",
       "localizations": {

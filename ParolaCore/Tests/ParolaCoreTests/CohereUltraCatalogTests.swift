@@ -174,8 +174,8 @@ struct CohereUltraCatalogTests {
         let thrown = await #expect(throws: ParolaError.self) {
             _ = try await session.transcribe(source: NoAudio(), options: TranscriptionOptions(model: Self.cohere, language: "ru"))
         }
-        let message: String? = if case .unsupportedForEngine(let text) = thrown { text } else { nil }
-        #expect(message?.contains("Cohere Transcribe 2.0 Nano") == true, Comment(rawValue: String(describing: thrown)))
+        let refused: LanguageRejection? = if case .languageNotKnown(let rejection) = thrown { rejection } else { nil }
+        #expect(refused?.model == Self.cohere, Comment(rawValue: String(describing: thrown)))
         #expect(await stub.loads == 0)
     }
 

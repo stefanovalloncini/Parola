@@ -48,7 +48,7 @@ public enum ModelDownloadFailure {
 
     /// The error, the errors it wraps as `NSUnderlyingErrorKey`, and those a Swift enum carries as associated values, as a
     /// downloader's `networkError(URLError)` does.
-    private static func causes(of error: any Error, depth: Int = 0) -> [NSError] {
+    static func causes(of error: any Error, depth: Int = 0) -> [NSError] {
         guard depth < 4 else { return [] }
         var found = [error as NSError]
         if let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? any Error {

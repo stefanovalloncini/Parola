@@ -13,6 +13,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
     /// Nothing at the path: deleted, moved, or on a volume that isn't mounted right now.
     case fileMissing(URL)
     case transcriptionFailed(String)
+    /// An engine or the speaker detection that gave up on its library's error, with what a person can do about it.
+    case engineFailed(EngineFailure)
     /// An engine or the speaker model that couldn't load: the same for every file, so a queue waits on it.
     case engineLoadFailed(String)
     /// A downloaded model whose files didn't load, as a damaged download's don't; downloading it again is the way out.
@@ -33,6 +35,7 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
     case ioError(String)
     case engineNotRegistered(String)
     case unsupportedForEngine(String)
+    case languageNotKnown(LanguageRejection)
 
     public var description: String {
         switch self {
@@ -63,6 +66,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "Parola couldn't find \(url.lastPathComponent)."
         case .transcriptionFailed(let reason), .engineLoadFailed(let reason):
             return "Transcription failed: \(reason)"
+        case .engineFailed(let failure):
+            return "\(failure.sentence) (\(failure.engine): \(failure.detail))"
         case .modelLoadFailed(let name, let underlying):
             return "Couldn't load the model \(name) (\(underlying)). Its files may be damaged; delete it and download it again."
         case .unreadableFile(let name, FixedFailureText.fileHasNoAudioTrack):
@@ -88,6 +93,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "Engine \"\(id)\" is not registered. Call ParolaCoreBootstrap.registerBuiltInEngines() before transcribing."
         case .unsupportedForEngine(let detail):
             return detail
+        case .languageNotKnown(let rejection):
+            return rejection.description
         }
     }
 
@@ -122,6 +129,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "ParolaError.fileMissing"
         case .transcriptionFailed:
             return "ParolaError.transcriptionFailed"
+        case .engineFailed(let failure):
+            return "ParolaError.engineFailed(\(failure.step.rawValue), \(failure.cause.rawValue))"
         case .engineLoadFailed:
             return "ParolaError.engineLoadFailed"
         case .modelLoadFailed(let name, _):
@@ -146,6 +155,8 @@ public enum ParolaError: LocalizedError, CustomStringConvertible, Sendable {
             return "ParolaError.engineNotRegistered(\(LogAllowlist.engineID(id)))"
         case .unsupportedForEngine:
             return "ParolaError.unsupportedForEngine"
+        case .languageNotKnown(let rejection):
+            return "ParolaError.languageNotKnown(\(LogAllowlist.modelID(rejection.model)), \(LogAllowlist.languageCode(rejection.language)))"
         }
     }
 }

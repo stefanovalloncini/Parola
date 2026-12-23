@@ -852,6 +852,8 @@ struct ParakeetCaptionsSessionTests {
             return nil
         } catch let ParolaError.unsupportedForEngine(text) {
             return text
+        } catch let ParolaError.languageNotKnown(rejection) {
+            return rejection.description
         } catch {
             return "other: \(error)"
         }
@@ -860,7 +862,7 @@ struct ParakeetCaptionsSessionTests {
     @Test("v2 refuses a language other than English before any download")
     func v2RefusesItalian() async {
         let text = await Self.rejection(TranscriptionOptions(model: Self.v2, language: "it"))
-        #expect(text?.hasSuffix("does not support \"it\"") == true, "\(text ?? "nil")")
+        #expect(text?.hasSuffix("can't transcribe \"it\".") == true, "\(text ?? "nil")")
     }
 
     @Test("translating is refused at start with the sentence the app translates")
@@ -880,7 +882,7 @@ struct ParakeetCaptionsSessionTests {
     @Test("dictation gets past the stream guard on Parakeet and meets the language and translate checks")
     func dictationReachesAdmission() async {
         let language = await Self.rejection(TranscriptionOptions(model: Self.v2, language: "it"), purpose: .dictation)
-        #expect(language?.hasSuffix("does not support \"it\"") == true, "\(language ?? "nil")")
+        #expect(language?.hasSuffix("can't transcribe \"it\".") == true, "\(language ?? "nil")")
         let translate = await Self.rejection(TranscriptionOptions(model: Self.v3, task: .translate), purpose: .dictation)
         #expect(translate == FixedFailureText.cannotTranslate("Parakeet"), "\(translate ?? "nil")")
     }

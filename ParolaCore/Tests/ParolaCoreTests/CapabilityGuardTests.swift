@@ -88,8 +88,8 @@ struct CapabilityGuardTests {
             thrown = e
         }
         switch thrown {
-        case .unsupportedForEngine: break
-        default: Issue.record("expected unsupportedForEngine, got \(String(describing: thrown))")
+        case .languageNotKnown: break
+        default: Issue.record("expected languageNotKnown, got \(String(describing: thrown))")
         }
     }
 

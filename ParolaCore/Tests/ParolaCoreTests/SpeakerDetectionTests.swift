@@ -52,7 +52,7 @@ struct SpeakerDetectionTests {
         #expect(bases.withLock { $0 }.isEmpty)
 
         let roomy = ModelStore(modelsDirectory: dir.appendingPathComponent("roomy"), diskSpace: DiskSpace.fixed(50_000_000_000))
-        await #expect(throws: ParolaError.self) {
+        await #expect(throws: Stop.self) {
             _ = try await DiarizationService(store: roomy, loadKit: loader).diarize(transcript: oneSegment, audioURL: audio)
         }
         #expect(bases.withLock { $0 } == [roomy.directory])
@@ -78,7 +78,7 @@ struct SpeakerDetectionTests {
         #expect(await service.unloadCount == 0, "the running diarization keeps its models")
 
         loading.open()
-        await #expect(throws: ParolaError.self) { _ = try await running.value("the diarization to end") }
+        await #expect(throws: Stop.self) { _ = try await running.value("the diarization to end") }
         #expect(await service.unloadCount == 1)
     }
 
@@ -107,8 +107,8 @@ struct SpeakerDetectionTests {
         await pollUntil("the second diarization to reach the load") { await service.running == 2 }
         loading.open()
 
-        await #expect(throws: ParolaError.self) { _ = try await first.value("the first diarization to end") }
-        await #expect(throws: ParolaError.self) { _ = try await second.value("the second diarization to end") }
+        await #expect(throws: Stop.self) { _ = try await first.value("the first diarization to end") }
+        await #expect(throws: Stop.self) { _ = try await second.value("the second diarization to end") }
         #expect(loading.arrivals.value == 1)
         #expect(firstHeard.value == 1)
         #expect(secondHeard.value == 1, "a diarization waiting on another's load hears it, so its stall deadline does not run out")
@@ -135,7 +135,7 @@ struct SpeakerDetectionTests {
         loading.open()
 
         await #expect(throws: CancellationError.self) { _ = try await first.value("the cancelled diarization to end") }
-        await #expect(throws: ParolaError.self) { _ = try await second.value("the other diarization to end") }
+        await #expect(throws: Stop.self) { _ = try await second.value("the other diarization to end") }
     }
 
     @Test("a diarizer that stops moving on lands the transcript without speakers, marked, after its own stage")

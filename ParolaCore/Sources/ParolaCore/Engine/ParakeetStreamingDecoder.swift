@@ -23,7 +23,7 @@ enum ParakeetStreamingDecoder {
 
     static func over(lease: StreamingModelLease, options: TranscriptionOptions, clampsToModelWindow: Bool = true) throws -> StreamingRealtimeLoop.Decoder {
         guard case .parakeet(let models) = lease.payload else {
-            throw ParolaError.engineLoadFailed("Parakeet captions were handed another engine's model")
+            throw EngineFailure.wrongModel(engine: "Parakeet")
         }
         let asr = AsrManager(config: .default, models: models)
         let hint = ParakeetTranscriber.scriptHint(for: options.language)

@@ -224,7 +224,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
             startingCapture = false
             ParolaLog.error(.streaming, "streaming capture failed to start", [.error: .error(error)])
             stop(capture)
-            if phase == .running { await fail(error.localizedDescription) }
+            if phase == .running { await fail(EngineFailure.takeText(for: error)) }
             return
         }
         startingCapture = false
@@ -275,7 +275,7 @@ actor AppleSpeechCaptionSession: StreamingTranscriber {
     private func recognitionFailed(_ error: any Error) async {
         guard phase == .running else { return }
         ParolaLog.error(.streaming, "apple speech results failed", [.error: .error(error)])
-        await fail(error.localizedDescription)
+        await fail(EngineFailure.takeText(for: error))
     }
 
     /// The capture ended by itself: what the analyzer holds is settled first, then the run fails with the reason.

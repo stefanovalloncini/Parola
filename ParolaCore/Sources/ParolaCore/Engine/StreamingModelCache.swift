@@ -410,8 +410,7 @@ actor StreamingModelCache {
             )
             return SharedWhisperKit(kit: kit)
         } catch {
-            if isCancellation(error) { throw CancellationError() }
-            throw ParolaError.modelLoadFailed(modelName, underlying: error.localizedDescription)
+            throw WhisperKitTranscriber.loadFailure(error, model: modelName)
         }
     }
 

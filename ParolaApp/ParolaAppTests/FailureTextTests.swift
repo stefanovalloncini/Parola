@@ -30,7 +30,7 @@ struct FailureTextTests {
         #expect(FailureText.message(for: ParolaError.fileMissing(file), bundle: it)
             == "Parola non è riuscita a trovare riunione.m4a.")
         #expect(FailureText.message(for: ParolaError.audioLoadFailed(file, underlying: "x"), bundle: it)
-            == "Parola non è riuscita a caricare l'audio di riunione.m4a. x")
+            == "Parola non è riuscita a caricare l'audio di riunione.m4a. Il file è danneggiato o in un formato che Parola non può leggere.")
         #expect(FailureText.message(for: ParolaError.unreadableFile(name: "a.m4a", reason: "The file is empty."), bundle: it)
             == "Parola non è riuscita a leggere a.m4a. Il file è vuoto.")
         #expect(FailureText.message(for: ParolaError.unreadableFile(name: "lezione.mp4", reason: FixedFailureText.audioPartlyUndecodable), bundle: it)
@@ -80,10 +80,20 @@ struct FailureTextTests {
             == "Apple Speech ha smesso di ascoltare.")
         #expect(FailureText.message(for: ParolaError.unsupportedForEngine(FixedFailureText.appleSpeechCouldNotStart), bundle: it)
             == "Apple Speech non è riuscito ad avviarsi. Riprova.")
-        let batch = ParolaError.unsupportedForEngine("Apple Speech has no model for it_IT: The operation couldn't be completed.")
-        #expect(FailureText.message(for: batch, bundle: it) == "Apple Speech has no model for it_IT: The operation couldn't be completed.")
         let translate = ParolaError.unsupportedForEngine(FixedFailureText.cannotTranslate("Apple Speech"))
         #expect(FailureText.message(for: translate, bundle: it) == "Questo motore non traduce. Scegli un modello Whisper.")
+    }
+
+    @Test("a library's own error text never reaches the person")
+    func engineFailures() throws {
+        let it = try bundle("it")
+        for step in [EngineFailure.Step.loading, .transcribing, .loadingSpeakers, .detectingSpeakers] {
+            for cause in [EngineFailure.Cause.outOfMemory, .modelDamaged, .audioUnreadable, .other] {
+                let failure = EngineFailure(engine: "Parakeet", step: step, cause: cause, detail: "ASR processing failed: -14")
+                let text = FailureText.message(for: ParolaError.engineFailed(failure), bundle: it)
+                #expect(!text.contains("-14") && text != failure.sentence, "\(step) \(cause): \(text)")
+            }
+        }
     }
 
     @Test("delivery failures read in Italian")

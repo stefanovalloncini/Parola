@@ -36,7 +36,7 @@ actor AppleSpeechTranscriber: Transcriber {
         handlers: TranscribeHandlers
     ) async throws -> Transcript {
         guard let modelName = loadedModel else {
-            throw ParolaError.engineLoadFailed("Apple Speech engine not loaded")
+            throw ParolaError.engineLoadFailed(FixedFailureText.engineModelNotLoaded)
         }
         if options.task == .translate {
             throw ParolaError.unsupportedForEngine("Apple Speech does not support translation")
@@ -126,9 +126,8 @@ actor AppleSpeechTranscriber: Transcriber {
             throw CancellationError()
         } catch {
             ParolaLog.error(.engineAppleSpeech, "analyzer setup failed", [.error: .error(error)])
-            throw ParolaError.unsupportedForEngine(
-                "Apple Speech has no model for \(locale.identifier): \(error.localizedDescription)"
-            )
+            throw await SpeechTranscriber.supportedLocale(equivalentTo: locale) == nil
+                ? LiveSpeechCaption.noModel(for: locale) : LiveSpeechCaption.downloadFailed(for: locale)
         }
 
         await SettleGate.shared.waitUntilSettled()
@@ -206,7 +205,7 @@ actor AppleSpeechTranscriber: Transcriber {
                     .error: .error(error),
                 ]
             )
-            throw ParolaError.transcriptionFailed("Apple Speech failed: \(error.localizedDescription)")
+            throw EngineFailure.wrapping(error, engine: "Apple Speech", step: .transcribing)
         }
 
         Self.logUnreportedTail(
