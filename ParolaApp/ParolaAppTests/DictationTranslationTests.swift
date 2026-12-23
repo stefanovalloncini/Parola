@@ -73,6 +73,27 @@ struct DictationTranslationFlowTests {
         lacking.abortDictation()
     }
 
+    @Test("History keeps what went in, without the send word", .timeLimit(.minutes(1)))
+    func sendWordStaysOutOfHistory() async {
+        let typed = CapturedInsertionStore()
+        let model = makeModel(hearing: "ci vediamo domani, invia", typed: typed)
+        let controller = model.dictationController
+        controller.inserterFactory = {
+            var inserter = TargetedTextInserter(base: CapturingTextInserter(store: typed), target: nil)
+            inserter.send = DictationSend(endWordSends: true)
+            inserter.sleep = { _ in }
+            inserter.pressReturn = {}
+            return inserter
+        }
+        model.startDictationFromIntent()
+        await waitUntil { controller.state == .listening }
+        model.stopDictationFromIntent()
+        await waitUntil { controller.state == .idle && !model.dictationHistory.records.isEmpty }
+        #expect(typed.all() == ["ci vediamo domani"])
+        #expect(model.dictationHistory.records.first?.finalText == "ci vediamo domani")
+        model.abortDictation()
+    }
+
     @Test("Return follows the send word that was said, never one the translation ends in", arguments: [
         ("dimmi cosa devo mandare", "Tell me what to send", "Tell me what to send", false),
         ("ci vediamo domani. Invia.", "See you tomorrow.", "See you tomorrow.", true),
