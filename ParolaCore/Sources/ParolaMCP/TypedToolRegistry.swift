@@ -1,6 +1,6 @@
 import Foundation
 
-/// The curated top-20 MCP tools exposed by `parola-mcp`. Each entry pairs a typed schema with
+/// The curated MCP tools exposed by `parola-mcp`. Each entry pairs a typed schema with
 /// the bridge command it forwards to. Long-tail commands stay reachable via `parola_app_dispatch`.
 public struct TypedTool: Sendable {
     public struct Property: Sendable {
@@ -147,7 +147,9 @@ public enum TypedToolRegistry {
         .folder("exportDir", description: "Absolute folder path these files' exports go to, in place of beside each file."),
     ]
 
-    /// The full top-20 list, in the order they appear in the v7-C spec.
+    private static let entryID = TypedTool.Property.string("id", description: "The entry id, as parola_search_library returns it.")
+
+    /// The full list, in the order `tools/list` gives it.
     public static let all: [TypedTool] = [
         TypedTool(
             name: "parola_select_model",
@@ -184,6 +186,69 @@ public enum TypedToolRegistry {
             annotations: .writes(),
             description: "Open a library entry by id. Clears any active library filter and shows the transcript.",
             properties: [.string("id", description: "Library entry id.")],
+            required: ["id"]
+        ),
+        TypedTool(
+            name: "parola_rename_entry",
+            bridgeCmd: "renameEntry",
+            annotations: .writes(replaces: true),
+            description: "Give a library entry a new title in the running app. The reply has the title it had before.",
+            properties: [entryID, .string("title", description: "The new title, on one line.")],
+            required: ["id", "title"]
+        ),
+        TypedTool(
+            name: "parola_set_entry_labels",
+            bridgeCmd: "setEntryLabels",
+            annotations: .writes(replaces: true),
+            description: "Set a library entry's labels in the running app: it ends up with exactly the ones given, and an empty list clears them. With keepExisting it adds them to the ones there. The reply has the labels it had before.",
+            properties: [
+                entryID,
+                .stringArray("labels", description: "The labels, such as Work or Interview."),
+                .bool("keepExisting", description: "Keep the labels the entry has and add these. Defaults to false."),
+            ],
+            required: ["id", "labels"]
+        ),
+        TypedTool(
+            name: "parola_move_entry",
+            bridgeCmd: "moveEntryToFolder",
+            annotations: .writes(),
+            description: "File a library entry in a folder in the running app, or take it out of its folder. The recording and its transcript stay in the library.",
+            properties: [
+                entryID,
+                .string("folder", description: "An existing library folder, as a path such as Clients/Acme, or an empty string for none. Folders are made in the Parola app; an unknown path is an error that lists them."),
+            ],
+            required: ["id", "folder"]
+        ),
+        TypedTool(
+            name: "parola_add_entry_note",
+            bridgeCmd: "addEntryNote",
+            annotations: .writes(),
+            description: "Add one line to a library entry's notes in the running app. The lines already there stay as they are.",
+            properties: [
+                entryID,
+                .string("text", description: "The note, on one line."),
+                .int("time", description: "The moment it is about, in whole seconds from the start of the recording. Defaults to 0."),
+            ],
+            required: ["id", "text"]
+        ),
+        TypedTool(
+            name: "parola_add_word",
+            bridgeCmd: "addWord",
+            annotations: .writes(),
+            description: "Add an entry to the running app's Words list, which replaces a word Parola mishears in dictation and in new transcripts. An entry already there stays as it is; a heard text already there with another written form is an error, so remove that entry first.",
+            properties: [
+                .string("heard", description: "What Parola hears, such as post gress."),
+                .string("written", description: "What it writes instead, such as Postgres."),
+                .string("appliesTo", enum: ["dictation", "transcripts", "both"], description: "Where the entry runs. Defaults to both."),
+            ],
+            required: ["heard", "written"]
+        ),
+        TypedTool(
+            name: "parola_remove_word",
+            bridgeCmd: "removeWord",
+            annotations: .writes(replaces: true),
+            description: "Remove one entry from the running app's Words list. The reply has the entry as it was.",
+            properties: [.string("id", description: "The entry's id, as parola_list_words returns it.")],
             required: ["id"]
         ),
         TypedTool(

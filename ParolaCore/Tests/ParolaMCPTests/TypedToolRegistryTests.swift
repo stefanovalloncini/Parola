@@ -9,6 +9,12 @@ struct TypedToolRegistryTests {
         ("parola_transcribe_file",         "transcribeFile"),
         ("parola_transcribe_youtube",      "transcribeYouTube"),
         ("parola_load_entry",              "loadEntry"),
+        ("parola_rename_entry",            "renameEntry"),
+        ("parola_set_entry_labels",        "setEntryLabels"),
+        ("parola_move_entry",              "moveEntryToFolder"),
+        ("parola_add_entry_note",          "addEntryNote"),
+        ("parola_add_word",                "addWord"),
+        ("parola_remove_word",             "removeWord"),
         ("parola_start_batch",             "startBatch"),
         ("parola_add_batch_files",         "addBatchFiles"),
         ("parola_run_prompt",              "runPrompt"),
@@ -26,9 +32,9 @@ struct TypedToolRegistryTests {
         ("parola_reset_test_state",        "resetTestState"),
     ]
 
-    @Test("All 19 typed tools from the v7-C spec are registered with the right bridge command")
+    @Test("Every typed tool is registered with the right bridge command")
     func typedToolsRegistered() {
-        #expect(TypedToolRegistry.all.count == 19)
+        #expect(TypedToolRegistry.all.count == Self.expectedTypedTools.count)
         for (toolName, bridgeCmd) in Self.expectedTypedTools {
             let tool = TypedToolRegistry.byName[toolName]
             #expect(tool != nil, "typed tool \(toolName) missing")

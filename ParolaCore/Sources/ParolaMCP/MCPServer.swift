@@ -16,6 +16,7 @@ public actor MCPServer {
     private let features: FeatureSet
     private let allowed: AllowedFolders?
     private let questionModel: @Sendable (String) async throws -> any LanguageModel
+    private let words: @Sendable () -> [FindReplaceRule]
     private(set) var shouldExit: Bool = false
 
     /// `libraryStore` carries no default on purpose: the only store a missing argument could pick
@@ -23,6 +24,7 @@ public actor MCPServer {
     /// `peopleURL` is the people directory a `person:` search token reads; with none, that token matches nobody.
     /// `allowed` keeps every file argument inside its folders; with none, any path goes.
     /// `questionModel` answers library questions, built for the instructions it is handed; the on-device model by default.
+    /// `words` reads the Words list, from the app's settings by default.
     public init(
         session: TranscriptionSession = TranscriptionSession(),
         modelStore: ModelStore = .shared,
@@ -31,7 +33,8 @@ public actor MCPServer {
         bridge: any BridgeProtocol = BridgeClient(),
         features: FeatureSet = .resolveFromAppDomain(),
         allowed: AllowedFolders? = nil,
-        questionModel: @escaping @Sendable (String) async throws -> any LanguageModel = { try await LanguageModelFactory.makeOnDevice(instructions: $0) }
+        questionModel: @escaping @Sendable (String) async throws -> any LanguageModel = { try await LanguageModelFactory.makeOnDevice(instructions: $0) },
+        words: @escaping @Sendable () -> [FindReplaceRule] = { TranscriptRules.wordList(from: TranscriptRules.appDomain()) }
     ) {
         self.session = session
         self.modelStore = modelStore
@@ -42,6 +45,7 @@ public actor MCPServer {
         self.features = features
         self.allowed = allowed
         self.questionModel = questionModel
+        self.words = words
     }
 
     public func handle(
@@ -163,6 +167,7 @@ public actor MCPServer {
         case .readEntry:     return try await readEntry(args: args)
         case .askLibrary:    return try await askLibrary(args: args, progress: progress)
         case .libraryStats:  return await libraryStats()
+        case .listWords:     return try listWords()
         case .summarize:     return try await summarize(args: args)
         case .openApp:       return try await openApp(args: args)
         }
@@ -510,6 +515,12 @@ public actor MCPServer {
     private func libraryStats() async -> MCPToolCallResult {
         let stats = LibraryStatistics.compute(entries: await libraryStore.list())
         return MCPToolCallResult(text: LibraryStatsReport.text(stats))
+    }
+
+    private func listWords() throws -> MCPToolCallResult {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return MCPToolCallResult(text: String(decoding: try encoder.encode(words().map(WordRow.init)), as: UTF8.self))
     }
 
     private func summarize(args: [String: Any]) async throws -> MCPToolCallResult {
