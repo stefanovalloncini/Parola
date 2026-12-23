@@ -244,7 +244,7 @@ The changes you are most likely to notice:
 - Lists in Settings are quieter: a row's buttons and the boxes around its fields stand out when you point at them, and an empty list shows an example of what goes in it.
 - Settings are easier to read: shorter notes in plain words, the settings most people need first in each pane, and rarely used ones behind a fold. Customization is now Appearance, Record Meetings is Meetings, and Ignored Segments is Ignored Phrases.
 - The Settings window shows each pane's name and what it is for in its title bar, without the empty band.
-- Downloads of models and voices go on from where they stopped after a pause, a lost connection or a quit. They run one after the other beside other work, and show size, speed and time left.
+- Downloads of models and voices go on from where they stopped after a pause, a lost connection or a quit. They run one after the other beside other work, and show size, speed and time left. On a hotspot or a limited connection they wait for Wi-Fi, unless you press Download Anyway.
 - Settings ▸ Local Models starts with the models on this Mac, recommends one, and says what each is used for and how fast it was. Unused ones are offered for deletion.
 - A damaged model can be repaired without downloading all of it again.
 
@@ -328,6 +328,7 @@ The changes you are most likely to notice:
 - Dictation History no longer keeps the word that sends a message.
 - The default model no longer changes when the disk with the models folder isn't connected.
 - Cancelling a transcription no longer stops a model download.
+- Ollama models that run online count as an online service, so Parola asks before it sends them text.
 - The names of the ways the dictation shortcut works follow the interface language.
 
 ## 1.0.0 — 2026-12-05
