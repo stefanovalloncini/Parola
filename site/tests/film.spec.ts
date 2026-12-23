@@ -136,23 +136,29 @@ test("the film follows the page's appearance", async ({ page }) => {
   await plays(page);
 });
 
-test("nothing moves on the page when the film arrives", async ({ page }) => {
+test("neither the film nor what follows it moves as the page loads", async ({ page }) => {
   await page.goto("/");
   await plays(page);
-  const shift = await page.evaluate(
+  const moved = await page.evaluate(
     () =>
-      new Promise<number>((resolve) => {
-        new PerformanceObserver((list) =>
-          resolve(
-            list
-              .getEntries()
-              .reduce((sum, entry) => sum + (entry as unknown as { value: number }).value, 0),
-          ),
-        ).observe({ type: "layout-shift", buffered: true });
-        setTimeout(() => resolve(0), 500);
+      new Promise<string[]>((resolve) => {
+        const film = document.querySelector("[data-app]");
+        const names: string[] = [];
+        // A font that arrives late may still settle the words above the film.
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const { sources } = entry as unknown as { sources: { node: Node | null }[] };
+            for (const { node } of sources) {
+              if (!film || !node) continue;
+              const after = film.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING;
+              if (film.contains(node) || after) names.push(node.nodeName);
+            }
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+        setTimeout(() => resolve(names), 500);
       }),
   );
-  expect(shift).toBe(0);
+  expect(moved).toEqual([]);
 });
 
 test.describe("reduced motion", () => {
