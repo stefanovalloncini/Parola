@@ -19,7 +19,7 @@ struct FittedAppsRow: View {
             }
             if let unreadBrowser { access(to: unreadBrowser.bundleID, name: unreadBrowser.name, isDenied: unreadBrowser.isDenied) }
         }
-        .font(DS.Font.secondary)
+        .font(.subheadline)
         .fixedSize(horizontal: false, vertical: true)
         .task(id: model.settings.dictationPerAppOverridesJSON) {
             let own = Set(model.dictationWorkflows().keys.filter { !model.dictationOverridePromptID(for: $0).isEmpty }.map { $0.lowercased() })

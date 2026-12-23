@@ -110616,31 +110616,31 @@
         }
       }
     },
-    "Works like the dictation shortcut, but your words go in translated into this language. History keeps both texts.": {
+    "Your words go in translated into this language. History keeps both texts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funktioniert wie der Kurzbefehl für Diktat, aber deine Worte werden in diese Sprache übersetzt eingefügt. Der Verlauf behält beide Texte."
+            "value": "Deine Worte werden in diese Sprache übersetzt eingefügt. Der Verlauf behält beide Texte."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funciona como el atajo de dictado, pero tus palabras se insertan traducidas a este idioma. El historial guarda los dos textos."
+            "value": "Tus palabras se insertan traducidas a este idioma. El historial guarda los dos textos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fonctionne comme le raccourci de dictée, mais vos mots sont insérés traduits dans cette langue. L'historique garde les deux textes."
+            "value": "Vos mots s'insèrent traduits dans cette langue. L'historique garde les deux textes."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Funziona come la scorciatoia per la dettatura, ma le tue parole vengono inserite tradotte in questa lingua. La cronologia conserva entrambi i testi."
+            "value": "Le tue parole entrano tradotte in questa lingua. La cronologia conserva entrambi i testi."
           }
         }
       }
