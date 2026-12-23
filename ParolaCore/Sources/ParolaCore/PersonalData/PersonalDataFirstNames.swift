@@ -21,6 +21,9 @@ enum PersonalDataFirstNames {
         "riunione", "chiamata", "intervista", "para", "sobre", "y", "avec", "et", "pour", "sur", "fur", "mit", "uber", "und", "zu",
     ]
 
+    /// A common first name that is no word, so it is one in lower case too.
+    static func isOnlyAName(_ word: String) -> Bool { common.contains(word) && !alsoWords.contains(word) }
+
     private static let all = """
         aaron abigail adam adrian aidan alan albert alex alexander alexandra alexis alice alison allison amanda amber amelia amy andrea andrew
         angel angela anita ann anna anne annie anthony arthur ashley audrey austin barbara barry beatrice becky ben benjamin bernard beth

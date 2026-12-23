@@ -241,7 +241,8 @@ struct PersonalDataNames: Sendable {
             }
         }
         if let whole { return whole }
-        guard word.isCapitalized || ignoresCase, let owner = single[word.folded] ?? possessive(word.folded) else { return nil }
+        guard let owner = single[word.folded] ?? possessive(word.folded),
+              word.isCapitalized || ignoresCase || PersonalDataFirstNames.isOnlyAName(word.folded) else { return nil }
         // "Rose" opens a sentence as a flower as easily as a person; a speaker's own name is hidden either way.
         if owner.source != .speaker, word.opensSentence, ordinary.contains(word.folded), !ignoresCase { return nil }
         return (owner.key, 1)

@@ -141,7 +141,7 @@ struct PersonalDataFinderTests {
         let transcript = Transcript(
             segments: [
                 TranscriptSegment(id: 0, start: 0, end: 1, text: "Ciao Oyelaran, hai visto Kerbrat?", speaker: "Solenn Kerbrat"),
-                TranscriptSegment(id: 1, start: 1, end: 2, text: "Solenn, eccomi. SOLENN KERBRAT, giusto?", speaker: "Tunde Oyelaran"),
+                TranscriptSegment(id: 1, start: 1, end: 2, text: "Solenn, eccomi. SOLENN KERBRAT, giusto? solenn?", speaker: "Tunde Oyelaran"),
             ],
             language: "it", modelName: ""
         )
@@ -149,7 +149,7 @@ struct PersonalDataFinderTests {
         let hidden = search.mask().hiding(transcript)
 
         #expect(hidden.segments.map(\.speaker) == ["[NAME 1]", "[NAME 2]"])
-        #expect(hidden.segments.map(\.text) == ["Ciao [NAME 2], hai visto [NAME 1]?", "[NAME 1], eccomi. [NAME 1], giusto?"])
+        #expect(hidden.segments.map(\.text) == ["Ciao [NAME 2], hai visto [NAME 1]?", "[NAME 1], eccomi. [NAME 1], giusto? [NAME 1]?"])
         #expect(search.mask().hiding(name: "chiamata con solenn") == "chiamata con [NAME 1]")
         #expect(search.count().byKind == [.name: 2])
     }
