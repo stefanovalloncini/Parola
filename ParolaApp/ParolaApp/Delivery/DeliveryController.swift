@@ -20,6 +20,8 @@ struct DeliveryNotice: Equatable {
     let destinationID: UUID
     let destinationName: String
     let state: State
+    /// How much personal data was hidden in what went out; nil when none was to be.
+    var hidden: PersonalDataCount?
 
     /// A send that won't be tried again waits for the user; one that went out or will retry leaves on its own.
     var autoDismisses: Bool {
@@ -41,7 +43,7 @@ struct DestinationEditorRequest: Equatable {
 
 /// What sending a transcript to a destination reads and calls on the rest of the app, each an existing member of `AppModel`.
 @MainActor
-protocol DeliveryHost: AnyObject {
+protocol DeliveryHost: PersonalDataSource {
     // MARK: - Library
     var selectedEntryID: LibraryEntry.ID? { get }
     // MARK: - Open entry
@@ -78,6 +80,8 @@ final class DeliveryController {
     @ObservationIgnored let reminders: TaskReminders
     @ObservationIgnored private(set) var volumeMountObservation: NotificationObservation?
     @ObservationIgnored private weak var host: (any DeliveryHost)?
+    /// What the last hidden copy of each entry hid, for the notice of the send it was made for.
+    @ObservationIgnored private var hiddenCounts: [LibraryEntry.ID: PersonalDataCount] = [:]
 
     private let library: LibraryStore
     private let clock: any Clock<Duration>
@@ -236,6 +240,13 @@ final class DeliveryController {
             },
             store: DeliveryQueueStore(directory: deliveryDirectory),
             clock: clock,
+            hiding: DeliveryHiding(
+                isOn: { [weak self] in await self?.hidesPersonalData ?? true },
+                copy: { [weak self] payload in
+                    guard let self else { throw CancellationError() }
+                    return try await self.hiddenCopy(of: payload)
+                }
+            ),
             recordReceipt: { receipt, entryID in
                 do {
                     try await library.appendDelivery(receipt, for: entryID)
@@ -244,6 +255,18 @@ final class DeliveryController {
                 }
             }
         )
+    }
+
+    // MARK: - Personal data
+
+    /// Without a host there is nobody to ask, and what can't be hidden doesn't go.
+    private var hidesPersonalData: Bool { host.map { PersonalDataHider($0).isOn } ?? true }
+
+    private func hiddenCopy(of payload: DeliveryPayload) async throws -> DeliveryPayload {
+        guard let host else { throw CancellationError() }
+        let hidden = try await payload.hidingPersonalData(with: PersonalDataHider(host).readyFinder)
+        hiddenCounts[payload.entryID] = hidden.count
+        return hidden.payload
     }
 
     // MARK: - Sending
@@ -256,12 +279,14 @@ final class DeliveryController {
         let name = destination(id: destinationID)?.name ?? ""
         // The payload is read from the library, which is up to a second behind an edit.
         if entryID == host.selectedEntryID { await host.flushPendingTranscriptSave() }
+        hiddenCounts[entryID] = nil
         let outcome = await deliveryEngine.send(entryID: entryID, to: destinationID)
         deliveryNotice = DeliveryNotice(
             entryID: entryID,
             destinationID: destinationID,
             destinationName: name,
-            state: Self.noticeState(for: outcome)
+            state: Self.noticeState(for: outcome),
+            hidden: hiddenCounts[entryID]
         )
         return outcome
     }
@@ -270,6 +295,7 @@ final class DeliveryController {
     /// only caller; a batch run never reaches it.
     func autoSendEntry(_ entryID: LibraryEntry.ID, to targets: Set<UUID>? = nil) async {
         guard destinationsEnabled else { return }
+        hiddenCounts[entryID] = nil
         let collector = AttemptCollector()
         let attempts = await deliveryEngine.sendAutomatically(entryID: entryID, to: targets) { [weak self] attempt in
             let landed = await collector.add(attempt)
@@ -279,7 +305,8 @@ final class DeliveryController {
     }
 
     private func showAutoSendNotice(_ attempts: [DeliveryAttempt], entryID: LibraryEntry.ID) {
-        guard let notice = Self.notice(for: attempts, entryID: entryID) else { return }
+        guard var notice = Self.notice(for: attempts, entryID: entryID) else { return }
+        notice.hidden = hiddenCounts[entryID]
         deliveryNotice = notice
     }
 

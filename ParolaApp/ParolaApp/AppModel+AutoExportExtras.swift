@@ -95,20 +95,23 @@ extension AppModel {
         let text = summary.page()
         guard !text.isEmpty else { return nil }
         return Task { [weak self, library] in
-            guard let loaded = try? await library.load(entryID), self?.writesSummary(of: loaded) == true else { return }
+            guard let loaded = try? await library.load(entryID), let self, writesSummary(of: loaded) else { return }
+            let outgoing = await PersonalDataHider(self).outgoing(PersonalDataContent(
+                transcript: loaded.document.transcript, title: LibraryEntryDisplay.title(for: loaded.entry), texts: [text]
+            ))
             guard case .resolved(let url, _) = await Self.resolve(folder) else {
-                self?.noteAutoExport(.autoExportFolderUnavailable)
+                noteAutoExport(.autoExportFolderUnavailable)
                 return
             }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 try await Self.writeSummaryFile(
-                    Data((text + "\n").utf8), into: url, named: LibraryEntryDisplay.title(for: loaded.entry), entryID: entryID
+                    Data(((outgoing.content.texts.first ?? "") + "\n").utf8), into: url, named: outgoing.title, entryID: entryID
                 )
             } catch {
                 ParolaLog.error(.export, "the summary could not be exported", [.error: .error(error)])
-                self?.noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
+                noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
             }
         }
     }

@@ -808,8 +808,7 @@ struct SegmentCard: View {
     }
 
     private func copySegment() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(draggablePayload, forType: .string)
+        PersonalDataHider.copy(draggablePayload, from: model)
         copied = true
         copiedReset?.cancel()
         copiedReset = Task {

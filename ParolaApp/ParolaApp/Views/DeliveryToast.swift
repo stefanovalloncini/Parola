@@ -13,6 +13,7 @@ struct DeliveryToast: View {
         ToastCard(
             status: status,
             message: messageText,
+            detail: hiddenText,
             actions: actions,
             axPrefix: "Delivery",
             dismiss: { model.delivery.dismissDeliveryNotice() }
@@ -24,6 +25,11 @@ struct DeliveryToast: View {
             model.delivery.dismissDeliveryNotice()
         }
         .axBranch("DeliveryToast")
+    }
+
+    private var hiddenText: String? {
+        guard case .sent = notice.state else { return nil }
+        return notice.hidden.map(PersonalDataText.hiddenWithCaution)
     }
 
     private var actions: [ToastAction] {

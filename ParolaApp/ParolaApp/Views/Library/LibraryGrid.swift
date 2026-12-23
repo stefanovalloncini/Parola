@@ -164,8 +164,9 @@ struct LibraryGrid<Top: View>: View {
                 entries: LibraryRowsTarget.selectedEntries(selection, in: items), rename: rename, delete: delete
             ))
             .dragContainer(for: LibraryEntryDragItem.self) { ids in
-                LibraryRowsTarget.selectedEntries(Set(ids), in: items).map {
-                    LibraryEntryDragItem(entry: $0, showsAITitle: model.settings.showAITitles)
+                let finder = PersonalDataHider(model).finder
+                return LibraryRowsTarget.selectedEntries(Set(ids), in: items).map {
+                    LibraryEntryDragItem(entry: $0, showsAITitle: model.settings.showAITitles, finder: finder)
                 }
             }
             .dragContainerSelection(Array(selection))

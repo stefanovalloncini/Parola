@@ -608,13 +608,16 @@ extension AppModel {
     func exportEntries(_ entries: [LibraryEntry], format: ExportFormat, to folder: URL) async -> ExportNotice {
         var usedNames = Set<String>()
         var failures: [ExportNotice.Failure] = []
+        var hidden: PersonalDataCount?
         for entry in entries {
             do {
                 let loaded = try await library.load(entry.id)
                 let transcript = loaded.document.transcript
                 let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
                 let exporter = makeExporter(for: format, documentTitle: title, takeNotes: loaded.document.manifest.takeNotes ?? [])
-                let safe = TranscriptShareFile.safeName(for: title)
+                let outgoing = await PersonalDataHider(self).outgoing(transcript, as: exporter.spec)
+                hidden = PersonalDataCount.sum(hidden, outgoing.count)
+                let safe = TranscriptShareFile.safeName(for: outgoing.spec.options.documentTitle ?? title)
                 var name = safe
                 var suffix = 2
                 // A file already in the folder is the user's: the export goes beside it, never over it.
@@ -626,7 +629,7 @@ extension AppModel {
                 usedNames.insert(name)
                 let url = folder.appendingPathComponent("\(name).\(format.fileExtension)")
                 try await OffMain.io {
-                    let data = try exporter.render(transcript)
+                    let data = try Exporters.exporter(for: outgoing.spec).render(outgoing.transcript)
                     try data.write(to: url, options: .atomic)
                     OutputMarker.mark(url)
                 }
@@ -645,7 +648,9 @@ extension AppModel {
                 )
             }
         }
-        return .bulk(exported: entries.count - failures.count, of: entries.count, failures: failures, folder: folder)
+        var notice = ExportNotice.bulk(exported: entries.count - failures.count, of: entries.count, failures: failures, folder: folder)
+        notice.detail = hidden.map(PersonalDataText.hiddenWithCaution)
+        return notice
     }
 
     /// Opens an entry into the main pane, whatever else is running (a take keeps recording on its own page); returns the open for a caller that waits on it.

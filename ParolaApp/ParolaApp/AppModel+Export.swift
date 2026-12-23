@@ -34,9 +34,12 @@ extension AppModel {
         hasChosenExportSpec = true
     }
 
-    func exportFromSheet() {
+    /// `leaving` are the findings the review left as they are; they count for this export alone.
+    func exportFromSheet(leaving findings: Set<PersonalDataFinding.ID> = []) {
         exportSheetOpen = false
-        pendingExport = exportSheetSpec
+        var spec = exportSheetSpec
+        spec.options.leavesFindings = findings
+        pendingExport = spec
     }
 
     func exportWithPreset(_ id: UUID) {
@@ -54,24 +57,27 @@ extension AppModel {
     /// back what was copied must not have to take the user's clipboard to do it.
     /// The task answers whether the text reached the pasteboard, so the sheet can say Copied.
     @discardableResult
-    func copyExportToPasteboard(pasteboard: NSPasteboard) -> Task<Bool, Never>? {
+    func copyExportToPasteboard(pasteboard: NSPasteboard, leaving findings: Set<PersonalDataFinding.ID> = []) -> Task<Bool, Never>? {
         guard let transcript = exportSource(for: exportSheetSpec) else { return nil }
         // docx and pdf have no text to paste; the clipboard gets what the preview shows.
         var titled = exportSheetSpec.textRendering
         titled.options.documentTitle = currentTranscriptTitle
+        titled.options.leavesFindings = findings
         let rendering = titled
         let entryID = selectedEntryID
         return Task { [weak self] in
+            guard let self else { return false }
             var spec = rendering
-            spec.options.takeNotes = await self?.storedTakeNotes(of: entryID) ?? []
+            spec.options.takeNotes = await storedTakeNotes(of: entryID)
+            let outgoing = await PersonalDataHider(self).outgoing(transcript, as: spec)
             do {
-                let text = try await OffMain.io { [spec] in try Exporters.exporter(for: spec).renderText(transcript) }
+                let text = try await OffMain.io { try Exporters.exporter(for: outgoing.spec).renderText(outgoing.transcript) }
                 pasteboard.clearContents()
                 pasteboard.setString(text, forType: .string)
                 return true
             } catch {
                 ParolaLog.error(.export, "copy failed as \(spec.format)", [.error: .error(error)])
-                self?.exportNotice = self?.exportFailed(error)
+                exportNotice = exportFailed(error)
                 return false
             }
         }
@@ -83,14 +89,26 @@ extension AppModel {
     }
 
     /// Writes the transcript to `url` as the spec describes it. The bridge and the save panel share this.
-    func exportTranscript(spec: ExportSpec, to url: URL) async throws {
+    /// The count says how much was hidden in it, and is nil while personal data isn't hidden.
+    @discardableResult
+    func exportTranscript(spec: ExportSpec, to url: URL) async throws -> PersonalDataCount? {
+        let outgoing = try await outgoingExport(spec)
+        try await Self.write(outgoing.spec, of: outgoing.transcript, to: url)
+        return outgoing.count
+    }
+
+    /// What an export of the open transcript writes: titled, with its notes, and with personal data hidden when it is to be.
+    private func outgoingExport(_ spec: ExportSpec) async throws -> (spec: ExportSpec, transcript: Transcript, count: PersonalDataCount?) {
         guard let transcript = exportSource(for: spec) else { throw ParolaError.ioError("No transcript to export.") }
         var spec = spec
         spec.options.documentTitle = currentTranscriptTitle
         spec.options.takeNotes = await storedTakeNotes(of: selectedEntryID)
-        let titled = spec
+        return await PersonalDataHider(self).outgoing(transcript, as: spec)
+    }
+
+    private static func write(_ spec: ExportSpec, of transcript: Transcript, to url: URL) async throws {
         try await OffMain.io {
-            let data = try Exporters.exporter(for: titled).render(transcript)
+            let data = try Exporters.exporter(for: spec).render(transcript)
             try data.write(to: url, options: .atomic)
             OutputMarker.mark(url)
         }
@@ -118,20 +136,26 @@ extension AppModel {
         let notes = entry.segmentNotes
         // The heading is read, the file name is written: only the latter has characters to lose.
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
-        let fileName = TranscriptShareFile.safeName(for: title)
         Task { [weak self] in
             guard let self else { return }
-            let takeNotes = await self.storedTakeNotes(of: entryID)
+            let content = PersonalDataContent(
+                transcript: transcript, title: title, takeNotes: await self.storedTakeNotes(of: entryID), segmentNotes: notes
+            )
+            let outgoing = await PersonalDataHider(self).outgoing(content)
+            let fileName = TranscriptShareFile.safeName(for: outgoing.title)
             guard let url = await self.filePicker.chooseSaveDestination(
                 suggestedName: "\(fileName)-notes.md",
                 allowedTypes: [.plainText]
             ) else { return }
-            let body = NotesMarkdownRenderer.render(transcript: transcript, notes: notes, takeNotes: takeNotes, title: title)
+            let body = NotesMarkdownRenderer.render(
+                transcript: outgoing.transcript, notes: outgoing.content.segmentNotes, takeNotes: outgoing.content.takeNotes, title: outgoing.title
+            )
             do {
                 try await OffMain.io {
                     try Data(body.utf8).write(to: url, options: .atomic)
                     OutputMarker.mark(url)
                 }
+                PersonalDataHider.note(outgoing.count, on: self)
             } catch {
                 ParolaLog.error(.export, "notes export failed", [.error: .error(error)])
                 self.exportNotice = self.exportFailed(error)
@@ -300,7 +324,9 @@ extension AppModel {
         guard let transcript else { return }
         let title = currentTranscriptTitle
         Task {
-            openMailDraft(title: title, body: await TranscriptMail.body(of: transcript))
+            let outgoing = await PersonalDataHider(self).outgoing(transcript, title: title)
+            openMailDraft(title: outgoing.title, body: await TranscriptMail.body(of: outgoing.transcript))
+            PersonalDataHider.note(outgoing.count, on: self)
         }
     }
 
@@ -345,15 +371,17 @@ extension AppModel {
         guard let transcript else { return }
         let title = currentTranscriptTitle
         Task {
-            let text = await Self.plainText(of: transcript)
+            let outgoing = await PersonalDataHider(self).outgoing(transcript, title: title)
+            let text = await Self.plainText(of: outgoing.transcript)
             let fileURL: URL
             do {
-                fileURL = try TranscriptShareFile.write(title: title, text: text)
+                fileURL = try TranscriptShareFile.write(title: outgoing.title, text: text)
             } catch {
                 ParolaLog.error(.export, "share file failed", [.error: .error(error)])
                 exportNotice = exportFailed(error)
                 return
             }
+            PersonalDataHider.note(outgoing.count, on: self)
             showSharePicker(for: fileURL)
         }
     }
@@ -374,9 +402,11 @@ extension AppModel {
     }
 
     func copyTranscriptAsPlainText(_ transcript: Transcript, to pasteboard: NSPasteboard = .general) async {
-        let text = await Self.plainText(of: transcript)
+        let outgoing = await PersonalDataHider(self).outgoing(transcript)
+        let text = await Self.plainText(of: outgoing.transcript)
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+        PersonalDataHider.note(outgoing.count, on: self)
     }
 
     /// The web address a link transcription came from; nil for an entry made from a file or a recording.
@@ -400,16 +430,18 @@ extension AppModel {
         guard let transcript else { return }
         let favorites = favoriteSegmentIDs
         Task {
+            var chosen = transcript
+            if favoritesOnly {
+                chosen.segments = chosen.segments.filter { favorites.contains($0.id) }
+            }
+            let outgoing = await PersonalDataHider(self).outgoing(chosen)
             do {
                 let text = try await OffMain.io({
-                    var source = transcript
-                    if favoritesOnly {
-                        source.segments = source.segments.filter { favorites.contains($0.id) }
-                    }
-                    return withTimestamps ? TranscriptTimestampedText.render(source) : source.text
+                    withTimestamps ? TranscriptTimestampedText.render(outgoing.transcript) : outgoing.transcript.text
                 })
                 pasteboard.clearContents()
                 pasteboard.setString(text, forType: .string)
+                PersonalDataHider.note(outgoing.count, on: self)
             } catch {
                 ParolaLog.error(.export, "copy failed", [.error: .error(error)])
                 exportNotice = exportFailed(error)
@@ -417,17 +449,19 @@ extension AppModel {
         }
     }
 
-    func copyTranscriptAsFormat(_ format: ExportFormat) {
+    func copyTranscriptAsFormat(_ format: ExportFormat, pasteboard: NSPasteboard = .general) {
         guard let transcript else { return }
         let title = currentTranscriptTitle
         let entryID = selectedEntryID
         Task {
             let exporter = makeExporter(for: format, documentTitle: title, takeNotes: await storedTakeNotes(of: entryID))
+            let outgoing = await PersonalDataHider(self).outgoing(transcript, as: exporter.spec)
             do {
-                let data = try await OffMain.io({ try exporter.render(transcript) })
+                let data = try await OffMain.io({ try Exporters.exporter(for: outgoing.spec).render(outgoing.transcript) })
                 guard let text = String(data: data, encoding: .utf8) else { return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
+                pasteboard.clearContents()
+                pasteboard.setString(text, forType: .string)
+                PersonalDataHider.note(outgoing.count, on: self)
             } catch {
                 ParolaLog.error(.export, "copy failed as \(format)", [.error: .error(error)])
                 exportNotice = exportFailed(error)
@@ -438,6 +472,18 @@ extension AppModel {
     func printTranscript() {
         guard let transcript else { return }
         let title = currentTranscriptTitle
+        guard PersonalDataHider(self).isOn else {
+            showPrintPanel(for: transcript, title: title)
+            return
+        }
+        Task {
+            let outgoing = await PersonalDataHider(self).outgoing(transcript, title: title)
+            PersonalDataHider.note(outgoing.count, on: self)
+            showPrintPanel(for: outgoing.transcript, title: outgoing.title)
+        }
+    }
+
+    private func showPrintPanel(for transcript: Transcript, title: String) {
         let attributed = Self.makePrintableAttributedString(for: transcript, title: title)
 
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 612, height: 792))
@@ -495,8 +541,8 @@ extension AppModel {
         guard transcript != nil else { return }
         let entryID = selectedEntryID
         Task { [weak self] in
-            guard let self else { return }
-            let name = TranscriptShareFile.safeName(for: self.currentTranscriptTitle)
+            guard let self, let outgoing = try? await self.outgoingExport(spec) else { return }
+            let name = TranscriptShareFile.safeName(for: outgoing.spec.options.documentTitle ?? "")
             guard let url = await self.filePicker.chooseSaveDestination(
                 suggestedName: "\(name).\(spec.format.fileExtension)",
                 // Unconstrained: most export formats (docx, pdf, csv, srt, ...) don't conform to
@@ -504,7 +550,8 @@ extension AppModel {
                 allowedTypes: []
             ) else { return }
             do {
-                try await self.exportTranscript(spec: spec, to: url)
+                try await Self.write(outgoing.spec, of: outgoing.transcript, to: url)
+                PersonalDataHider.note(outgoing.count, on: self)
             } catch {
                 ParolaLog.error(.export, "export failed as \(spec.format)", [.error: .error(error)])
                 var notice = ExportNotice.failed(error, exporting: spec)

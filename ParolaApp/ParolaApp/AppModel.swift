@@ -1342,7 +1342,7 @@ final class AppModel {
             if settings.transcriptDisplayMode != .transcript { isEditingTranscriptText = false }
         case .upcomingMeetingsFromCalendar:
             calendarMeetings.settingChanged()
-        case .userPrivacyMode:
+        case .userPrivacyMode, .hidesPersonalDataOnline:
             if !isReloadingSettings { endOutdatedReplies() }
         }
     }
@@ -7269,7 +7269,9 @@ final class AppModel {
         let audio = sourceFileURL
         Task { [weak self] in
             guard let self else { return }
-            guard let dest = await self.filePicker.chooseSaveDestination(suggestedName: suggested, allowedTypes: []) else { return }
+            guard let dest = await self.filePicker.chooseSaveDestination(
+                suggestedName: suggested, allowedTypes: [], message: PersonalDataHider(self).notHiddenNote
+            ) else { return }
             do {
                 try await OffMain.io {
                     let written = try ParolaDocument.write(

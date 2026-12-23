@@ -73,6 +73,10 @@ struct AutoExportPane: View {
                 }
             }
 
+            if PersonalDataHider(model).isOn, settings.autoExportRecording || settings.autoExportDocument {
+                SettingHelper(text: "Personal data is hidden in the presets and the summary. The recording and the Parola document keep every word.")
+            }
+
             ResetPaneButton(scope: .autoExport)
         }
     }

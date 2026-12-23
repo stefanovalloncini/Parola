@@ -321,8 +321,9 @@ struct LibraryRowList<Top: View>: View {
             if let cursor = shelfCursor, !ids.contains(cursor) { shelfCursor = nil }
         }
         .dragContainer(for: LibraryEntryDragItem.self) { ids in
-            LibraryRowsTarget.selectedEntries(Set(ids), in: items, shelf: shelf).map {
-                LibraryEntryDragItem(entry: $0, showsAITitle: model.settings.showAITitles)
+            let finder = PersonalDataHider(model).finder
+            return LibraryRowsTarget.selectedEntries(Set(ids), in: items, shelf: shelf).map {
+                LibraryEntryDragItem(entry: $0, showsAITitle: model.settings.showAITitles, finder: finder)
             }
         }
         .dragContainerSelection(Array(selection))

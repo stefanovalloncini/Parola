@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import ParolaCore
 
@@ -16,8 +15,7 @@ struct CatchMeUpCard: View {
                     Spacer(minLength: DS.Spacing.small)
                     if case .ready(let text) = state {
                         Button {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(text, forType: .string)
+                            PersonalDataHider.copy(text, from: model)
                         } label: {
                             Image(systemName: "doc.on.doc")
                         }

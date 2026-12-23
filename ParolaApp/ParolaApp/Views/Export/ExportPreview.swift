@@ -6,6 +6,8 @@ import ParolaCore
 struct ExportPreview: View {
     let spec: ExportSpec
     let transcript: Transcript
+    /// Moves when the transcript is another copy, which the spec doesn't tell.
+    var revision = 0
 
     @State private var state: State = .rendering
 
@@ -13,6 +15,11 @@ struct ExportPreview: View {
         case rendering
         case text(String)
         case failed(String)
+    }
+
+    private struct RenderKey: Equatable {
+        let spec: ExportSpec
+        let revision: Int
     }
 
     static let characterCap = 20_000
@@ -38,7 +45,7 @@ struct ExportPreview: View {
             }
         }
         // The previous text stays up while the next one renders; only the first load reads "Rendering…".
-        .task(id: spec) {
+        .task(id: RenderKey(spec: spec, revision: revision)) {
             try? await Task.sleep(for: Self.debounce)
             guard !Task.isCancelled else { return }
             do {

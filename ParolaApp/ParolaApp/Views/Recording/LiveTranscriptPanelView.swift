@@ -153,8 +153,7 @@ struct LiveTranscriptPanelView: View {
     }
 
     private func copyAll() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(model.liveTranscriptPlainText(), forType: .string)
+        PersonalDataHider.copy(model.liveTranscriptPlainText(), from: model)
     }
 }
 
@@ -217,8 +216,7 @@ private struct LiveTranscriptHeader: View {
                 CatchMeUpButton().environment(model)
             }
             Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(model.liveTranscriptPlainText(), forType: .string)
+                PersonalDataHider.copy(model.liveTranscriptPlainText(), from: model)
             } label: {
                 Image(systemName: "doc.on.doc")
             }
@@ -313,10 +311,7 @@ struct LiveTurnRow: View, Equatable {
             if let speaker = paragraph.speaker, canName { model.beginLiveNaming(speaker, row: paragraph.id) }
         }
         .contextMenu {
-            Button("Copy Line") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(paragraph.text, forType: .string)
-            }
+            Button("Copy Line") { PersonalDataHider.copy(paragraph.text, from: model) }
         }
     }
 

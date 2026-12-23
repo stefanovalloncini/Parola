@@ -147,6 +147,8 @@ struct UserSettingsTests {
             )
         case .userPrivacyMode:
             Row(key: .userPrivacyMode, write: { $0.userPrivacyMode = !SettingKey.userPrivacyMode.defaultBool }, storedWhenReported: true, reportsARepeat: true)
+        case .hidesPersonalDataOnline:
+            Row(key: .hidesPersonalDataOnline, write: { $0.hidesPersonalDataOnline = !SettingKey.hidesPersonalDataOnline.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .upcomingMeetingsFromCalendar:
             Row(key: .upcomingMeetingsFromCalendar, write: { $0.upcomingMeetingsFromCalendar = !SettingKey.upcomingMeetingsFromCalendar.defaultBool }, storedWhenReported: true, reportsARepeat: false)
         }

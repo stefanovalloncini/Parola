@@ -76,7 +76,6 @@ struct SummaryRow: View {
             text += "\n\n" + String(localized: "Action items:") + "\n"
             text += summary.actionItems.map { "- \($0)" }.joined(separator: "\n")
         }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        PersonalDataHider.copy(text, from: model)
     }
 }

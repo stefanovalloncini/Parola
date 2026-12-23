@@ -162,13 +162,23 @@ struct LibraryRowActions {
 
     /// The menu's Share is a share submenu; VoiceOver's opens the system share picker on the same text files.
     private func shareFromAccessibility() {
-        let files = entries.compactMap { entry -> URL? in
-            let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles)
-            return try? TranscriptShareFile.write(title: title, text: ParolaDocument.readPlainText(at: entry.bundleURL))
+        Task {
+            var files: [URL] = []
+            for file in shareFiles { if let url = try? await file.write() { files.append(url) } }
+            guard !files.isEmpty, let view = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
+            let anchor = NSRect(x: view.bounds.midX, y: view.bounds.maxY - 1, width: 1, height: 1)
+            NSSharingServicePicker(items: files).show(relativeTo: anchor, of: view, preferredEdge: .minY)
         }
-        guard !files.isEmpty, let view = (NSApp.keyWindow ?? NSApp.mainWindow)?.contentView else { return }
-        let anchor = NSRect(x: view.bounds.midX, y: view.bounds.maxY - 1, width: 1, height: 1)
-        NSSharingServicePicker(items: files).show(relativeTo: anchor, of: view, preferredEdge: .minY)
+    }
+
+    var shareFiles: [LibraryEntryShareFile] {
+        let finder = PersonalDataHider(model).finder
+        return entries.map { entry in
+            LibraryEntryShareFile(
+                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles), bundleURL: entry.bundleURL,
+                finder: finder
+            )
+        }
     }
 }
 
@@ -182,7 +192,7 @@ struct LibraryRowItemView: View {
         let label = Label(item.title(for: entries), systemImage: item.symbol(for: entries))
         switch item {
         case .share:
-            ShareLink(items: shareFiles, preview: { SharePreview($0.title) })
+            ShareLink(items: actions.shareFiles, preview: { SharePreview($0.title) })
         case .labels, .moveToFolder, .category, .exportFormats, .sendTo, .runPrompt:
             Menu {
                 LibraryRowSubmenu(item: item, model: actions.model, entries: entries)
@@ -200,13 +210,6 @@ struct LibraryRowItemView: View {
         }
     }
 
-    private var shareFiles: [LibraryEntryShareFile] {
-        actions.entries.map { entry in
-            LibraryEntryShareFile(
-                title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: actions.model.settings.showAITitles), bundleURL: entry.bundleURL
-            )
-        }
-    }
 }
 
 /// What a submenu item holds, inside the menu or opened on its own from VoiceOver's Actions.

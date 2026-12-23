@@ -105,13 +105,15 @@ struct PromptOutputSheet: View {
 
     private func openInMail() {
         let draft = EmailDraft(from: shownText, title: model.currentTranscriptTitle)
-        model.openMailDraft(title: draft.subject, body: draft.body)
+        Task {
+            let outgoing = await PersonalDataHider(model).outgoing(PersonalDataContent(title: draft.subject, texts: [draft.body]))
+            model.openMailDraft(title: outgoing.title, body: outgoing.content.texts.first ?? "")
+            PersonalDataHider.note(outgoing.count, on: model)
+        }
     }
 
     private func copy() {
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.setString(shownText, forType: .string)
+        PersonalDataHider.copy(shownText, from: model)
         copied = true
         resetTask?.cancel()
         resetTask = Task {

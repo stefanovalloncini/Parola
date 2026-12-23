@@ -171,7 +171,7 @@ extension AppModel {
             )
             let ownCount = SidecarExportPlanner.plan(presets: presets, library: exportPresets, source: sidecar).count
             let scoped = url.startAccessingSecurityScopedResource()
-            let results = await ExportRunner.run(jobs, transcript: transcript)
+            let results = await ExportRunner.run(jobs, transcript: transcript, hidingWith: PersonalDataHider(self).finder)
             if scoped { url.stopAccessingSecurityScopedResource() }
             if let error = results.lazy.compactMap(\.error).first {
                 noteAutoExport(.autoExportFailed(error), key: Self.exportFailureKey(error))
@@ -246,6 +246,7 @@ extension AppModel {
             presets: presets, rules: autoExportRules, library: exportPresets, source: source
         )
         guard !jobs.isEmpty else { return nil }
-        return Task { await ExportRunner.run(jobs, transcript: transcript) }
+        let finder = PersonalDataHider(self).finder
+        return Task { await ExportRunner.run(jobs, transcript: transcript, hidingWith: finder) }
     }
 }

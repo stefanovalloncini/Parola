@@ -84,6 +84,8 @@ struct ExportFormatsPane: View {
 
             SettingHelper(text: "A preset keeps its own settings.")
 
+            PersonalDataSettings()
+
             ResetPaneButton(scope: .exportFormats)
         }
         .confirmationDialog(

@@ -18,7 +18,7 @@ struct SegmentSelectionBar: View {
                 .monospacedDigit()
                 .padding(.leading, DS.Spacing.regular)
             Button("Copy", systemImage: "doc.on.doc") {
-                TranscriptPasteboard.write(Self.copiedText(of: ids, in: model.transcript), to: pasteboard)
+                PersonalDataHider.copy(Self.copiedText(of: ids, in: model.transcript), from: model, to: pasteboard)
             }
             .help("Copy the selected segments with their speakers' names")
             .axLeaf("Selection.Button.Copy")
