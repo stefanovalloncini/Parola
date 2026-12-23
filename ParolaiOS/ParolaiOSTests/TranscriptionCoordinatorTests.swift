@@ -187,6 +187,75 @@ struct TranscriptionCoordinatorTests {
         #expect(FileManager.default.fileExists(atPath: picked.path), "the user's file stays where it was")
     }
 
+    private final class MeteredPath: DownloadPathMonitoring {
+        let isExpensiveOrConstrained = true
+    }
+
+    private func pickedCopy(named name: String) throws -> URL {
+        let copy = TranscriptionCoordinator.importCopyURL(for: URL(filePath: "/tmp/\(name).wav"))
+        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: TestAudio.writeWav(samples: 16_000, named: "\(UUID().uuidString).wav"), to: copy)
+        return copy
+    }
+
+    private func expectKeptWithoutWords(_ library: LibraryStore, copy: URL) async throws -> LibraryEntry {
+        let entry = try #require(await library.list().first, "the picked file is gone")
+        #expect(try await library.load(entry.id).document.audioURL != nil)
+        #expect(entry.modelName.isEmpty)
+        #expect(entry.title == copy.deletingPathExtension().lastPathComponent)
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
+        return entry
+    }
+
+    @Test("a picked file that can't be transcribed stays in the library, and the message says so")
+    func failedPickIsKept() async throws {
+        let (coord, library) = try makeCoordinator()
+        coord.transcribeFile = { _, _, _ in throw ParolaError.captureUnavailable("boom") }
+        let copy = try pickedCopy(named: "Interview")
+
+        _ = await coord.transcribeImportedFile(at: copy)
+
+        let entry = try await expectKeptWithoutWords(library, copy: copy)
+        guard case .failed(let message) = coord.phase else { Issue.record("no failure shown"); return }
+        #expect(message.contains("“Interview” is in your library"))
+        #expect(coord.transcriptionFailure(of: entry.id) != nil, "its page says why")
+    }
+
+    @Test("a picked file stays in the library when its model's download is put off", .timeLimit(.minutes(1)))
+    func putOffPickIsKept() async throws {
+        let (coord, library) = try makeCoordinator()
+        let gate = CellularDownloadGate(path: MeteredPath(), isInstalled: { _ in false })
+        coord.downloadGate = gate
+        let copy = try pickedCopy(named: "Interview")
+
+        let run = Task { await coord.transcribeImportedFile(at: copy) }
+        try await pollUntil { gate.pending != nil }
+        gate.answer(false)
+        _ = await run.value
+
+        _ = try await expectKeptWithoutWords(library, copy: copy)
+    }
+
+    @Test("a picked file stays in the library when the person stops its run", .timeLimit(.minutes(1)))
+    func stoppedPickIsKept() async throws {
+        let (coord, library) = try makeCoordinator()
+        var hasBegun = false
+        coord.transcribeFile = { _, _, _ in
+            await MainActor.run { hasBegun = true }
+            try await Task.sleep(for: .seconds(600))
+            throw CancellationError()
+        }
+        let copy = try pickedCopy(named: "Interview")
+
+        let run = Task { await coord.transcribeImportedFile(at: copy) }
+        try await pollUntil { hasBegun }
+        coord.cancelFileTranscription()
+        _ = await run.value
+
+        _ = try await expectKeptWithoutWords(library, copy: copy)
+        #expect(coord.phase == .idle)
+    }
+
     @Test("a file run is counted against the model residency while it runs, and not after")
     func fileRunIsCountedByTheResidency() async throws {
         await MockTranscriberRegistry.shared.install(

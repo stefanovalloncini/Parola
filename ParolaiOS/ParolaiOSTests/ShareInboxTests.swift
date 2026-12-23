@@ -64,6 +64,26 @@ struct ShareInboxTests {
         #expect(!FileManager.default.fileExists(atPath: item.folder.path))
     }
 
+    @Test("A shared file the person stops stays in the library, and the next one runs", .timeLimit(.minutes(1)))
+    func stoppedFileIsKept() async throws {
+        let rig = try makeRig(transcribe: { audio, _, _ in
+            if audio.lastPathComponent.contains("one") { try await Task.sleep(for: .seconds(600)) }
+            return Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Words.")], language: "en", modelName: "base")
+        })
+        _ = try share(rig, samples: 20_000, name: "Memo one.wav")
+        _ = try share(rig, samples: 24_000, name: "Memo two.wav")
+
+        let imports = Task { await rig.importer.importPending(from: rig.inbox) }
+        try await pollUntil { rig.coordinator.phase.isBusy && rig.coordinator.runName == "Memo one" }
+        rig.coordinator.cancelFileTranscription()
+        await imports.value
+
+        let entries = await rig.library.list()
+        #expect(entries.first { $0.title == "Memo one" }?.modelName == "")
+        #expect(entries.first { $0.title == "Memo two" }?.modelName == "base")
+        #expect(ShareInbox.pending(root: rig.inbox).isEmpty)
+    }
+
     @Test("A file that fails twice lands as an untranscribed entry and leaves the Inbox", .timeLimit(.minutes(1)))
     func failureLandsAfterTwoAttempts() async throws {
         let rig = try makeRig(transcribe: { _, _, _ in throw ParolaError.captureUnavailable("boom") })
