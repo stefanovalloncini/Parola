@@ -36,6 +36,14 @@ extension AppModel {
         }
     }
 
+    /// Models can be downloaded again, so iCloud Backup leaves their folder out.
+    func keepModelsOutOfBackup() {
+        var folder = ModelStore.shared.directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+    }
+
     func downloadModel(_ name: String) {
         guard modelDownloadTasks[name] == nil, !ModelStore.shared.isInstalled(name) else { return }
         modelDownloads[name] = 0
