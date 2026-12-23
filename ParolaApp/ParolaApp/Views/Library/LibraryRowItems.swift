@@ -5,7 +5,7 @@ import ParolaCore
 /// One item of a library row's menu. The right-click menu, the row's … and VoiceOver's Actions all list these, in this order.
 enum LibraryRowItem: Hashable {
     case open, openInNewWindow, reveal, copySourceLink
-    case rename, pin, labels, moveToFolder, category
+    case rename, pin, labels, moveToFolder, category, linkToEvent
     case export, exportFormats, exportAudio, share, sendTo
     case transcribeAgain, generateCards
     case askAbout, runPrompt
@@ -18,6 +18,7 @@ enum LibraryRowItem: Hashable {
         let one = entries.count == 1
         var organise: [LibraryRowItem] = one ? [.rename, .pin, .labels, .moveToFolder] : [.pin, .labels, .moveToFolder]
         if !LibraryRowMenu.moveTargets(for: entries, features: model.features).isEmpty { organise.append(.category) }
+        if one, model.calendarMeetings.readsCalendar { organise.append(.linkToEvent) }
         var send: [LibraryRowItem] = one ? [.export, .exportAudio, .share] : [.exportFormats, .share]
         if model.delivery.destinationsEnabled { send.append(.sendTo) }
         let linked = one && AppModel.sourceLink(of: entries[0]) != nil
@@ -54,6 +55,7 @@ enum LibraryRowItem: Hashable {
         case .labels: String(localized: "Labels")
         case .moveToFolder: String(localized: "Move to Folder")
         case .category: String(localized: "Category")
+        case .linkToEvent: String(localized: "Link to Calendar Event…")
         case .export: String(localized: "Export…")
         case .exportFormats: String(localized: "Export")
         case .exportAudio: String(localized: "Export Audio…")
@@ -82,6 +84,7 @@ enum LibraryRowItem: Hashable {
         case .labels: "tag"
         case .moveToFolder: "folder"
         case .category: "rectangle.stack"
+        case .linkToEvent: "calendar"
         case .export, .exportFormats: DS.Symbol.export
         case .exportAudio: "waveform"
         case .share: "square.and.arrow.up"
@@ -126,6 +129,7 @@ struct LibraryRowActions {
         case .copySourceLink: if let id = ids.first { model.copySourceLink(of: id) }
         case .rename: if let entry = entries.first { rename(entry) }
         case .pin: model.setPinned(LibraryRowsTarget.pins(entries), for: ids)
+        case .linkToEvent: if let entry = entries.first { model.calendarMeetings.askForEvent(of: entry) }
         case .export: if let id = ids.first { model.exportEntryFromLibrary(id) }
         case .exportAudio: if let id = ids.first { model.exportAudio(of: id) }
         case .transcribeAgain: model.askToTranscribeEntriesAgain(ids)

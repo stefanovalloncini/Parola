@@ -2663,6 +2663,7 @@ final class AppModel {
         peopleController.connect(to: self)
         peopleController.nameSuggester.connect(to: self)
         calendarMeetings.connect(to: self)
+        calendarMeetings.eventLinker.connect(to: self)
         labels.connect(to: self)
         linkQueue.connect(to: self)
         // Suppress the settings didSets during the bulk read: side effects (notably startDictation)

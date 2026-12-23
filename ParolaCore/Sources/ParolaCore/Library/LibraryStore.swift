@@ -1468,6 +1468,18 @@ public actor LibraryStore {
         try recacheEntry(at: bundleURL)
     }
 
+    /// Keeps these guests of a calendar event as the names offered first for the entry's speakers, in place of the ones it had.
+    public func setSpeakerCandidates(_ candidates: [SpeakerCandidate], for id: LibraryEntry.ID) throws {
+        let bundleURL = try bundle(id)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
+            throw LibraryError.notFound(id)
+        }
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            manifest.speakerCandidates = candidates.isEmpty ? nil : candidates
+        }
+        try recacheEntry(at: bundleURL)
+    }
+
     /// Renames an entry's display title by storing it in the manifest's `title` field,
     /// then re-indexes so search matches the new title.
     public func renameEntry(_ id: LibraryEntry.ID, to newName: String) async throws {

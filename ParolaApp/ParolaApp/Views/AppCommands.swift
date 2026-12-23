@@ -624,6 +624,14 @@ struct TranscriptCommands: View {
         Button("Rename…") { model.renameRequests &+= 1 }
             .disabled(!model.canRenameOpenTranscript)
             .axLeaf("Menu.Transcript.Rename")
+        if model.calendarMeetings.readsCalendar {
+            Button("Link to Calendar Event…") {
+                guard let entry = model.selectedEntryID.flatMap(model.libraryEntry(id:)) else { return }
+                model.calendarMeetings.askForEvent(of: entry)
+            }
+            .disabled(!model.canRenameOpenTranscript)
+            .axLeaf("Menu.Transcript.LinkToCalendarEvent")
+        }
         TranscribeAgainMenu(model: model)
         CompareWithPreviousMenuItem(model: model)
         Button("Auto-Detect Language") { model.settings.selectedLanguage = nil }
