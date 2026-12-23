@@ -18,8 +18,6 @@ const providers: { mark: MarkName; name: string }[] = [
   { mark: "ollama", name: "Ollama" },
   { mark: "openai", name: "OpenAI" },
   { mark: "anthropic", name: "Anthropic" },
-  { mark: "groq", name: "Groq" },
-  { mark: "cerebras", name: "Cerebras" },
 ];
 
 export const rows: Record<Locale, Row[]> = {

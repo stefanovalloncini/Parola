@@ -19,7 +19,7 @@ async function changedShare(before: Buffer, after: Buffer): Promise<number> {
   return changed / (width * height);
 }
 
-const marks = ["intelligence", "qwen", "ollama", "openai", "anthropic", "groq", "cerebras"];
+const marks = ["intelligence", "qwen", "ollama", "openai", "anthropic"];
 
 for (const path of ["/", "/it/"]) {
   test(`${path} draws every icon tile and brand mark`, async ({ page }) => {

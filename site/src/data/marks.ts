@@ -1,5 +1,3 @@
-import cerebras from "@lobehub/icons-static-svg/icons/cerebras-color.svg?raw";
-import groq from "@lobehub/icons-static-svg/icons/groq.svg?raw";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?raw";
 import qwen from "@lobehub/icons-static-svg/icons/qwen.svg?raw";
 import sparkle from "@phosphor-icons/core/fill/sparkle-fill.svg?raw";
@@ -29,8 +27,6 @@ export const marks = {
   ollama: mark(ollama, "#fff", "#000"),
   openai: mark(openai, "#000", "#fff"),
   anthropic: mark(anthropic, "#f0eee6", "#191919"),
-  groq: mark(groq, "#f55036", "#fff"),
-  cerebras: mark(cerebras, "#fff", "#1a1a1a", 0.6),
 };
 
 export type MarkName = keyof typeof marks;
