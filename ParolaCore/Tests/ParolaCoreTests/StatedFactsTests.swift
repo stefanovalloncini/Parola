@@ -39,6 +39,11 @@ struct StatedFactsTests {
         #expect(!result.lost.isEmpty || !result.added.isEmpty)
     }
 
+    @Test("a number read out in groups is named whole, so what hides phone numbers knows it for one")
+    func wholeNumber() {
+        #expect(compare("call me on 612 345 678 at noon", "call me on 612 345 687 at noon", "en").lost == ["612 345 678"])
+    }
+
     @Test("what was taken back, idioms and words with a second meaning are not missed", arguments: [
         ("en", "at five, no wait, at six", "at 6"), ("en", "at five, at five thirty", "at 5:30"), ("en", "thanks a million", "thanks a lot"),
         ("en", "you may come, one second", "you can come"), ("it", "alle cinque, no scusa, alle sei", "alle 18"), ("it", "sei pronto?", "pronto?"),

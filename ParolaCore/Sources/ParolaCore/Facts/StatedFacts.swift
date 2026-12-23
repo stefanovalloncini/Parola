@@ -28,7 +28,7 @@ public struct StatedFacts: Sendable {
     }
 
     struct Claim: Sendable {
-        let fact: StatedFact
+        var fact: StatedFact
         let range: Range<String.Index>
         /// It holds in another text that has every reading of any one of these.
         var ways: [[Reading]]
@@ -764,18 +764,25 @@ struct FactReader {
 
     /// Digits read out in groups are one number, however the other text groups them.
     private mutating func joinPieces() {
-        var start = 0
+        func continues(_ index: Int) -> Bool {
+            let gap = text[pieces[index - 1].range.upperBound..<max(pieces[index].range.lowerBound, pieces[index - 1].range.upperBound)]
+            return gap.count <= 3 && gap.allSatisfy { $0.isWhitespace || ".,-–/()".contains($0) }
+        }
+        var start = 0, opening = 0
         while start < pieces.count {
+            if start == 0 || !continues(start) { opening = start }
             var digits = ""
             for end in start..<min(pieces.count, start + 24) {
-                if end > start {
-                    let gap = text[pieces[end - 1].range.upperBound..<max(pieces[end].range.lowerBound, pieces[end - 1].range.upperBound)]
-                    guard gap.count <= 3, gap.allSatisfy({ $0.isWhitespace || ".,-–/()".contains($0) }) else { break }
-                }
+                guard end == start || continues(end) else { break }
                 digits += pieces[end].digits
                 guard (3...24).contains(digits.count) else { continue }
                 readings.insert(.digits(digits))
                 for id in Set(pieces[start...end].map(\.claim)) { claims[id].ways.append([.digits(digits)]) }
+            }
+            // The whole number is what was lost, not a group of it.
+            if start + 1 == pieces.count || !continues(start + 1), start > opening {
+                let whole = String(text[pieces[opening].range.lowerBound..<pieces[start].range.upperBound])
+                for id in Set(pieces[opening...start].map(\.claim)) { claims[id].fact = StatedFact(kind: claims[id].fact.kind, text: whole) }
             }
             start += 1
         }
