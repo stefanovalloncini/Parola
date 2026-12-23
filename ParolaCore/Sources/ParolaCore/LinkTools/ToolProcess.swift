@@ -1,7 +1,7 @@
 #if os(macOS)
 import Foundation
 
-/// A short helper run (a `--version` probe, `ditto`) with a time limit, ended with the task that started it.
+/// A run of a helper program (a `--version` probe, `ditto`, ffmpeg) with a time limit, ended with the task that started it.
 enum ToolProcess {
     enum Ending: Equatable, Sendable {
         case exited(Int32)
