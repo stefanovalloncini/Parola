@@ -129,7 +129,7 @@ struct SettingsSheet: View {
         return Section {
             Toggle("Write a title and summary with Apple Intelligence", isOn: $settings.generatesCardMetadata)
         } footer: {
-            Text("Adds a short title and a one-line summary to a transcript once it’s done. It runs on your iPhone and needs Apple Intelligence.")
+            Text("Adds a short title and a one-line summary to a transcript once it’s done. It runs on this device and needs Apple Intelligence.")
         }
     }
 
@@ -288,8 +288,8 @@ struct SettingsSheet: View {
     private var modelsSummary: String {
         let installed = model.availableModels.filter(\.isInstalled)
         let bytes = installed.reduce(0) { $0 + ($1.approximateSizeBytes ?? 0) }
-        let size = AppFormat.byteSize(Int64(bytes))
-        return "\(installed.count) · \(size)"
+        guard bytes > 0 else { return installed.count.formatted() }
+        return "\(installed.count) · \(AppFormat.byteSize(Int64(bytes)))"
     }
 
     private var capabilities: EngineCapabilities {
