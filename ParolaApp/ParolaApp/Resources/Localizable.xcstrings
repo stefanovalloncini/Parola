@@ -37704,35 +37704,6 @@
         }
       }
     },
-    "Follows the system unless you pick light or dark.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folgt dem System, außer „Hell“ oder „Dunkel“ ist ausgewählt."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigue al sistema, salvo que elijas claro u oscuro."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suit le système, sauf si vous choisissez clair ou sombre."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segue il sistema, a meno che tu non scelga chiaro o scuro."
-          }
-        }
-      }
-    },
     "Put a recording in one of these folders and Parola transcribes it.": {
       "extractionState": "manual",
       "localizations": {
@@ -63102,31 +63073,31 @@
         }
       }
     },
-    "Shows transcripts in New York, a serif typeface.": {
+    "New York, a typeface like the one in a book.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt Transkripte in New York, einer Serifenschrift."
+            "value": "New York, eine Schrift wie in einem Buch."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra las transcripciones en New York, un tipo de letra con serifa."
+            "value": "New York, una letra como la de un libro."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche les transcriptions en New York, une police à empattements."
+            "value": "New York, une police comme dans un livre."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra le trascrizioni in New York, un carattere con grazie."
+            "value": "New York, un carattere come quello dei libri."
           }
         }
       }
@@ -77866,35 +77837,6 @@
         }
       }
     },
-    "Shows timestamps in the transcript in a fixed-width font.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigt die Zeitstempel im Transkript in einer Schrift mit fester Breite."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra las marcas de tiempo de la transcripción con un tipo de letra de ancho fijo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Affiche l'horodatage de la transcription dans une police à chasse fixe."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra i timestamp della trascrizione in un font a larghezza fissa."
-          }
-        }
-      }
-    },
     "Repair": {
       "extractionState": "manual",
       "localizations": {
@@ -78587,6 +78529,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non c'è abbastanza spazio. Libera prima %@."
+          }
+        }
+      }
+    },
+    "Digits of one width, so the times line up.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziffern gleicher Breite, damit die Zeiten bündig stehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cifras del mismo ancho, para que las horas queden alineadas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des chiffres de même largeur, pour aligner les temps."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cifre della stessa larghezza, così i tempi sono allineati."
           }
         }
       }
@@ -91005,60 +90976,60 @@
         }
       }
     },
-    "Pick your own palette instead of a preset.": {
+    "Pick every color of the window yourself.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eigene Palette statt einer Vorgabe wählen."
+            "value": "Jede Farbe des Fensters selbst wählen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige tu propia paleta en lugar de un preajuste."
+            "value": "Elige tú cada color de la ventana."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez votre propre palette plutôt qu'un préréglage."
+            "value": "Choisissez vous-même chaque couleur de la fenêtre."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scegli una tavolozza tua invece di un preset."
+            "value": "Scegli tu ogni colore della finestra."
           }
         }
       }
     },
-    "Recolors the accent across the whole app.": {
+    "The color of buttons and highlights.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ändert die Akzentfarbe in der ganzen App."
+            "value": "Die Farbe von Tasten und Hervorhebungen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia el color de realce en toda la app."
+            "value": "El color de los botones y de lo resaltado."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change la couleur d'accentuation dans toute l'app."
+            "value": "La couleur des boutons et des surlignages."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambia il colore d'accento in tutta l'app."
+            "value": "Il colore dei pulsanti e delle evidenziazioni."
           }
         }
       }
@@ -106334,60 +106305,31 @@
         }
       }
     },
-    "Shows when each paragraph and segment starts." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeigt, wann jeder Absatz und jedes Segment beginnt."
+    "When each paragraph starts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wann jeder Absatz beginnt."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muestra cuándo empieza cada párrafo y cada segmento."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo empieza cada párrafo."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Indique le début de chaque paragraphe et de chaque segment."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le début de chaque paragraphe."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra quando inizia ogni paragrafo e ogni segmento."
-          }
-        }
-      }
-    },
-    "Adds milliseconds to the transcript's timestamps." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ergänzt die Zeitstempel im Transkript um Millisekunden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añade los milisegundos a las marcas de tiempo de la transcripción."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoute les millisecondes à l'horodatage de la transcription."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiunge i millisecondi ai timestamp della trascrizione."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando inizia ogni paragrafo."
           }
         }
       }
@@ -106479,35 +106421,6 @@
         }
       }
     },
-    "How large captions are over a video, inline and in full screen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie groß Untertitel über einem Video sind, im Fenster und im Vollbild."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tamaño de los subtítulos sobre un vídeo, en la ventana y a pantalla completa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taille des sous-titres sur une vidéo, dans la fenêtre et en plein écran."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quanto sono grandi i sottotitoli sul video, nella finestra e a tutto schermo."
-          }
-        }
-      }
-    },
     "Show speaker names" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -106537,31 +106450,31 @@
         }
       }
     },
-    "Start a caption with the speaker's name when the speaker changes." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei einem Sprecherwechsel beginnt der Untertitel mit dem Namen des Sprechers."
+    "At the start of a caption, when the speaker changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am Anfang eines Untertitels, wenn der Sprecher wechselt."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando cambia el hablante, el subtítulo empieza con su nombre."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al principio de un subtítulo, cuando cambia el hablante."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commence le sous-titre par le nom de l'intervenant quand celui-ci change."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au début d'un sous-titre, quand l'intervenant change."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando cambia lo speaker, il sottotitolo comincia con il suo nome."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All'inizio di un sottotitolo, quando cambia lo speaker."
           }
         }
       }
