@@ -34,17 +34,6 @@ struct SettingsPaneNotesTests {
         found.first { $0.identifier?.hasSuffix(suffix) == true }
     }
 
-    @Test("Live Captions' intro is a note under its box, not a row of its own")
-    func liveCaptionsIntroIsAFooter() throws {
-        let found = elements(LiveCaptionsPane(), model: makeModel())
-        let intro = try #require(text(startingWith: "Live captions show the words", in: found))
-        let lastRow = try #require(text(startingWith: "Auto-detect lists more languages", in: found))
-        let start = try #require(leaf("LiveCaptions.Button.StartStop", in: found))
-        #expect(intro.frame.maxY <= lastRow.frame.minY, "the intro sits above the rows")
-        #expect(lastRow.frame.minY - intro.frame.maxY < 28, "the intro sits \(lastRow.frame.minY - intro.frame.maxY) pt under the box")
-        #expect(start.frame.minY > lastRow.frame.maxY)
-    }
-
     /// A row's note sits at the leading edge and its buttons at the trailing edge, on the same row.
     private func expectRow(note prefix: String, button suffix: String, in found: [HostedAccessibility.Element],
                            sourceLocation: SourceLocation = #_sourceLocation) {
@@ -133,13 +122,13 @@ struct SettingsPaneNotesTests {
         expectUnder(warning, row: "Applies to new files, recordings and links", in: found)
     }
 
-    @Test("Live Captions' translate warning sits under its box with the intro")
+    @Test("Live Captions' translate warning sits under its box")
     func liveCaptionsWarning() {
         let model = makeModel()
         model.settings.translate = true
         let warning = model.translateMismatchWarning ?? "missing"
         let found = elements(LiveCaptionsPane(), model: model)
-        expectUnder(warning, row: "Auto-detect lists more languages", in: found)
+        expectUnder(warning, row: "More languages appear here", in: found)
     }
 
     @Test("Dictation's model warning is part of the Model row, beside its picker")

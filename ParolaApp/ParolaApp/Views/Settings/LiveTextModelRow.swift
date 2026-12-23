@@ -31,9 +31,9 @@ struct LiveTextModelRow: View {
     }
 
     private var description: String {
-        var text = String(localized: "Used by Live Captions and by the live transcript of a recording. Automatic picks Parakeet when it's installed and knows the language, since it needs less power than Whisper.")
+        var text = String(localized: "For Live Captions and live transcripts. Automatic picks Parakeet when it can, since it needs less power.")
         if ModelCatalog.variant(id: model.liveTextChoice.model)?.engineID == .whisperKit {
-            text += " " + String(localized: "Whisper models use more power for live text, which can warm up the Mac during a long call.")
+            text += " " + String(localized: "Whisper can warm up the Mac in a long call.")
         }
         return text
     }

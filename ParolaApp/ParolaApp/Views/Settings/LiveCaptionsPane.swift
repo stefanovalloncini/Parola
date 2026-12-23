@@ -49,19 +49,19 @@ struct LiveCaptionsPane: View {
                     .axLeaf("LiveCaptions.Picker.TranslateTo")
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                    if let note = model.captionTranslateNote {
-                        SettingsWarning(note)
-                            .axLeaf("LiveCaptions.Label.TranslateNote")
+                if model.captionTranslateNote != nil || model.translateMismatchWarning != nil {
+                    VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                        if let note = model.captionTranslateNote {
+                            SettingsWarning(note)
+                                .axLeaf("LiveCaptions.Label.TranslateNote")
+                        }
+                        if let warning = model.translateMismatchWarning {
+                            SettingsWarning(warning)
+                                .axLeaf("LiveCaptions.Label.TranslateWarning")
+                        }
                     }
-                    if let warning = model.translateMismatchWarning {
-                        SettingsWarning(warning)
-                            .axLeaf("LiveCaptions.Label.TranslateWarning")
-                    }
-                    Text("Live captions show the words in a floating panel that stays above other windows.")
-                        .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
             SettingsSection("Appearance") {
                 SettingRow("Style", description: "Sets the size and the opacity together.") {
@@ -132,9 +132,9 @@ struct LiveCaptionsPane: View {
             return String(localized: "Downloading \(SupportedLanguages.displayName(for: code))…")
         }
         if model.captionSourceLanguage == nil {
-            return String(localized: "Auto-detect lists more languages once the captions have heard enough to tell the spoken one.")
+            return String(localized: "More languages appear here once Parola knows which one is spoken.")
         }
-        return String(localized: "Each line is translated into this language as it's confirmed, on your Mac.")
+        return String(localized: "Each line is translated on your Mac.")
     }
 
     /// The one privacy permission a source needs; the microphone's lives in its own pane.
