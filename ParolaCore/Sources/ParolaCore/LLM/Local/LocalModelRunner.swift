@@ -28,8 +28,8 @@ public enum LocalModelError: Error, LocalizedError, Equatable, Sendable, Codable
 
     public var errorDescription: String? {
         switch self {
-        case .notDownloaded(let model): return "\(model) isn't downloaded. Download it in Settings › AI Services."
-        case .loadFailed(let model): return "\(model) couldn't be loaded. Delete it in Settings › AI Services and download it again."
+        case .notDownloaded(let model): return "\(model) isn't downloaded. Download it in Settings › AI › AI Services."
+        case .loadFailed(let model): return "\(model) couldn't be loaded. Delete it in Settings › AI › AI Services and download it again."
         case .promptTooLong(let tokens, let limit): return "The text is too long for the model: \(tokens) tokens, \(limit) at most."
         case .generationFailed(let code): return "The model stopped with error \(code)."
         case .notInThisBuild: return "Models downloaded to this Mac answer only in the Parola app."

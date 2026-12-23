@@ -116,14 +116,14 @@ struct ExportNotice: Equatable, Identifiable {
 
     static var autoExportFolderMissing: ExportNotice {
         ExportNotice(
-            message: String(localized: "Auto-export skipped this transcript: recordings and links save to an auto-export folder, and none is chosen yet. Choose one in Settings › Auto-Export."),
+            message: String(localized: "Auto-export skipped this transcript: recordings and links save to an auto-export folder, and none is chosen yet. Choose one in Settings › Export › Auto-Export."),
             failures: [], folder: nil, tone: .failure, offersFolderChoice: true
         )
     }
 
     static var autoExportFolderUnavailable: ExportNotice {
         ExportNotice(
-            message: String(localized: "Auto-export can't reach its folder. Choose it again in Settings › Auto-Export."),
+            message: String(localized: "Auto-export can't reach its folder. Choose it again in Settings › Export › Auto-Export."),
             failures: [], folder: nil, tone: .failure, offersFolderChoice: true
         )
     }

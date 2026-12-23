@@ -36,7 +36,7 @@ struct AIStatusNote: View {
     }
 }
 
-/// The way out of an AI-unavailable state: Settings ▸ AI Services, where a cloud provider can take the task.
+/// The way out of an AI-unavailable state: Settings ▸ AI ▸ AI Services, where a cloud provider can take the task.
 struct OpenAISettingsButton: View {
     @Environment(AppModel.self) private var model
     let leaf: String

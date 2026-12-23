@@ -7133,31 +7133,31 @@
         }
       }
     },
-    "There's no API key for %@. Add it in Settings › AI Services.": {
+    "There's no API key for %@. Add it in Settings › AI › AI Services.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für %@ fehlt ein API-Schlüssel. Unter Einstellungen › KI-Dienste hinzufügen."
+            "value": "Für %@ fehlt ein API-Schlüssel. Unter Einstellungen › KI › KI-Dienste hinzufügen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay clave de API para %@. Añádela en Ajustes › Servicios de IA."
+            "value": "No hay clave de API para %@. Añádela en Ajustes › IA › Servicios de IA."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il n'y a pas de clé d'API pour %@. Ajoutez-la dans Réglages › Services d'IA."
+            "value": "Il n'y a pas de clé d'API pour %@. Ajoutez-la dans Réglages › IA › Services d'IA."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manca la chiave API per %@. Aggiungila in Impostazioni › Servizi AI."
+            "value": "Manca la chiave API per %@. Aggiungila in Impostazioni › AI › Servizi AI."
           }
         }
       }
@@ -22974,31 +22974,31 @@
         }
       }
     },
-    "Auto-export can't reach its folder. Choose it again in Settings › Auto-Export.": {
+    "Auto-export can't reach its folder. Choose it again in Settings › Export › Auto-Export.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der automatische Export erreicht seinen Ordner nicht. Ihn erneut unter Einstellungen › Automatischer Export auswählen."
+            "value": "Der automatische Export erreicht seinen Ordner nicht. Ihn erneut unter Einstellungen › Export › Automatischer Export auswählen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La exportación automática no puede acceder a su carpeta. Vuelve a elegirla en Ajustes › Exportación automática."
+            "value": "La exportación automática no puede acceder a su carpeta. Vuelve a elegirla en Ajustes › Exportación › Exportación automática."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'exportation automatique n'atteint pas son dossier. Choisissez-le à nouveau dans Réglages › Exportation automatique."
+            "value": "L'exportation automatique n'atteint pas son dossier. Choisissez-le à nouveau dans Réglages › Exportation › Exportation automatique."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'esportazione automatica non è riuscita a raggiungere la sua cartella. Sceglila di nuovo in Impostazioni › Esportazione automatica."
+            "value": "L'esportazione automatica non è riuscita a raggiungere la sua cartella. Sceglila di nuovo in Impostazioni › Esportazione › Esportazione automatica."
           }
         }
       }
@@ -23119,31 +23119,31 @@
         }
       }
     },
-    "Auto-export skipped this transcript: recordings and links save to an auto-export folder, and none is chosen yet. Choose one in Settings › Auto-Export.": {
+    "Auto-export skipped this transcript: recordings and links save to an auto-export folder, and none is chosen yet. Choose one in Settings › Export › Auto-Export.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der automatische Export hat dieses Transkript übersprungen: Aufnahmen und Links werden in einem Ordner für automatischen Export gesichert, und es ist noch keiner ausgewählt. Einen unter Einstellungen › Automatischer Export auswählen."
+            "value": "Der automatische Export hat dieses Transkript übersprungen: Aufnahmen und Links werden in einem Ordner für automatischen Export gesichert, und es ist noch keiner ausgewählt. Einen unter Einstellungen › Export › Automatischer Export auswählen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La exportación automática ha omitido esta transcripción: las grabaciones y los enlaces se guardan en una carpeta de exportación automática, y aún no has elegido ninguna. Elige una en Ajustes › Exportación automática."
+            "value": "La exportación automática ha omitido esta transcripción: las grabaciones y los enlaces se guardan en una carpeta de exportación automática, y aún no has elegido ninguna. Elige una en Ajustes › Exportación › Exportación automática."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'exportation automatique a ignoré cette transcription : les enregistrements et les liens sont enregistrés dans un dossier d'exportation automatique, et aucun n'est encore choisi. Choisissez-en un dans Réglages › Exportation automatique."
+            "value": "L'exportation automatique a ignoré cette transcription : les enregistrements et les liens sont enregistrés dans un dossier d'exportation automatique, et aucun n'est encore choisi. Choisissez-en un dans Réglages › Exportation › Exportation automatique."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'esportazione automatica ha saltato questa trascrizione: registrazioni e link si salvano in una cartella di esportazione automatica, e non ne hai ancora scelta una. Sceglila in Impostazioni › Esportazione automatica."
+            "value": "L'esportazione automatica ha saltato questa trascrizione: registrazioni e link si salvano in una cartella di esportazione automatica, e non ne hai ancora scelta una. Sceglila in Impostazioni › Esportazione › Esportazione automatica."
           }
         }
       }
@@ -68469,60 +68469,60 @@
         }
       }
     },
-    "%@ isn't downloaded. Download it in Settings › AI Services.": {
+    "%@ isn't downloaded. Download it in Settings › AI › AI Services.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ist nicht heruntergeladen. Unter Einstellungen › KI-Dienste herunterladen."
+            "value": "%@ ist nicht heruntergeladen. Unter Einstellungen › KI › KI-Dienste herunterladen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ no está descargado. Descárgalo en Ajustes › Servicios de IA."
+            "value": "%@ no está descargado. Descárgalo en Ajustes › IA › Servicios de IA."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n'est pas téléchargé. Téléchargez-le dans Réglages › Services d'IA."
+            "value": "%@ n'est pas téléchargé. Téléchargez-le dans Réglages › IA › Services d'IA."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ non è scaricato. Scaricalo in Impostazioni › Servizi AI."
+            "value": "%@ non è scaricato. Scaricalo in Impostazioni › AI › Servizi AI."
           }
         }
       }
     },
-    "Parola couldn't load %@. Delete it in Settings › AI Services and download it again.": {
+    "Parola couldn't load %@. Delete it in Settings › AI › AI Services and download it again.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola konnte %@ nicht laden. Unter Einstellungen › KI-Dienste löschen und erneut herunterladen."
+            "value": "Parola konnte %@ nicht laden. Unter Einstellungen › KI › KI-Dienste löschen und erneut herunterladen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no ha podido cargar %@. Elimínalo en Ajustes › Servicios de IA y vuelve a descargarlo."
+            "value": "Parola no ha podido cargar %@. Elimínalo en Ajustes › IA › Servicios de IA y vuelve a descargarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola n'a pas pu charger %@. Supprimez-le dans Réglages › Services d'IA, puis téléchargez-le à nouveau."
+            "value": "Parola n'a pas pu charger %@. Supprimez-le dans Réglages › IA › Services d'IA, puis téléchargez-le à nouveau."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non è riuscita a caricare %@. Eliminalo in Impostazioni › Servizi AI e scaricalo di nuovo."
+            "value": "Parola non è riuscita a caricare %@. Eliminalo in Impostazioni › AI › Servizi AI e scaricalo di nuovo."
           }
         }
       }
@@ -85359,31 +85359,31 @@
         }
       }
     },
-    "Personal data is hidden in the reminders, as set in Settings › Export Presets. Names, addresses and numbers can be missed.": {
+    "Personal data is hidden in the reminders, as set in Settings › Export › Export Presets. Names, addresses and numbers can be missed.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In den Erinnerungen werden persönliche Daten verborgen, wie unter Einstellungen › Exportvorgaben festgelegt. Namen, Anschriften und Nummern können übersehen werden."
+            "value": "In den Erinnerungen werden persönliche Daten verborgen, wie unter Einstellungen › Export › Exportvorgaben festgelegt. Namen, Anschriften und Nummern können übersehen werden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En los recordatorios se ocultan los datos personales, según Ajustes › Preajustes de exportación. Se pueden escapar nombres, direcciones y números."
+            "value": "En los recordatorios se ocultan los datos personales, según Ajustes › Exportación › Preajustes de exportación. Se pueden escapar nombres, direcciones y números."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les données personnelles sont masquées dans les rappels, selon Réglages › Préréglages d'exportation. Des noms, des adresses et des numéros peuvent échapper."
+            "value": "Les données personnelles sont masquées dans les rappels, selon Réglages › Exportation › Préréglages d'exportation. Des noms, des adresses et des numéros peuvent échapper."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nei promemoria i dati personali vengono nascosti, come scelto in Impostazioni › Preset di esportazione. Nomi, indirizzi e numeri possono sfuggire."
+            "value": "Nei promemoria i dati personali vengono nascosti, come scelto in Impostazioni › Esportazione › Preset di esportazione. Nomi, indirizzi e numeri possono sfuggire."
           }
         }
       }

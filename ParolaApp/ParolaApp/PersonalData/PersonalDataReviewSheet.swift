@@ -99,7 +99,7 @@ struct PersonalDataWordsField: View {
     }
 }
 
-/// The switch, the kinds and the words in Settings › Export Presets.
+/// The switch, the kinds and the words in Settings › Export › Export Presets.
 struct PersonalDataSettings: View {
     @Environment(AppModel.self) private var model
 

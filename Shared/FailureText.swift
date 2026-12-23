@@ -438,7 +438,7 @@ enum FailureText {
     private nonisolated static func cloudTranscription(_ error: CloudTranscriptionError, bundle: Bundle) -> String {
         switch error {
         case .missingKey(let service):
-            return String(localized: "There's no API key for \(service). Add it in Settings › AI Services.", bundle: bundle)
+            return String(localized: "There's no API key for \(service). Add it in Settings › AI › AI Services.", bundle: bundle)
         case .refusedKey(let service):
             return String(localized: "\(service) refused the API key.", bundle: bundle)
         case .rejected(let service, let part, let count, let status, let message):
@@ -507,9 +507,9 @@ enum FailureText {
     private nonisolated static func localModel(_ error: LocalModelError, bundle: Bundle) -> String {
         switch error {
         case .notDownloaded(let model):
-            return String(localized: "\(model) isn't downloaded. Download it in Settings › AI Services.", bundle: bundle)
+            return String(localized: "\(model) isn't downloaded. Download it in Settings › AI › AI Services.", bundle: bundle)
         case .loadFailed(let model):
-            return String(localized: "Parola couldn't load \(model). Delete it in Settings › AI Services and download it again.", bundle: bundle)
+            return String(localized: "Parola couldn't load \(model). Delete it in Settings › AI › AI Services and download it again.", bundle: bundle)
         case .promptTooLong(let tokens, let limit):
             return String(localized: "The text is too long for the model: \(tokens) tokens, \(limit) at most.", bundle: bundle)
         case .generationFailed(let code):
