@@ -21411,35 +21411,6 @@
         }
       }
     },
-    "Applies to every new transcription. Dictation follows it too, unless you pick a model for dictation. The model picker on the Library page edits this same setting.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gilt für jede neue Transkription. Auch das Diktat folgt dieser Einstellung, außer es ist ein eigenes Modell fürs Diktat gewählt. Die Modellauswahl auf der Mediathek-Seite ändert dieselbe Einstellung."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se aplica a cada transcripción nueva. El dictado también lo sigue, salvo que elijas un modelo para el dictado. El selector de modelo de la página Biblioteca cambia este mismo ajuste."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "S'applique à chaque nouvelle transcription. La dictée le suit aussi, sauf si vous choisissez un modèle pour la dictée. Le sélecteur de modèle de la page Bibliothèque modifie ce même réglage."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vale per ogni nuova trascrizione. Anche la dettatura lo segue, a meno che tu non ne scelga uno apposta. Il selettore del modello nella pagina Libreria modifica questa stessa impostazione."
-          }
-        }
-      }
-    },
     "Applies to new files, recordings and links. Live captions have a setting of their own, and dictation keeps the spoken language.": {
       "extractionState": "manual",
       "localizations": {
@@ -21465,6 +21436,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vale per i nuovi file, registrazioni e link. I sottotitoli in tempo reale hanno un'impostazione a parte e la dettatura resta nella lingua parlata."
+          }
+        }
+      }
+    },
+    "Dictation follows it too, unless you pick a model for dictation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch das Diktat folgt ihm, außer du wählst ein eigenes Modell fürs Diktat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dictado también lo usa, salvo que elijas un modelo para el dictado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dictée le suit aussi, sauf si vous choisissez un modèle pour la dictée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anche la dettatura lo segue, a meno che tu non ne scelga uno apposta."
+          }
+        }
+      }
+    },
+    "For every new file, recording and link.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für jede neue Datei, Aufnahme und jeden Link."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para cada archivo, grabación y enlace nuevos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour chaque nouveau fichier, enregistrement et lien."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per ogni nuovo file, registrazione e link."
           }
         }
       }
@@ -57181,31 +57210,31 @@
         }
       }
     },
-    "Records when each word starts and ends, so the word highlight and a click on a word land exactly. Transcribing takes longer.": {
+    "Makes the word highlight and a click on a word exact. Transcribing takes longer.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erfasst Anfang und Ende jedes Worts, damit Hervorhebung und Klick auf ein Wort genau treffen. Die Transkription dauert länger."
+            "value": "Macht die Worthervorhebung und den Klick auf ein Wort genau. Die Transkription dauert länger."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registra cuándo empieza y termina cada palabra, para que el resaltado y el clic en una palabra sean exactos. La transcripción tarda más."
+            "value": "Hace exactos el resaltado de palabras y el clic en una palabra. Transcribir tarda más."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistre le début et la fin de chaque mot, pour que le surlignage des mots et un clic sur un mot tombent juste. La transcription prend plus de temps."
+            "value": "Rend précis le surlignage des mots et le clic sur un mot. La transcription prend plus de temps."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registra quando inizia e finisce ogni parola, così l'evidenziazione e il clic su una parola sono precisi. La trascrizione richiede più tempo."
+            "value": "Rende precisi l'evidenziazione e il clic su una parola. La trascrizione richiede più tempo."
           }
         }
       }
@@ -64587,31 +64616,31 @@
         }
       }
     },
-    "Splits the transcript by speaker, so each one can be named. Slower, and loads a second model the first time.": {
+    "Splits the transcript by who is speaking, so you can name each one. Transcribing takes longer.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teilt das Transkript nach Sprechern auf, damit jeder benannt werden kann. Langsamer, lädt beim ersten Mal ein zweites Modell."
+            "value": "Teilt das Transkript danach auf, wer spricht, damit du jeden benennen kannst. Die Transkription dauert länger."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Divide la transcripción por hablante, para poder poner nombre a cada uno. Es más lento y la primera vez carga un segundo modelo."
+            "value": "Divide la transcripción según quién habla, para que puedas poner nombre a cada uno. Transcribir tarda más."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Divise la transcription par intervenant, pour pouvoir nommer chacun. Plus lent, et charge un second modèle la première fois."
+            "value": "Divise la transcription selon la personne qui parle, pour que vous puissiez nommer chacune. La transcription prend plus de temps."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Divide la trascrizione per speaker, così puoi dare un nome a ciascuno. Più lento, e la prima volta carica un secondo modello."
+            "value": "Divide la trascrizione in base a chi parla, così puoi dare un nome a ciascuno. La trascrizione richiede più tempo."
           }
         }
       }
@@ -89032,60 +89061,60 @@
         }
       }
     },
-    "A short list of names or jargon helps Whisper get unusual words right. Other engines ignore it.": {
+    "Names and terms Whisper should get right. With other models, add them to Words.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine kurze Liste mit Namen oder Fachbegriffen hilft Whisper bei ungewöhnlichen Wörtern. Andere Engines ignorieren sie."
+            "value": "Namen und Begriffe, die Whisper richtig schreiben soll. Bei anderen Modellen trägst du sie unter „Wörter“ ein."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una lista corta de nombres o jerga ayuda a Whisper a acertar con palabras poco comunes. Los demás motores la ignoran."
+            "value": "Nombres y términos que Whisper debe acertar. Con otros modelos, añádelos en Palabras."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une courte liste de noms ou de jargon aide Whisper à reconnaître les mots inhabituels. Les autres moteurs l'ignorent."
+            "value": "Les noms et les termes que Whisper doit bien écrire. Avec d'autres modèles, ajoutez-les dans Mots."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una breve lista di nomi o termini tecnici aiuta Whisper a riconoscere parole insolite. Gli altri motori la ignorano."
+            "value": "Nomi e termini che Whisper deve scrivere bene. Con altri modelli, aggiungili in Parole."
           }
         }
       }
     },
-    "Auto detects the language from the audio with Whisper models. Pick one when the audio language is known.": {
+    "With Whisper, “Auto-detect” recognizes it from the audio. Pick the language when you know it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Auto“ erkennt die Sprache mit Whisper-Modellen am Audio. Ist die Sprache bekannt, sie direkt auswählen."
+            "value": "Mit Whisper erkennt „Automatisch erkennen“ sie am Audio. Wähle die Sprache, wenn du sie kennst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con los modelos Whisper, la detección automática reconoce el idioma a partir del audio. Elige uno cuando sepas en qué idioma está el audio."
+            "value": "Con Whisper, “Detección automática” lo reconoce por el audio. Elige el idioma cuando lo sepas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto détecte la langue à partir de l'audio avec les modèles Whisper. Choisissez-en une quand la langue de l'audio est connue."
+            "value": "Avec Whisper, « Automatique » la reconnaît à l'audio. Choisissez la langue quand vous la connaissez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con i modelli Whisper la lingua viene riconosciuta dall'audio. Sceglila tu quando la conosci."
+            "value": "Con Whisper, “Automatica” la riconosce dall'audio. Scegli tu la lingua quando la conosci."
           }
         }
       }
@@ -90144,31 +90173,31 @@
         }
       }
     },
-    "Drops “um” and “uh” (“eh” and “ehm” in Italian) from new transcripts, with their word timings. Words such as “like” and “so” stay.": {
+    "Leaves out “um” and “uh”. Words such as “like” and “so” stay.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt „um“ und „uh“ (im Italienischen „eh“ und „ehm“) samt Wortzeiten aus neuen Transkripten. Wörter wie „like“ und „so“ bleiben."
+            "value": "Lässt „um“ und „uh“ weg (im Italienischen „eh“ und „ehm“). Wörter wie „like“ und „so“ bleiben."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quita “um” y “uh” (“eh” y “ehm” en italiano) de las transcripciones nuevas, con sus tiempos de palabra. Palabras como “like” y “so” se quedan."
+            "value": "Omite “um” y “uh” (“eh” y “ehm” en italiano). Palabras como “like” y “so” se quedan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime « um » et « uh » (« eh » et « ehm » en italien) des nouvelles transcriptions, avec leurs temps. Les mots comme « like » et « so » restent."
+            "value": "Écarte « um » et « uh » (« eh » et « ehm » en italien). Des mots comme « like » et « so » restent."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toglie “ehm” e “uhm” (“um” e “uh” in inglese) dalle nuove trascrizioni, con i loro timing. Parole come “cioè” e “tipo” restano."
+            "value": "Lascia fuori “eh” ed “ehm” (“um” e “uh” in inglese). Parole come “cioè” e “tipo” restano."
           }
         }
       }
@@ -90202,31 +90231,31 @@
         }
       }
     },
-    "Joins the pieces a Whisper model cuts mid-sentence back into whole sentences. Other engines write whole sentences already.": {
+    "Whisper sometimes breaks a line in the middle of a sentence. This puts the pieces together.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fügt Stücke, die ein Whisper-Modell mitten im Satz trennt, wieder zu ganzen Sätzen zusammen. Andere Engines schreiben bereits ganze Sätze."
+            "value": "Whisper trennt eine Zeile manchmal mitten im Satz. Das fügt die Teile zusammen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vuelve a unir en frases completas los trozos que un modelo Whisper corta a mitad de frase. Los demás motores ya escriben frases completas."
+            "value": "A veces Whisper corta una línea en mitad de una frase. Esto une los trozos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rassemble en phrases entières les morceaux qu'un modèle Whisper coupe en pleine phrase. Les autres moteurs écrivent déjà des phrases entières."
+            "value": "Whisper coupe parfois une ligne au milieu d'une phrase. Ceci rassemble les morceaux."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riunisce in frasi intere i pezzi che un modello Whisper taglia a metà frase. Gli altri motori scrivono già frasi intere."
+            "value": "A volte Whisper spezza una riga a metà frase. Questo riunisce i pezzi."
           }
         }
       }
@@ -90260,31 +90289,31 @@
         }
       }
     },
-    "Drops lines the model repeats in a loop or makes up over silence, such as a subtitle credit.": {
+    "Leaves out lines the model writes over and over, or makes up over silence.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt Zeilen, die das Modell in einer Schleife wiederholt oder bei Stille erfindet, etwa einen Untertitel-Abspann."
+            "value": "Lässt Zeilen weg, die das Modell immer wieder schreibt oder bei Stille erfindet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quita las líneas que el modelo repite en bucle o se inventa sobre el silencio, como un crédito de subtítulos."
+            "value": "Omite las líneas que el modelo repite una y otra vez o se inventa en los silencios."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime les lignes que le modèle répète en boucle ou invente sur un silence, comme un crédit de sous-titres."
+            "value": "Écarte les lignes que le modèle répète sans cesse ou invente pendant un silence."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toglie le righe che il modello ripete di continuo o inventa sul silenzio, come i crediti dei sottotitoli."
+            "value": "Lascia fuori le righe che il modello ripete di continuo o inventa nel silenzio."
           }
         }
       }
@@ -90318,31 +90347,31 @@
         }
       }
     },
-    "Takes the dash off lines that start with “- ”, which a model writes where the speaker changes. A dash you type in a segment stays.": {
+    "The dash a model writes where the speaker changes. One you type yourself stays.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernt den Strich von Zeilen, die mit „- “ beginnen; ein Modell schreibt ihn, wo der Sprecher wechselt. Ein selbst getippter Strich in einem Segment bleibt."
+            "value": "Der Strich, den ein Modell schreibt, wo der Sprecher wechselt. Ein selbst getippter bleibt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quita el guion de las líneas que empiezan con “- ”, que un modelo escribe donde cambia el hablante. Un guion que escribas tú en un segmento se queda."
+            "value": "El guion que un modelo escribe donde cambia el hablante. El que escribes tú se queda."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retire le tiret des lignes qui commencent par « -  », qu'un modèle écrit quand l'intervenant change. Un tiret que vous tapez dans un segment reste."
+            "value": "Le tiret qu'un modèle écrit quand l'intervenant change. Celui que vous tapez reste."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toglie il trattino dalle righe che iniziano con “- ”, che un modello scrive dove cambia chi parla. Un trattino che scrivi tu in un segmento resta."
+            "value": "Il trattino che un modello scrive dove cambia chi parla. Quello che scrivi tu resta."
           }
         }
       }
@@ -90376,31 +90405,31 @@
         }
       }
     },
-    "Splits a longer segment at a sentence end or a pause, so the transcript and its subtitles get shorter lines.": {
+    "Splits longer ones at the end of a sentence or a pause, for shorter lines and subtitles.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teilt ein längeres Segment am Satzende oder an einer Pause, damit Transkript und Untertitel kürzere Zeilen bekommen."
+            "value": "Teilt längere am Satzende oder an einer Pause, für kürzere Zeilen und Untertitel."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Divide un segmento más largo al final de una frase o en una pausa, para que la transcripción y sus subtítulos tengan líneas más cortas."
+            "value": "Divide los más largos al final de una frase o en una pausa, para líneas y subtítulos más cortos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coupe un segment plus long à la fin d'une phrase ou à une pause, pour que la transcription et ses sous-titres aient des lignes plus courtes."
+            "value": "Coupe les plus longs à la fin d'une phrase ou à une pause, pour des lignes et des sous-titres plus courts."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Divide un segmento più lungo alla fine di una frase o a una pausa, così la trascrizione e i suoi sottotitoli hanno righe più corte."
+            "value": "Divide quelli più lunghi alla fine di una frase o in una pausa, per righe e sottotitoli più corti."
           }
         }
       }
@@ -108384,6 +108413,35 @@
         }
       }
     },
+    "Advanced, for Whisper models": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweitert, für Whisper-Modelle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avanzado, para modelos Whisper"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avancé, pour les modèles Whisper"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avanzate, per i modelli Whisper"
+          }
+        }
+      }
+    },
     "Cut long recordings at pauses" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -108413,31 +108471,60 @@
         }
       }
     },
-    "Whisper transcribes the stretches between pauses side by side, which is faster. Off, it reads the recording in 30-second windows, one after another. Live text ignores it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper transkribiert die Abschnitte zwischen Pausen parallel, was schneller ist. Wenn aus, liest es die Aufnahme in 30-Sekunden-Fenstern nacheinander. Live-Text ignoriert diese Einstellung."
+    "Off, Whisper reads the recording in 30-second windows, one after another. Live text ignores it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn aus, liest Whisper die Aufnahme in 30-Sekunden-Fenstern nacheinander. Live-Text ignoriert diese Einstellung."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper transcribe en paralelo los tramos entre pausas, lo que es más rápido. Si está desactivado, lee la grabación en ventanas de 30 segundos, una tras otra. El texto en directo lo ignora."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si está desactivado, Whisper lee la grabación en ventanas de 30 segundos, una tras otra. El texto en directo lo ignora."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper transcrit en parallèle les passages entre les pauses, ce qui est plus rapide. Si l'option est désactivée, Whisper lit l'enregistrement par fenêtres de 30 secondes, l'une après l'autre. Le texte en direct l'ignore."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé, Whisper lit l'enregistrement par fenêtres de 30 secondes, l'une après l'autre. Le texte en direct l'ignore."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Whisper trascrive in parallelo i tratti tra una pausa e l'altra, ed è più veloce. Se è disattivata, legge la registrazione a finestre di 30 secondi, una dopo l'altra. Il testo in tempo reale la ignora."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se disattivato, Whisper legge la registrazione a finestre di 30 secondi, una dopo l'altra. Il testo in tempo reale lo ignora."
+          }
+        }
+      }
+    },
+    "Transcribes the stretches between pauses side by side, which is faster.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkribiert die Abschnitte zwischen Pausen parallel, was schneller ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe a la vez los tramos entre pausas, que es más rápido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrit en parallèle les passages entre les pauses, ce qui est plus rapide."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascrive in parallelo i tratti tra una pausa e l'altra, ed è più veloce."
           }
         }
       }
@@ -108471,31 +108558,60 @@
         }
       }
     },
-    "At 0, the standard, Whisper always writes the likeliest words; higher values let it pick less likely ones. A passage that comes out repetitive or unsure is decoded again, 0.2 higher each time, up to 1." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei 0, dem Standard, schreibt Whisper immer die wahrscheinlichsten Wörter; höhere Werte erlauben auch weniger wahrscheinliche. Ein Abschnitt, der sich wiederholt oder unsicher ausfällt, wird erneut dekodiert, jedes Mal 0,2 höher, bis 1."
+    "A passage that comes out repetitive or unsure is decoded again, 0.2 higher each time, up to 1.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Abschnitt, der sich wiederholt oder unsicher ausfällt, wird erneut dekodiert, jedes Mal 0,2 höher, bis 1."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con 0, el valor estándar, Whisper siempre escribe las palabras más probables; con valores más altos puede elegir otras menos probables. Un pasaje que sale repetitivo o dudoso se vuelve a decodificar, 0,2 más alto cada vez, hasta 1."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fragmento que sale repetitivo o dudoso se decodifica de nuevo, cada vez 0,2 más alto, hasta 1."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À 0, la valeur standard, Whisper écrit toujours les mots les plus probables ; des valeurs plus élevées lui permettent d'en choisir de moins probables. Un passage répétitif ou incertain est décodé à nouveau, 0,2 plus haut à chaque fois, jusqu'à 1."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un passage répétitif ou incertain est décodé à nouveau, 0,2 plus haut à chaque fois, jusqu'à 1."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A 0, il valore standard, Whisper scrive sempre le parole più probabili; con valori più alti può scegliere anche quelle meno probabili. Un passaggio che esce ripetitivo o incerto viene decodificato di nuovo, ogni volta 0,2 più in alto, fino a 1."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un passaggio che esce ripetitivo o incerto viene decodificato di nuovo, ogni volta 0,2 più in alto, fino a 1."
+          }
+        }
+      }
+    },
+    "At 0, the standard, Whisper writes the likeliest words. Higher values let it guess more freely.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei 0, dem Standard, schreibt Whisper die wahrscheinlichsten Wörter. Höhere Werte lassen es freier raten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con 0, el valor estándar, Whisper escribe las palabras más probables. Con valores más altos adivina con más libertad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À 0, la valeur standard, Whisper écrit les mots les plus probables. Des valeurs plus élevées le laissent deviner plus librement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A 0, il valore standard, Whisper scrive le parole più probabili. Con valori più alti prova a indovinare più liberamente."
           }
         }
       }
@@ -108529,31 +108645,60 @@
         }
       }
     },
-    "Above temperature 0, Whisper picks each word from this many of the likeliest. Retries run above 0, so this counts for them even when Temperature is 0. The standard is 5." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Über Temperatur 0 wählt Whisper jedes Wort aus so vielen der wahrscheinlichsten. Neue Versuche laufen über 0, daher gilt der Wert für sie auch bei Temperatur 0. Standard ist 5."
+    "Retries run above 0, so this counts for them even when Temperature is 0.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Versuche laufen über 0, daher gilt der Wert für sie auch bei Temperatur 0."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por encima de la temperatura 0, Whisper elige cada palabra entre este número de las más probables. Los reintentos van por encima de 0, así que cuenta para ellos aunque Temperatura sea 0. El valor estándar es 5."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los nuevos intentos se hacen por encima de 0, así que vale para ellos aunque la temperatura sea 0."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Au-dessus de la température 0, Whisper choisit chaque mot parmi ce nombre de mots les plus probables. Les nouvelles tentatives s'exécutent au-dessus de 0 : ce réglage compte donc pour elles même quand la température est à 0. La valeur standard est 5."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les nouveaux essais se font au-dessus de 0 : ce réglage vaut donc pour eux même quand la température est à 0."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sopra la temperatura 0, Whisper sceglie ogni parola tra questo numero di parole più probabili. I nuovi tentativi lavorano sopra lo 0, quindi vale per loro anche con la temperatura a 0. Il valore standard è 5."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I nuovi tentativi lavorano sopra lo 0, quindi vale per loro anche con la temperatura a 0."
+          }
+        }
+      }
+    },
+    "Above temperature 0, Whisper picks each word from this many of the likeliest. The standard is 5.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über Temperatur 0 wählt Whisper jedes Wort aus so vielen der wahrscheinlichsten. Standard ist 5."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por encima de temperatura 0, Whisper elige cada palabra entre este número de las más probables. El valor estándar es 5."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au-dessus de la température 0, Whisper choisit chaque mot parmi ce nombre des plus probables. La valeur standard est 5."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sopra la temperatura 0, Whisper sceglie ogni parola tra questo numero delle più probabili. Il valore standard è 5."
           }
         }
       }
@@ -108583,35 +108728,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alcuni modelli sono nascosti perché richiedono più memoria di quella che ha questo Mac (%@)."
-          }
-        }
-      }
-    },
-    "These apply to Whisper models only." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gilt nur für Whisper-Modelle."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo se aplican a los modelos Whisper."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ces réglages ne s'appliquent qu'aux modèles Whisper."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valgono solo per i modelli Whisper."
           }
         }
       }
