@@ -57,7 +57,7 @@ struct TestHostSandbox: Sendable {
     }
 }
 
-/// A unit-test host's windows are ordered in for the tests but kept clear and click-through, so none shows.
+/// A unit-test host's windows are ordered in for the tests but kept clear, click-through and out of Mission Control, so none shows.
 @MainActor
 enum TestHostWindows {
     static func keepClear() {
@@ -78,6 +78,7 @@ enum TestHostWindows {
     }
 
     static func clear(_ window: NSWindow) {
+        if window.collectionBehavior.isEmpty { window.collectionBehavior = [.transient, .ignoresCycle] }
         guard window.screen != nil, window.alphaValue != 0 || !window.ignoresMouseEvents else { return }
         window.alphaValue = 0
         window.ignoresMouseEvents = true

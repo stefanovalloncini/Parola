@@ -17,6 +17,8 @@ final class OffscreenWindow: NSWindow {
             defer: false
         )
         setFrameOrigin(Self.origin)
+        // Mission Control shows a window wherever it is, unless it is transient.
+        collectionBehavior = [.transient, .ignoresCycle]
     }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
