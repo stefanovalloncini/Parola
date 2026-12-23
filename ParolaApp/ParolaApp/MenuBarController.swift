@@ -649,8 +649,11 @@ final class MenuBarController: NSObject {
         return submenu
     }
 
+    /// A menu grows as wide as its longest title, so a long one is cut and the tooltip has it whole.
     private static func entryItem(_ entry: MenuSnapshot.Item, target: AnyObject?) -> NSMenuItem {
-        let item = NSMenuItem(title: entry.title, action: #selector(loadEntryAction(_:)), keyEquivalent: "")
+        let title = DictationRecord.headline(of: entry.title, limit: 50)
+        let item = NSMenuItem(title: title, action: #selector(loadEntryAction(_:)), keyEquivalent: "")
+        if title != entry.title { item.toolTip = entry.title }
         item.target = target
         item.representedObject = entry.id
         if !entry.symbol.isEmpty { item.image = symbolImage(entry.symbol) }
