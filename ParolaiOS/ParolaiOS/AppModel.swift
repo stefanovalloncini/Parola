@@ -83,7 +83,7 @@ final class AppModel {
     var crashReportOffer: CrashReport?
     var crashReportOfferFile: URL?
     var promptOutput: PromptOutput?
-    var isRunningPrompt: Bool = false
+    var runningPrompt: RunningPrompt?
 
     @ObservationIgnored let promptLibrary = PromptLibrary()
     @ObservationIgnored let peopleStore = PeopleStore()

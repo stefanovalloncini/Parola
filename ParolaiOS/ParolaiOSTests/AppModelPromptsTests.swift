@@ -24,7 +24,7 @@ struct AppModelPromptsTests {
     @Test("runPrompt is ignored while another prompt is running")
     func runPromptGuards() throws {
         let model = try makeModel()
-        model.isRunningPrompt = true
+        model.runningPrompt = AppModel.RunningPrompt(entryID: "entry", name: "Existing", task: Task {})
         model.promptOutput = AppModel.PromptOutput(entryID: "entry", promptName: "Existing", text: "kept")
 
         model.runPrompt(Prompt.builtIns[0], on: transcript(), of: "entry")
@@ -37,7 +37,7 @@ struct AppModelPromptsTests {
     @Test("generateYouTubeChapters is ignored while another prompt is running")
     func chaptersGuards() throws {
         let model = try makeModel()
-        model.isRunningPrompt = true
+        model.runningPrompt = AppModel.RunningPrompt(entryID: "entry", name: "Existing", task: Task {})
         model.promptOutput = AppModel.PromptOutput(entryID: "entry", promptName: "Existing", text: "kept")
 
         model.generateYouTubeChapters(for: transcript(), of: "entry")
