@@ -81,7 +81,7 @@ public struct GitHubReleaseNetwork: LinkToolsNetwork {
         do {
             try HuggingFaceDownloader.install(from: temporary, to: file)
         } catch {
-            throw LinkToolsFailure.cannotSave(detail: error.localizedDescription)
+            throw LinkToolsFailure.cannotSave(error as NSError)
         }
     }
 

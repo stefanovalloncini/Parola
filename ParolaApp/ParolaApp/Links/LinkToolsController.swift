@@ -299,7 +299,7 @@ final class LinkToolsController {
             } catch let error as LinkToolsFailure {
                 failure = error
             } catch {
-                failure = .cannotSave(detail: FailureText.message(for: error))
+                failure = .cannotSave(error as NSError)
             }
             await self?.finish(activity, failure: failure)
         }
@@ -313,7 +313,9 @@ final class LinkToolsController {
         progress = nil
         self.failure = failure
         failedDuring = failure == nil ? nil : activity
-        if failure == nil {
+        if let failure {
+            ParolaLog.error(.youtube, "setting up, updating or removing the link tools failed with \(failure)")
+        } else {
             switch activity {
             case .updating:
                 ytDlpUpdatedTo = updates?.ytDlp
@@ -347,12 +349,13 @@ final class LinkToolsController {
             } catch let error as LinkToolsFailure {
                 failure = error
             } catch {
-                failure = .cannotSave(detail: FailureText.message(for: error))
+                failure = .cannotSave(error as NSError)
             }
             guard let self else { return }
             self.checking = false
             self.failure = failure
             self.failedDuring = failure == nil ? nil : .updating
+            if let failure { ParolaLog.error(.youtube, "looking for newer link tools failed with \(failure)") }
             if let updates {
                 self.updates = updates.isEmpty ? nil : updates
                 self.upToDate = updates.isEmpty
@@ -458,8 +461,11 @@ final class LinkToolsController {
         case .doesNotRun(let tool):
             let name = tool.displayName
             return String(localized: "\(name) downloaded, but it doesn't run on this Mac.", bundle: bundle)
-        case .cannotSave(let detail):
-            return String(localized: "Parola couldn't change its tools folder. \(detail)", bundle: bundle)
+        case .cannotSave(let cause):
+            guard let why = FailureText.known(cause, bundle: bundle) else {
+                return String(localized: "Parola couldn't change its tools folder. Try again.", bundle: bundle)
+            }
+            return String(localized: "Parola couldn't change its tools folder. \(why)", bundle: bundle)
         }
     }
 }

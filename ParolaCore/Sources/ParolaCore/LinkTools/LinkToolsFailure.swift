@@ -9,8 +9,8 @@ public enum LinkToolsFailure: Error, Sendable, Equatable {
     case checksumMismatch(LinkTool)
     /// The tool downloaded and passed its checksum, but doesn't start on this Mac.
     case doesNotRun(LinkTool)
-    /// The folder can't be written or cleared. The detail is the system's own wording, for the person reading it and never for the log.
-    case cannotSave(detail: String)
+    /// The folder can't be written or cleared. The cause's own words are the system's, so the app says it in its own.
+    case cannotSave(NSError)
 }
 
 extension LinkToolsFailure: LogSafe {
@@ -20,7 +20,7 @@ extension LinkToolsFailure: LogSafe {
         case .refused(let status): status.map { "refused.\($0)" } ?? "refused"
         case .checksumMismatch(let tool): "checksumMismatch.\(tool.logToken)"
         case .doesNotRun(let tool): "doesNotRun.\(tool.logToken)"
-        case .cannotSave: "cannotSave"
+        case .cannotSave(let cause): "cannotSave.\(LogErrorKind.describe(cause))"
         }
     }
 }
@@ -36,8 +36,8 @@ extension LinkToolsFailure: LocalizedError, CustomStringConvertible {
             "The \(tool.displayName) download didn't match its published checksum, so Parola deleted it. Try again later."
         case .doesNotRun(let tool):
             "\(tool.displayName) downloaded, but it doesn't run on this Mac."
-        case .cannotSave(let detail):
-            "Parola couldn't change its tools folder. \(detail)"
+        case .cannotSave:
+            "Parola couldn't change its tools folder."
         }
     }
 

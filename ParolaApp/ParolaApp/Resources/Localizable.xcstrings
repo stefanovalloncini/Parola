@@ -50626,6 +50626,35 @@
         }
       }
     },
+    "Parola couldn't change its tools folder. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte seinen Werkzeugordner nicht ändern. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido cambiar su carpeta de herramientas. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu modifier son dossier d'outils. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a modificare la sua cartella degli strumenti. Riprova."
+          }
+        }
+      }
+    },
     "Parola couldn't convert this video's audio.": {
       "extractionState": "manual",
       "localizations": {
