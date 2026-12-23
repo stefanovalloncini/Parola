@@ -16,7 +16,7 @@ struct IntegrationsPane: View {
                 case nil: notSetUp
                 }
             }
-            SettingHelper(text: "Parola uses these tools only when you transcribe a link. It checks for new versions once a day and installs them, except on a hotspot or in Low Data Mode. A copy you install yourself, with Homebrew for example, comes first.")
+            SettingHelper(text: "Used only when you transcribe a link. Parola keeps its copies up to date, except on a hotspot or in Low Data Mode. A copy you install yourself, with Homebrew for example, comes first.")
         }
         .confirmationDialog(
             "Remove yt-dlp and Deno?",
@@ -35,14 +35,14 @@ struct IntegrationsPane: View {
     @ViewBuilder private var parolaCopy: some View {
         ToolStatusRow(
             name: "yt-dlp",
-            description: "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.",
+            description: "Downloads the audio of a YouTube or other link to this Mac. Nothing is uploaded.",
             available: true,
             status: copyStatus(version: model.linkTools.ytDlpVersion?.text ?? model.linkTools.status?.ytDlpTag, origin: model.linkTools.ytDlpOriginLabel),
             isStale: model.linkTools.ytDlpIsStale
         )
         ToolStatusRow(
             name: "Deno",
-            description: "Runs the scripts YouTube pages need, so yt-dlp can read their audio.",
+            description: "Helps yt-dlp read YouTube pages.",
             available: true,
             status: copyStatus(version: model.linkTools.denoVersionText, origin: model.linkTools.ytDlpOriginLabel),
             isStale: false
@@ -111,7 +111,7 @@ struct IntegrationsPane: View {
     @ViewBuilder private var systemCopy: some View {
         ToolStatusRow(
             name: "yt-dlp",
-            description: "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.",
+            description: "Downloads the audio of a YouTube or other link to this Mac. Nothing is uploaded.",
             available: true,
             status: copyStatus(version: model.linkTools.ytDlpVersion?.text, origin: model.linkTools.ytDlpOriginLabel),
             isStale: model.linkTools.ytDlpIsStale,
@@ -175,7 +175,7 @@ struct IntegrationsPane: View {
     @ViewBuilder private var notSetUp: some View {
         ToolStatusRow(
             name: "yt-dlp",
-            description: "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.",
+            description: "Downloads the audio of a YouTube or other link to this Mac. Nothing is uploaded.",
             available: false,
             status: String(localized: "Not set up"),
             isStale: false
