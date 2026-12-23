@@ -4,7 +4,7 @@ import Foundation
 public enum YtDlpUpdateRoute: Equatable, Sendable {
     case homebrew(brewPath: String)
     case command(String)
-    /// Parola's own copy, which Settings › Links updates.
+    /// Parola's own copy, which Settings › Files and Links › Links updates.
     case parola
     case manual
 

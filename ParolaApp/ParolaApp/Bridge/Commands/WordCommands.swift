@@ -9,7 +9,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "addWord",
                 area: .settings,
-                summary: "Adds a pair at the end of Settings ▸ Words, matching whole words. A pair already there, on and covering appliesTo, is left as it is (added: false); a heard text that is there in any other way is refused with its id. Replies {added, word}.",
+                summary: "Adds a pair at the end of Settings ▸ Words and Snippets ▸ Words, matching whole words. A pair already there, on and covering appliesTo, is left as it is (added: false); a heard text that is there in any other way is refused with its id. Replies {added, word}.",
                 kind: .mutating,
                 args: [
                     .init(name: "heard", kind: .string(), required: true, summary: "What Parola hears"),
@@ -39,7 +39,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "removeWord",
                 area: .settings,
-                summary: "Removes one entry from Settings ▸ Words. Replies {removed} with the entry as it was; an id the list doesn't have is NOT_FOUND.",
+                summary: "Removes one entry from Settings ▸ Words and Snippets ▸ Words. Replies {removed} with the entry as it was; an id the list doesn't have is NOT_FOUND.",
                 kind: .mutating,
                 args: [.init(name: "id", kind: .string(), required: true, summary: "The entry's id")],
                 handler: { args, ctx in
@@ -54,7 +54,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "addSnippet",
                 area: .dictation,
-                summary: "Adds a snippet at the end of Settings ▸ Snippets. One already there and on is left as it is (added: false); a trigger that is there in any other way is refused with its id. Replies {added, snippet}.",
+                summary: "Adds a snippet at the end of Settings ▸ Words and Snippets ▸ Snippets. One already there and on is left as it is (added: false); a trigger that is there in any other way is refused with its id. Replies {added, snippet}.",
                 kind: .mutating,
                 args: [
                     .init(name: "trigger", kind: .string(), required: true, summary: "What you say"),
@@ -69,7 +69,7 @@ extension ParolaAutomationServer {
                     if let there = lists.snippets.entries(named: trigger).first {
                         guard there.replacement == replacement, there.enabled else {
                             let state = there.enabled ? "with another text" : "but switched off"
-                            throw AutomationError.precondition("“\(there.trigger)” is in Snippets already, \(state) (id \(there.id.uuidString)). Remove it first, or change it in Settings ▸ Snippets.")
+                            throw AutomationError.precondition("“\(there.trigger)” is in Snippets already, \(state) (id \(there.id.uuidString)). Remove it first, or change it in Settings ▸ Words and Snippets ▸ Snippets.")
                         }
                         return .object(["added": .bool(false), "snippet": Self.encode(there)])
                     }

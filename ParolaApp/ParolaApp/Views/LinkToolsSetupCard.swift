@@ -1,7 +1,7 @@
 import SwiftUI
 import ParolaCore
 
-/// The one offer to download yt-dlp and Deno. The link sheet, the search's link page, the failure banner and Settings › Links all show it.
+/// The one offer to download yt-dlp and Deno. The link sheet, the search's link page, the failure banner and Settings › Files and Links › Links all show it.
 struct LinkToolsSetupCard: View {
     @Environment(AppModel.self) private var model
 

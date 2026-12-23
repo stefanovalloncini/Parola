@@ -117,7 +117,7 @@ public enum CloudTranscriptionError: LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case .missingKey(let service):
-            return "There's no API key for \(service). Add it in Settings › AI Services."
+            return "There's no API key for \(service). Add it in Settings › AI › AI Services."
         case .refusedKey(let service):
             return "\(service) refused the API key."
         case .rejected(let service, let part, let count, let status, let message):

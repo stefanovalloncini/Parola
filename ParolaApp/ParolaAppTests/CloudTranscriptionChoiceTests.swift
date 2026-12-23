@@ -270,7 +270,7 @@ struct CloudTranscriptionChoiceTests {
         let error = CloudTranscriptionError.rejected(service: "Groq", part: 2, of: 3, status: 500, message: nil)
         #expect(FailureText.message(for: error) == "Groq couldn't transcribe part 2 of 3 (HTTP 500), so the file has no transcript.")
         #expect(FailureText.message(for: error, bundle: italian) == "Groq non è riuscito a trascrivere la parte 2 di 3 (HTTP 500), quindi il file non ha una trascrizione.")
-        #expect(FailureText.message(for: CloudTranscriptionError.missingKey(service: "Groq")) == "There's no API key for Groq. Add it in Settings › AI Services.")
+        #expect(FailureText.message(for: CloudTranscriptionError.missingKey(service: "Groq")) == "There's no API key for Groq. Add it in Settings › AI › AI Services.")
     }
 
     @Test("a failed Transcribe Again says the earlier transcript was kept, where a first run says the file has none")

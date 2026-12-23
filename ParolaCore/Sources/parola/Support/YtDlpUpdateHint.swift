@@ -23,6 +23,6 @@ func addingYtDlpUpdateHint(
 }
 
 private func updateHint(for route: YtDlpUpdateRoute) -> String? {
-    if case .parola = route { return "Update it in Parola › Settings › Links." }
+    if case .parola = route { return "Update it in Parola › Settings › Files and Links › Links." }
     return route.shellCommand.map { "To update yt-dlp, run: \($0)" }
 }

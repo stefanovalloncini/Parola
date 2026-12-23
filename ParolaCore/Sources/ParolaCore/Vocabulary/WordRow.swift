@@ -27,7 +27,7 @@ public struct WordRow: Codable, Sendable, Equatable {
     /// Why this entry keeps another pair with its heard text out.
     public var refusal: String {
         let scope = appliesTo == .both ? "" : ", for \(appliesTo.rawValue) only"
-        return "“\(heard)” is in Words already, written “\(written)”\(scope)\(enabled ? "" : ", switched off") (id \(id)). Remove that entry first, or change it in Settings ▸ Words."
+        return "“\(heard)” is in Words already, written “\(written)”\(scope)\(enabled ? "" : ", switched off") (id \(id)). Remove that entry first, or change it in Settings ▸ Words and Snippets ▸ Words."
     }
 }
 

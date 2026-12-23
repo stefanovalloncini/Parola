@@ -227,7 +227,7 @@ struct AICommandsTests {
                     refusals.append("\(error.code): \(error.message)")
                 }
             }
-            let expected = "PRECONDITION: Transcripts would leave this Mac. Accept the notice first by picking the service once in Settings → AI Services."
+            let expected = "PRECONDITION: Transcripts would leave this Mac. Accept the notice first by picking the service once in Settings → AI → AI Services."
             #expect(refusals == [expected, expected], "\(mode)")
             #expect(model.aiServices.isEmpty)
             #expect(model.languageModelSelection[.summary] == .onDevice)

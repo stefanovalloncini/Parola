@@ -118,7 +118,7 @@ extension ParolaAutomationServer {
     }
 
     static let noticeRequired = AutomationError.precondition(
-        "Transcripts would leave this Mac. Accept the notice first by picking the service once in Settings → AI Services."
+        "Transcripts would leave this Mac. Accept the notice first by picking the service once in Settings → AI → AI Services."
     )
 
     static func carriesAPIKey(_ value: AutomationValue) -> Bool {

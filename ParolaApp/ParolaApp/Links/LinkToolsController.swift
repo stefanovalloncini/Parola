@@ -173,7 +173,7 @@ final class LinkToolsController {
 
     // MARK: - Updating yt-dlp
 
-    /// Update yt-dlp the way its copy updates: with Homebrew, or in Settings › Links for Parola's own.
+    /// Update yt-dlp the way its copy updates: with Homebrew, or in Settings › Files and Links › Links for Parola's own.
     @discardableResult
     func updateYtDlp() -> Task<Void, Never>? {
         switch ytDlpUpdateRoute {

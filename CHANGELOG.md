@@ -37,18 +37,18 @@ The changes you are most likely to notice:
 - The cleanup styles keep the numbers, times, dates and names you say. If a reply changes one, Parola asks again, then puts your words in as spoken. Dictate and translate and Edit by voice check their numbers too.
 
 ### Transcripts and dictation
-- Corrections and Find & Replace are one list now, in Settings ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
-- When you fix a misheard word right after dictating it, Parola adds the pair to Words as Learned and shows a notice with Undo. Turn it off in Settings ▸ Words.
+- Corrections and Find & Replace are one list now, in Settings ▸ Words and Snippets ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
+- When you fix a misheard word right after dictating it, Parola adds the pair to Words as Learned and shows a notice with Undo. Turn it off in Settings ▸ Words and Snippets ▸ Words.
 
 ### AI
-- Ask Library (⌘⇧A, or the Library toolbar) answers questions across your recordings: the whole library, a folder, a person, recent days, or the rows you pick with Ask About These…. Each answer cites its sources as [1], [2], and a click opens the recording at that line. The plus in the field runs a saved prompt over anything narrower than the whole library. Answers come from Apple Intelligence on this Mac unless you pick another service for Library questions in Settings ▸ AI Services.
+- Ask Library (⌘⇧A, or the Library toolbar) answers questions across your recordings: the whole library, a folder, a person, recent days, or the rows you pick with Ask About These…. Each answer cites its sources as [1], [2], and a click opens the recording at that line. The plus in the field runs a saved prompt over anything narrower than the whole library. Answers come from Apple Intelligence on this Mac unless you pick another service for Library questions in Settings ▸ AI ▸ AI Services.
 - An Ask Library answer appears as it is written and can be stopped partway. Under it are the recordings it cites, once each, and a button to copy it. A line says when it read only parts of them. Changing the recordings to ask about keeps the conversation.
 - Before the first question, Ask Library offers three about your last meeting, a person you record often or a folder. Clicking one puts it in the field.
 - A question typed in Chat and not sent yet is still there when you come back to that transcript.
 - Catch Me Up, a sparkle in the live transcript panel and an item in the Stage's Live transcript menu, sums up a meeting still being recorded in a few bullet points. It answers on the same model as Ask Library.
 - Two new MCP tools: `parola_read_entry` reads a whole transcript with its times and speakers, and `parola_ask_library` answers a question across your recordings with the on-device model, citing the recording and moment behind each claim.
 - When someone in a transcript says "Hi, I'm Steve", or asks "Maria, what do you think?" and Maria answers, the People list offers that name under the unnamed speaker with the line it came from. Nobody is named until you choose Use. It runs on its own after a transcription while the Summary model stays on this Mac, with Qwen3.5 4B only when something else, such as the automatic summary, has loaded it (Settings ▸ People turns that off), and Suggest Names, in Ask AI and the People menu, runs it on any transcript.
-- Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. On services other than Apple Intelligence, summaries and chapters now come in the language the transcript is written in, unless you pick another.
+- Qwen3.5 4B, a language model that runs on this Mac, can be downloaded in Settings ▸ AI ▸ AI Services (2.7 GB, on Macs with 8 GB of memory or more) and picked for any AI task; nothing leaves the Mac. It loads when a task needs it and unloads after five idle minutes. On services other than Apple Intelligence, summaries and chapters now come in the language the transcript is written in, unless you pick another.
 - When the model refuses a part of a long transcript, or its reply about it is cut off, Parola asks again. If that fails too, it summarizes the rest and says which minutes are missing. One such part used to lose the whole summary.
 - Follow-up email, a new prompt, writes a short email from a meeting: what was decided, who does what, what is still open. Open in Mail, on every prompt's result, starts a message with it.
 - Summaries have a Meeting style, in the summary's options: what was decided, what is still open, and who does what by when. Automatic uses it for recorded meetings with two or more speakers. Standard stays the default.
@@ -60,7 +60,7 @@ The changes you are most likely to notice:
 - When an AI service refuses its key or can't be reached, the message has a button to AI Settings, and a summary that failed always has one.
 - Add to Reminders… under a transcript's action items adds the ones you choose to a list in Apple Reminders, with the day when the text names one. Yours are already checked, and a task added before isn't added twice.
 - Professional tone keeps your numbers, times and names, and tells you when it wrote one that isn't in the text.
-- Hide personal data from online services, in Settings ▸ AI Services: the service gets placeholders, and the answer has the real words back on your Mac. The audio of a file transcribed online still goes out as it is.
+- Hide personal data from online services, in Settings ▸ AI ▸ AI Services: the service gets placeholders, and the answer has the real words back on your Mac. The audio of a file transcribed online still goes out as it is.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
@@ -170,8 +170,8 @@ The changes you are most likely to notice:
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
 - Transcribe Again can send the audio of a file or a link to an online service picked in its Model menu. A transcript made online offers Transcribe Again with the same service, and says so before it runs.
 - A watched folder can send every file that arrives in it to an online service, chosen in the folder's options. Folders stay on this Mac unless you choose one.
-- A watched folder's options can copy each new file to the Auto-Export folder, and write the AI summaries of its files there or not, whatever Settings ▸ Auto-Export says.
-- A custom AI service can transcribe files once you name its transcription model in Settings ▸ AI Services, with a largest upload size that sets how big each part is. A server with no key gets none, and one on this Mac or your network is named as such where the choice is. Replies without word or line times still give a transcript, and Details says its timing is per segment or approximate.
+- A watched folder's options can copy each new file to the Auto-Export folder, and write the AI summaries of its files there or not, whatever Settings ▸ Export ▸ Auto-Export says.
+- A custom AI service can transcribe files once you name its transcription model in Settings ▸ AI ▸ AI Services, with a largest upload size that sets how big each part is. A server with no key gets none, and one on this Mac or your network is named as such where the choice is. Replies without word or line times still give a transcript, and Details says its timing is per segment or approximate.
 - A custom AI service set up by your organization can transcribe files too, when its managed entry names a `transcriptionModel`; `largestUploadMB` sets the size of each part.
 - Apple Speech transcripts have word timings when Word timestamps is on: the word highlight, click a word to play from it, word-level captions, and the confidence marks.
 - Detect speakers works on Apple Speech transcripts.
@@ -215,7 +215,7 @@ The changes you are most likely to notice:
 - A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labeling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
 - The Supertonic voices for Read Aloud need one new download (about 172 MB) after this update.
 - The German and Portuguese Pocket TTS voices for Read Aloud no longer have a sample to play before you download them, because the license of their recordings isn't stated.
-- Parola can install updates by itself when you quit it: Install updates automatically, in Settings ▸ Updates. Off by default.
+- Parola can install updates by itself when you quit it: Install updates automatically, in Settings ▸ General ▸ Updates. Off by default.
 - When something fails for a reason Parola doesn't know, or an AI service stops partway through an answer, the message says so in plain words and what to try, in your language. It used to show the system's or the library's own text, as did moving to Applications, watching a folder and setting up the link tools.
 - After an update, Parola shows once what is new, in a few lines. Help ▸ What's New in Parola opens it again.
 

@@ -18625,31 +18625,31 @@
         }
       }
     },
-    "There's no API key for %@. Add it in Settings › AI Services.": {
+    "There's no API key for %@. Add it in Settings › AI › AI Services.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für %@ fehlt ein API-Schlüssel. Unter Einstellungen › KI-Dienste hinzufügen."
+            "value": "Für %@ fehlt ein API-Schlüssel. Unter Einstellungen › KI › KI-Dienste hinzufügen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay clave de API para %@. Añádela en Ajustes › Servicios de IA."
+            "value": "No hay clave de API para %@. Añádela en Ajustes › IA › Servicios de IA."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il n'y a pas de clé d'API pour %@. Ajoutez-la dans Réglages › Services d'IA."
+            "value": "Il n'y a pas de clé d'API pour %@. Ajoutez-la dans Réglages › IA › Services d'IA."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manca la chiave API per %@. Aggiungila in Impostazioni › Servizi AI."
+            "value": "Manca la chiave API per %@. Aggiungila in Impostazioni › AI › Servizi AI."
           }
         }
       }

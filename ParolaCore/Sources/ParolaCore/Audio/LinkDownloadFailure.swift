@@ -132,7 +132,7 @@ public struct LinkDownloadFailure: Sendable, Equatable {
         case .unsupportedLink:
             return "Parola couldn't find audio or video at this link."
         case .toolMissing:
-            return "Links from this site need yt-dlp. Set it up in Parola › Settings › Links, or install it with Homebrew: brew install yt-dlp"
+            return "Links from this site need yt-dlp. Set it up in Parola › Settings › Files and Links › Links, or install it with Homebrew: brew install yt-dlp"
         case .toolFailedToStart:
             return "Parola couldn't start yt-dlp."
         case .needsFFmpeg:
