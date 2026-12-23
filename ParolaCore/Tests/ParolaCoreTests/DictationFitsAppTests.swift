@@ -17,15 +17,15 @@ struct DictationFitsAppTests {
     @Test("chats get Message and mail gets Email; every other app and page gets Voice")
     func kinds() {
         #expect(styleName("com.tinyspeck.slackmacgap") == "Casual")
-        #expect(styleName("com.apple.mail") == "Professional tone")
-        #expect(styleName("COM.apple.Mail") == "Professional tone")
+        #expect(styleName("com.apple.mail") == "Email")
+        #expect(styleName("COM.apple.Mail") == "Email")
         for id in ["com.apple.Notes", "com.apple.iWork.Pages", "com.apple.Terminal", "com.apple.dt.Xcode", "com.example.Unknown"] {
             #expect(styleName(id) == nil, "\(id)")
         }
         #expect(styleName(nil) == nil)
 
         let safari = "com.apple.Safari"
-        #expect(styleName(safari, "https://mail.google.com/mail/u/0/") == "Professional tone")
+        #expect(styleName(safari, "https://mail.google.com/mail/u/0/") == "Email")
         #expect(styleName(safari, "https://discord.com/channels/1/2") == "Casual")
         #expect(styleName(safari, "https://discord.com/download") == nil)
         #expect(styleName(safari, "https://docs.google.com/document/d/1") == nil)
@@ -48,7 +48,7 @@ struct DictationFitsAppTests {
 
         let row = [mail: [DictationWorkflow(promptID: DictationModePreset.fitsAppID)]]
         let processor = PromptDictationProcessor(defaultPrompt: nil, workflows: row)
-        #expect(processor.stylePrompt(for: DictationTarget(processID: 1, bundleID: mail))?.name == "Professional tone")
+        #expect(processor.stylePrompt(for: DictationTarget(processID: 1, bundleID: mail))?.name == "Email")
     }
 
     @Test("with no model to clean up, the words go in as Voice gives them and nothing is said to have failed")

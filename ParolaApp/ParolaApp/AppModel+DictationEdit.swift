@@ -6,11 +6,21 @@ import ParolaDictation
 
 /// What running an edit came to: the text that replaces the selection, or why nothing changed.
 enum DictationEditOutcome: Equatable, Sendable {
-    case edited(String)
+    case edited(String, doubts: [String] = [])
     case refused(String)
 }
 
 enum DictationEditText {
+    /// What to look at in a rewrite that went in; nil when nothing is in doubt.
+    static func check(_ doubts: [String], bundle: Bundle = .main) -> String? {
+        doubts.isEmpty ? nil : String(localized: "Edited. Check: \(Self.list(doubts))", bundle: bundle)
+    }
+
+    /// The first few, so a line stays a line.
+    static func list(_ words: [String]) -> String {
+        words.prefix(3).joined(separator: ", ") + (words.count > 3 ? "…" : "")
+    }
+
     static func tooLong(onMac: Bool, bundle: Bundle = .main) -> String {
         onMac
             ? String(localized: "Selection too long to edit on this Mac", bundle: bundle)
@@ -75,7 +85,7 @@ struct DictationEditProcessor: TextPostProcessor {
         switch await run(request) {
         case .refused(let message):
             return await refuse(message)
-        case .edited(let text):
+        case .edited(let text, _):
             guard !Task.isCancelled else { return ProcessedText(text: "") }
             let shaped = request.selection.map { DictationEdit.result(text, shapedLike: $0) } ?? text
             return ProcessedText(text: shaped, edit: DictationEdit(instruction: request.instruction, original: request.selection ?? ""))
@@ -144,8 +154,8 @@ extension AppModel {
             guard let self else { return .refused(DictationEditText.failed(.unknown)) }
             do {
                 let reply = try await request.reply(language: language) { try await self.editReply(to: $0, on: $1, choice: choice) }
-                let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-                return text.isEmpty ? .refused(DictationEditText.failed(.emptyReply)) : .edited(text)
+                let text = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                return text.isEmpty ? .refused(DictationEditText.failed(.emptyReply)) : .edited(text, doubts: reply.doubts)
             } catch is ReplyCutOff {
                 return .refused(DictationEditText.failed(.replyCutOff))
             } catch let failure as DictationCleanupFailure {
@@ -217,7 +227,8 @@ extension AppModel {
 
     /// Runs a saved prompt on the text selected in the app in front and puts the result in its place, with no speech.
     func applyPromptToSelection(id: String) {
-        guard features.isEnabled(.dictation), let prompt = dictationPrompt(id: id) else { return }
+        guard features.isEnabled(.dictation),
+              let prompt = (Prompt.selectionBuiltIns + cachedDictationUserPrompts).first(where: { $0.id.uuidString == id }) else { return }
         let name = prompt.displayName()
         dictationController.runSelectionEdit(named: name) { [weak self] in
             await self?.editSelection(with: prompt, named: name) ?? .refused(DictationEditText.failed(.unknown))
@@ -237,10 +248,10 @@ extension AppModel {
         case .text(let text): selected = text
         }
         let request = DictationEditRequest(prompt: prompt, selection: selected)
-        let result: String
+        let result: String, note: String?
         switch await dictationEditRunner()(request) {
         case .refused(let message): return .refused(message)
-        case .edited(let text): result = DictationEdit.result(text, shapedLike: selected)
+        case .edited(let text, let doubts): (result, note) = (DictationEdit.result(text, shapedLike: selected), DictationEditText.check(doubts))
         }
         guard !Task.isCancelled else { return .cancelled }
         let inserter: any TextInserter = mode == .test
@@ -261,13 +272,14 @@ extension AppModel {
             details: DictationTakeDetails(), edit: DictationEdit(instruction: name, original: selected)
         ))
         if case .onClipboard(let reason) = outcome { return .copied(FailureText.reason(reason)) }
-        return .edited(original: selected)
+        return .edited(original: selected, note: note)
     }
 }
 
 /// How a saved prompt run on the selection from the dictation menu ended.
 enum SelectionEditResult: Equatable, Sendable {
-    case edited(original: String)
+    /// With what to look at in the new text, when something in it is in doubt.
+    case edited(original: String, note: String?)
     case refused(String)
     case copied(String)
     case cancelled

@@ -26,11 +26,14 @@ struct DictationModePresetTests {
         #expect(message?.promptID == casual?.id)
     }
 
-    @Test("email preset maps to the Professional tone built-in prompt")
-    func emailMapsToProfessional() {
-        let email = DictationModePreset.builtIns.first { $0.name == "Email" }
-        let professional = Prompt.builtIns.first { $0.name == "Professional tone" }
-        #expect(email?.promptID == professional?.id)
+    @Test("Email saved for an app by the id it shared with Professional tone is still Email, and only a selection gets Professional tone")
+    func emailKeepsItsID() {
+        let saved = "00000000-0000-0000-0000-000000000004"
+        #expect(DictationModePreset.builtIns.first { $0.name == "Email" }?.promptID?.uuidString == saved)
+        let processor = PromptDictationProcessor(defaultPrompt: nil, workflows: ["com.apple.mail": [DictationWorkflow(promptID: saved)]])
+        #expect(processor.stylePrompt(for: DictationTarget(processID: 1, bundleID: "com.apple.mail")) == .email)
+        #expect(Prompt.dictationBuiltIns.filter { $0.id.uuidString == saved } == [.email])
+        #expect(Prompt.selectionBuiltIns.first { $0.id.uuidString == saved }?.name == "Professional tone")
     }
 
     @Test("ids are stable and unique")

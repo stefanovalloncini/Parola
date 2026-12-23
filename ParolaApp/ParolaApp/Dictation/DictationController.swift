@@ -795,7 +795,7 @@ final class DictationController {
 
     func takeFinished(_ report: DictationTakeReport) {
         if let edit = report.edit, report.outcome == .inserted, !edit.original.isEmpty {
-            pendingBeat = .edited(original: edit.original)
+            pendingBeat = .edited(original: edit.original, note: nil)
         }
         lastOutcome = report.outcome
         lastCleanupFailure = report.cleanupFailure
@@ -883,7 +883,7 @@ final class DictationController {
         case .refused(let message): speak(message, .high)
         case .insertedUncleaned(let note, _): speak(String(localized: "Inserted") + ". " + note, .medium)
         case .copied(let message): speak(message, .medium)
-        case .edited: speak(String(localized: "Edited"), .medium)
+        case .edited(_, let note): speak(note ?? String(localized: "Edited"), .medium)
         case .learned(let pair, _): speak(Self.learnedLine(pair), .medium)
         case .inserted: break
         }
@@ -964,7 +964,7 @@ final class DictationController {
 
     /// The edit's way back, as the done state offers it: the text it replaced goes on the clipboard.
     func copyEditOriginal() {
-        guard case .edited(let original)? = beat else { return }
+        guard case .edited(let original, _)? = beat else { return }
         appModel?.copyDictationText(original)
         endBeat()
     }
@@ -984,7 +984,7 @@ final class DictationController {
             selectionEdit = nil
             editInstruction = nil
             switch result {
-            case .edited(let original): showBeat(.edited(original: original))
+            case .edited(let original, let note): showBeat(.edited(original: original, note: note))
             case .refused(let message): showBeat(.refused(message))
             case .copied(let message): showBeat(.copied(message))
             case .cancelled:
@@ -1462,8 +1462,8 @@ enum DictationBeat: Equatable {
     case refused(String)
     /// A take run again from its failure card whose text could only go on the clipboard, with why.
     case copied(String)
-    /// An edit replaced the selection; the HUD offers the text it replaced.
-    case edited(original: String)
+    /// An edit replaced the selection; the HUD offers the text it replaced, and says what to look at when something is in doubt.
+    case edited(original: String, note: String?)
     /// A word fixed by hand after a take joined the word list as `entry`; the HUD offers Undo.
     case learned(LearnedPair, entry: UUID)
 
@@ -1487,7 +1487,7 @@ enum DictationBeat: Equatable {
         case .nothingHeard: .milliseconds(1_200)
         case .refused: .seconds(6)
         case .copied: .seconds(4)
-        case .edited: .seconds(5)
+        case .edited(_, let note): .seconds(note == nil ? 5 : 8)
         case .learned: .seconds(6)
         }
     }

@@ -54,7 +54,7 @@ public extension DictationModePreset {
         DictationModePreset(
             id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A3")!,
             name: "Email",
-            promptID: Prompt.builtIns.first { $0.name == "Professional tone" }?.id,
+            promptID: Prompt.email.id,
             isBuiltIn: true
         ),
         DictationModePreset(

@@ -80,7 +80,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
     }
 
     private static let builtInPrompt: @Sendable (String) -> Prompt? = { id in
-        UUID(uuidString: id).flatMap { uuid in Prompt.builtIns.first { $0.id == uuid } }
+        UUID(uuidString: id).flatMap { uuid in Prompt.dictationBuiltIns.first { $0.id == uuid } }
     }
 
     private static let onDeviceCleanup: @Sendable (Prompt, String) async throws -> String? = { prompt, input in
@@ -270,7 +270,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
             if answers { return Written(spoken: spoken).cleaned(trimmed, by: chosen, holdsMarks: false) }
             let holdsMarks = !marked.isEmpty || !kept.isEmpty
             if holdsMarks, !MarkedSnippets.areKept(from: sent, in: trimmed) { return Written(spoken: spoken, failure: .snippetNotKept) }
-            let written = chosen.id == Prompt.professionalToneID ? EmailLayout.laidOut(trimmed) : trimmed
+            let written = chosen.id == Prompt.email.id ? EmailLayout.laidOut(trimmed) : trimmed
             return Written(spoken: spoken).cleaned(kept.filled(MarkedSnippets.joining(written, end: end)), by: chosen)
         case .failure(let error)?:
             let failure = Self.failure(for: error)

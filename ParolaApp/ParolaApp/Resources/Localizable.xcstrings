@@ -8786,6 +8786,35 @@
         }
       }
     },
+    "Not in the transcript: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht im Transkript: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No está en la transcripción: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absent de la transcription : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è nella trascrizione: %@"
+          }
+        }
+      }
+    },
     "Not translated: the reply was cut off": {
       "extractionState": "manual",
       "localizations": {
@@ -108191,6 +108220,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Modifica in corso…"
+          }
+        }
+      }
+    },
+    "Edited. Check: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeitet. Bitte prüfen: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editado. Comprueba: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifié. À vérifier : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modificato. Controlla: %@"
           }
         }
       }
