@@ -386,6 +386,10 @@ The changes you are most likely to notice:
 - An edit, a summary, chapters or a chat that couldn't be saved, on a full disk for example, looked saved. A notice now says so, and Retry saves an edit even after you left the transcript.
 - A prompt's answer was lost when you opened another page before it came. It now waits behind a notice with Show. A summary, chapters or action items that fail after you left say so too.
 - Burning subtitles replaces an existing video only when the new one is whole. A crash or a force quit could leave half a video under its name.
+- A recording stops before the disk is full, and Parola says why. It used to go by the free space it read at the start, so a disk that filled up during a recording went unnoticed.
+- Parola records when its library is on a disk other than the Mac's own; it said there was no room.
+- In a meeting, your microphone stays in step with the other side after a pause.
+- When the disk is full, Parola no longer says a recording was saved to the library when it wasn't. It says the recording is kept and offers it at the next launch.
 
 ## 1.0.0 — 2026-12-05
 
