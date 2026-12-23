@@ -21,16 +21,19 @@ public struct ProcessedText: Sendable, Equatable {
     public var edit: DictationEdit?
     /// Set when snippets went into the text.
     public var holdsSnippets: Bool
+    /// The id of the prompt that was run on the words; nil on Voice.
+    public var styleID: String?
 
     public init(
         text: String, cleanedUp: Bool = false, cleanupFailure: DictationCleanupFailure? = nil, edit: DictationEdit? = nil,
-        holdsSnippets: Bool = false
+        holdsSnippets: Bool = false, styleID: String? = nil
     ) {
         self.text = text
         self.cleanedUp = cleanedUp
         self.cleanupFailure = cleanupFailure
         self.edit = edit
         self.holdsSnippets = holdsSnippets
+        self.styleID = styleID
     }
 
     /// The text without the whitespace at its ends, unless that belongs to the selection an edit replaces or to a snippet.

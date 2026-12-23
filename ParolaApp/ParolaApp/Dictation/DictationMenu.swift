@@ -55,8 +55,22 @@ struct DictationMenuContent: Equatable {
 }
 
 extension AppModel {
-    private func isDictationStyle(_ id: String) -> Bool {
-        id == DictationModePreset.voiceID || dictationPrompt(id: id) != nil
+    func isDictationStyle(_ id: String) -> Bool {
+        id == DictationModePreset.voiceID || id == DictationModePreset.fitsAppID || dictationPrompt(id: id) != nil
+    }
+
+    /// Whether anything can run a clean-up now; without it Fits the app is Voice.
+    var dictationCanCleanUp: Bool { aiEnabled && isAIAvailable(for: .dictationCleanup) }
+
+    /// Whether the page this browser shows can change the style a take into it runs.
+    func dictationReadsPage(of bundleID: String) -> Bool {
+        !urlDictationRules(for: bundleID).isEmpty || dictationStyleDependsOnPage(for: DictationMenuApp(bundleID: bundleID, name: ""))
+    }
+
+    /// True while Fits the app decides for a browser and the page it shows isn't known.
+    private func dictationStyleDependsOnPage(for app: DictationMenuApp?) -> Bool {
+        guard let app, app.url == nil, BrowserURLResolver.supportedBundleIDs.contains(app.bundleID) else { return false }
+        return dictationStyleChoice(for: app) == DictationModePreset.fitsAppID && dictationCanCleanUp
     }
 
     /// The rule a take into `app` takes its style from, as `DictationWorkflowMap.resolve` picks it.
@@ -72,8 +86,15 @@ extension AppModel {
         return .app
     }
 
-    /// The style a dictation into `app` runs: the site's rule, else the app's, else the default style.
+    /// The style a dictation into `app` runs, once Fits the app has picked one.
     func dictationStyleID(for app: DictationMenuApp?) -> String {
+        let choice = dictationStyleChoice(for: app)
+        guard choice == DictationModePreset.fitsAppID else { return choice }
+        return dictationCanCleanUp ? DictationModePreset.styleID(choice, bundleID: app?.bundleID, url: app?.url) : DictationModePreset.voiceID
+    }
+
+    /// The style set for `app`: the site's rule, else the app's, else the default style.
+    func dictationStyleChoice(for app: DictationMenuApp?) -> String {
         switch dictationStyleScope(for: app) {
         case .site(let rule, _):
             if let app, let id = urlDictationRules(for: app.bundleID)[rule].promptID { return id }
@@ -85,11 +106,11 @@ extension AppModel {
         case .defaultStyle:
             break
         }
-        guard dictationPrompt(id: settings.dictationCleanupPromptID) != nil else { return DictationModePreset.voiceID }
-        return settings.dictationCleanupPromptID
+        return isDictationStyle(settings.dictationCleanupPromptID) ? settings.dictationCleanupPromptID : DictationModePreset.voiceID
     }
 
     func dictationStyleName(id: String, bundle: Bundle = .main) -> String {
+        if id == DictationModePreset.fitsAppID { return String(localized: "Fits the app", bundle: bundle) }
         if let preset = DictationModePreset.builtIns.first(where: { ($0.promptID?.uuidString ?? DictationModePreset.voiceID) == id }) {
             return bundle.localizedString(forKey: preset.name, value: preset.name, table: nil)
         }
@@ -122,15 +143,19 @@ extension AppModel {
             let service = choice == .onDevice ? String(localized: "Apple Intelligence", bundle: bundle) : languageModelServiceName(for: choice) ?? ""
             cleanupLine = String(localized: "Clean-up: \(dictationStyleName(id: styleID, bundle: bundle)), with \(service)", bundle: bundle)
         }
-        let styles = DictationModePreset.builtIns.map { preset in
+        let choice = dictationStyleChoice(for: app)
+        let fits = DictationMenuContent.Style(
+            id: DictationModePreset.fitsAppID, title: fitsAppTitle(for: app, bundle: bundle), checked: choice == DictationModePreset.fitsAppID
+        )
+        let styles = [fits] + DictationModePreset.builtIns.map { preset in
             let id = preset.promptID?.uuidString ?? DictationModePreset.voiceID
-            return DictationMenuContent.Style(id: id, title: dictationStyleName(id: id, bundle: bundle), checked: id == styleID)
+            return DictationMenuContent.Style(id: id, title: dictationStyleName(id: id, bundle: bundle), checked: id == choice)
         }
         var prompts = cachedDictationUserPrompts.map {
-            DictationMenuContent.Style(id: $0.id.uuidString, title: $0.name, checked: $0.id.uuidString == styleID)
+            DictationMenuContent.Style(id: $0.id.uuidString, title: $0.name, checked: $0.id.uuidString == choice)
         }
         if !(styles + prompts).contains(where: \.checked) {
-            prompts.append(DictationMenuContent.Style(id: styleID, title: dictationStyleName(id: styleID, bundle: bundle), checked: true))
+            prompts.append(DictationMenuContent.Style(id: choice, title: dictationStyleName(id: choice, bundle: bundle), checked: true))
         }
         let header: String
         var siteNote: String?
@@ -142,6 +167,8 @@ extension AppModel {
             header = String(localized: "Style in \(name)", bundle: bundle)
             if let app, app.url == nil, !urlDictationRules(for: app.bundleID).isEmpty {
                 siteNote = String(localized: "Sites with their own rule keep it", bundle: bundle)
+            } else if dictationStyleDependsOnPage(for: app) {
+                siteNote = String(localized: "The page in front decides", bundle: bundle)
             }
         case .defaultStyle:
             header = String(localized: "Default Style", bundle: bundle)
@@ -162,6 +189,14 @@ extension AppModel {
                 DictationMenuContent.Style(id: $0.id.uuidString, title: $0.displayName(bundle: bundle), checked: false)
             }
         )
+    }
+
+    /// Names the style it comes to in `app`, unless that depends on a page nobody read.
+    private func fitsAppTitle(for app: DictationMenuApp?, bundle: Bundle) -> String {
+        let name = dictationStyleName(id: DictationModePreset.fitsAppID, bundle: bundle)
+        guard let app, dictationCanCleanUp, app.url != nil || !BrowserURLResolver.supportedBundleIDs.contains(app.bundleID) else { return name }
+        let style = DictationModePreset.styleID(DictationModePreset.fitsAppID, bundleID: app.bundleID, url: app.url)
+        return String(localized: "\(name): \(dictationStyleName(id: style, bundle: bundle))", bundle: bundle)
     }
 
     /// Writes the rule the style came from: the site's, the app's row (as Settings ▸ Dictation edits it), or the default. A take already recording keeps the style it started with.

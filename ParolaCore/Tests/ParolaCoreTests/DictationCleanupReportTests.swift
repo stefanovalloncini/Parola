@@ -72,7 +72,7 @@ struct DictationCleanupReportTests {
     @Test("a clean-up that works, a style without one and a lone trigger word report nothing")
     func nothingToReport() async {
         let cleaned = await processor { _, _ in "Hello there." }.processReporting("hello there")
-        #expect(cleaned == ProcessedText(text: "Hello there.", cleanedUp: true, cleanupFailure: nil))
+        #expect(cleaned == ProcessedText(text: "Hello there.", cleanedUp: true, cleanupFailure: nil, styleID: style.id.uuidString))
 
         let voice = await PromptDictationProcessor(defaultPrompt: nil, language: "en").processReporting("hello there")
         #expect(voice == ProcessedText(text: "hello there", cleanupFailure: nil))

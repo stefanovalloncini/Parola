@@ -337,6 +337,7 @@ extension AppModel {
                 $0.rawText = raw
                 $0.finalText = processed.textToInsert
                 $0.cleanupFailure = processed.cleanupFailure
+                $0.styleID = processed.styleID
                 $0.model = transcript.modelName.isEmpty ? model : transcript.modelName
                 $0.interrupted = nil
             }
@@ -380,6 +381,7 @@ extension AppModel {
                 $0.rawText = previous.rawText
                 $0.finalText = previous.finalText
                 $0.cleanupFailure = previous.cleanupFailure
+                $0.styleID = previous.styleID
                 $0.model = previous.model
                 $0.interrupted = previous.interrupted
             }
@@ -427,6 +429,7 @@ extension AppModel {
         dictationHistory.change(id) {
             $0.finalText = cleaned
             $0.cleanupFailure = nil
+            $0.styleID = processed.styleID
         }
         registerCleanUpAgainUndo(record)
         return true
@@ -438,6 +441,7 @@ extension AppModel {
             model.dictationHistory.change(previous.id) {
                 $0.finalText = previous.finalText
                 $0.cleanupFailure = previous.cleanupFailure
+                $0.styleID = previous.styleID
             }
             model.registerCleanUpAgainUndo(current)
         }

@@ -29,6 +29,10 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public var snippets: SnippetExpander?
     /// Set for a take that goes in in another language. It runs after the style and before the snippets go in.
     public var translation: DictationTranslation?
+    /// The default style is Fits the app, in place of `defaultPrompt`.
+    public var fitsApp = false
+    /// Off when no model can clean up: Fits the app then runs as Voice.
+    public var canCleanUp = true
     public var target: DictationTarget?
     public private(set) var isBound = false
     public var scopedContext: (@Sendable (Int32) -> DictationContextProvider)?
@@ -90,20 +94,23 @@ public struct PromptDictationProcessor: TextPostProcessor {
 
     /// The clean-up prompt the style for `target` runs, before any trigger word: nil when that style is Voice.
     public func stylePrompt(for target: DictationTarget?) -> Prompt? {
-        stylePrompt(for: resolvedWorkflow(for: target))
+        style(for: resolvedWorkflow(for: target), in: target).prompt
     }
 
     private func resolvedWorkflow(for target: DictationTarget?) -> ResolvedWorkflow {
         let lookup = promptLookup
         return DictationWorkflowMap.resolve(
             in: workflows, bundleID: target?.bundleID, url: target?.url,
-            promptExists: { $0 == DictationModePreset.voiceID || lookup($0) != nil }
+            promptExists: { $0 == DictationModePreset.voiceID || $0 == DictationModePreset.fitsAppID || lookup($0) != nil }
         )
     }
 
-    private func stylePrompt(for resolved: ResolvedWorkflow) -> Prompt? {
-        guard let id = resolved.promptID else { return defaultPrompt }
-        return id == DictationModePreset.voiceID ? nil : promptLookup(id)
+    private func style(for resolved: ResolvedWorkflow, in target: DictationTarget?) -> (prompt: Prompt?, isFitted: Bool) {
+        guard let picked = resolved.promptID ?? (fitsApp ? DictationModePreset.fitsAppID : nil) else { return (defaultPrompt, false) }
+        let isFitted = picked == DictationModePreset.fitsAppID
+        if isFitted, !canCleanUp { return (nil, true) }
+        let id = DictationModePreset.styleID(picked, bundleID: target?.bundleID, url: target?.url)
+        return (id == DictationModePreset.voiceID ? nil : promptLookup(id), isFitted)
     }
 
     public func process(_ text: String) async -> String {
@@ -120,7 +127,11 @@ public struct PromptDictationProcessor: TextPostProcessor {
         }
         let resolved = resolvedWorkflow(for: frontmost)
         let marked = await snippets?.marking(text) ?? MarkedSnippets(text: text)
-        let take = Take(marked: marked, app: frontmost, stylePrompt: stylePrompt(for: resolved), rule: resolved.language, language: resolved.language ?? language)
+        let picked = style(for: resolved, in: frontmost)
+        let take = Take(
+            marked: marked, app: frontmost, stylePrompt: picked.prompt, isFitted: picked.isFitted,
+            rule: resolved.language, language: resolved.language ?? language
+        )
         if let translation { return await translated(take, with: translation) }
         return await styled(take).filled(take.marked)
     }
@@ -130,6 +141,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
         var marked: MarkedSnippets
         let app: DictationTarget?
         let stylePrompt: Prompt?
+        /// Fits the app picked the prompt, so a Mac with no model gets Voice instead of a failure.
+        let isFitted: Bool
         /// The language a rule for the app or the site sets.
         let rule: String?
         let language: String?
@@ -143,6 +156,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         var cleanedUp = false
         var failure: DictationCleanupFailure?
         var holdsMarks = true
+        var styleID: String?
 
         init(spoken: String, failure: DictationCleanupFailure? = nil) {
             self.text = spoken
@@ -150,10 +164,11 @@ public struct PromptDictationProcessor: TextPostProcessor {
             self.failure = failure
         }
 
-        func cleaned(_ text: String, holdsMarks: Bool = true) -> Written {
+        func cleaned(_ text: String, by prompt: Prompt, holdsMarks: Bool = true) -> Written {
             var copy = self
             copy.text = text
             copy.cleanedUp = true
+            copy.styleID = prompt.id.uuidString
             copy.holdsMarks = holdsMarks
             return copy
         }
@@ -185,9 +200,13 @@ public struct PromptDictationProcessor: TextPostProcessor {
         }
 
         func filled(_ marked: MarkedSnippets) -> ProcessedText {
-            guard holdsMarks, !marked.isEmpty else { return ProcessedText(text: text, cleanedUp: cleanedUp, cleanupFailure: failure) }
+            guard holdsMarks, !marked.isEmpty else {
+                return ProcessedText(text: text, cleanedUp: cleanedUp, cleanupFailure: failure, styleID: styleID)
+            }
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return ProcessedText(text: marked.filled(trimmed), cleanedUp: cleanedUp, cleanupFailure: failure, holdsSnippets: true)
+            return ProcessedText(
+                text: marked.filled(trimmed), cleanedUp: cleanedUp, cleanupFailure: failure, holdsSnippets: true, styleID: styleID
+            )
         }
     }
 
@@ -203,9 +222,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
     /// The take's words after its prompt, when one runs; `otherLanguage` has that prompt's model write in it.
     private func styled(_ take: Take, writingIn otherLanguage: String? = nil) async -> Written {
         let marked = take.marked, language = take.language
-        guard let (chosen, said, isTriggered) = prompt(for: take) else {
-            return Written(spoken: spokenPunctuation == true ? VoiceCommands.applyTo(marked.text, language: language) : marked.text)
-        }
+        let voice = Written(spoken: spokenPunctuation == true ? VoiceCommands.applyTo(marked.text, language: language) : marked.text)
+        guard let (chosen, said, isTriggered) = prompt(for: take) else { return voice }
         // Just the trigger word and nothing else: there is no content to clean up, and
         // an LLM handed empty input replies with chatter that would get inserted.
         if isTriggered, said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -232,11 +250,13 @@ public struct PromptDictationProcessor: TextPostProcessor {
         case .success(let cleaned)?:
             let trimmed = cleaned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if trimmed.isEmpty { return Written(spoken: input, failure: .emptyReply) }
-            if answers { return Written(spoken: input).cleaned(trimmed, holdsMarks: false) }
+            if answers { return Written(spoken: input).cleaned(trimmed, by: chosen, holdsMarks: false) }
             if !marked.isEmpty, !MarkedSnippets.areKept(from: sent, in: trimmed) { return Written(spoken: input, failure: .snippetNotKept) }
-            return Written(spoken: input).cleaned(MarkedSnippets.joining(trimmed, end: end))
+            return Written(spoken: input).cleaned(MarkedSnippets.joining(trimmed, end: end), by: chosen)
         case .failure(let error)?:
-            return Written(spoken: input, failure: Task.isCancelled ? nil : Self.failure(for: error))
+            let failure = Self.failure(for: error)
+            if take.isFitted, !isTriggered, otherLanguage == nil, failure == .modelUnavailable || failure == .fallbackUnavailable { return voice }
+            return Written(spoken: input, failure: Task.isCancelled ? nil : failure)
         }
     }
 

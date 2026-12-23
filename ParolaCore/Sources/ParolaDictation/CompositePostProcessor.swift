@@ -23,7 +23,8 @@ public struct CompositePostProcessor: TextPostProcessor {
                 text: step.text,
                 cleanedUp: step.cleanedUp || out.cleanedUp,
                 cleanupFailure: step.cleanupFailure ?? out.cleanupFailure,
-                holdsSnippets: step.holdsSnippets || out.holdsSnippets
+                holdsSnippets: step.holdsSnippets || out.holdsSnippets,
+                styleID: step.styleID ?? out.styleID
             )
         }
         return out

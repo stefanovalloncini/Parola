@@ -133,7 +133,7 @@ final class DictationController {
     @ObservationIgnored private var pasteGate = PasteGate()
     @ObservationIgnored var menuPresenter: any DictationMenuPresenting = PopUpDictationMenuPresenter()
     @ObservationIgnored var menuApp: @MainActor () -> DictationMenuApp? = { DictationMenuApp.frontmost() }
-    /// The page in front of a browser, read only for an app with site rules.
+    /// The page in front of a browser, read only when a site's rule or Fits the app can use it.
     @ObservationIgnored var menuURL: @Sendable (String) async -> URL? = { await BrowserURLResolver.shared.currentURLIfAllowed(for: $0) }
     /// The status item's menu, which takes the keyboard while open as the overlay's does.
     @ObservationIgnored weak var otherMenus: (any DictationOpenMenuClosing)?
@@ -299,7 +299,7 @@ final class DictationController {
             mediaSession: configuration.mediaSession,
             mediaConfigProvider: configuration.mediaConfigProvider,
             configurationProvider: provider,
-            targetProvider: { await reader($0.workflows) },
+            targetProvider: { [weak self] in await self?.withPage(await reader($0.workflows)) },
             willListen: { [weak self] in
                 await MainActor.run { self?.modelDownloadCancelled = false }
                 await willListen?()
@@ -312,6 +312,14 @@ final class DictationController {
         }
         coordinator = coord
         enqueueMonitorWork { await coord.startMonitoring() }
+    }
+
+    /// Where a take ends, with the page when only Fits the app needs it. The press doesn't read it: a style can't change what the microphone starts with.
+    private func withPage(_ target: DictationTarget?) async -> DictationTarget? {
+        guard var target, target.url == nil, let bundleID = target.bundleID, let model = appModel,
+              model.urlDictationRules(for: bundleID).isEmpty, model.dictationReadsPage(of: bundleID) else { return target }
+        target.url = await menuURL(bundleID)
+        return target
     }
 
     /// Without the hotkey the coordinator still arms, so `simulatePress()` and `simulateRelease()` keep working.
@@ -1080,7 +1088,7 @@ final class DictationController {
     /// Opens the dictation menu where the pointer is. The HUD's panel never becomes key, so the app being dictated into keeps its focus and a take in flight goes on.
     func showMenu(at screenPoint: NSPoint = NSEvent.mouseLocation) {
         guard openMenu == nil, !menuPending, let model = appModel else { return }
-        guard let app = menuApp(), !model.urlDictationRules(for: app.bundleID).isEmpty else {
+        guard let app = menuApp(), model.dictationReadsPage(of: app.bundleID) else {
             presentMenu(for: menuApp(), at: screenPoint)
             return
         }
@@ -1151,7 +1159,8 @@ final class DictationController {
         let app = menuApp()
         let styleID = model.dictationStyleID(for: app)
         styleName = model.dictationStyleName(id: styleID)
-        guard let app, !model.urlDictationRules(for: app.bundleID).isEmpty else {
+        if model.dictationStyleChoice(for: app) == DictationModePreset.fitsAppID { model.refreshAIAvailability() }
+        guard let app, model.dictationReadsPage(of: app.bundleID) else {
             DictationCleanupWarmUp.start(styleID: styleID, appName: app?.name, on: model)
             return
         }

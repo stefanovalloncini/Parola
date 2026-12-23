@@ -81,7 +81,7 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "seedDictationHistory",
                 area: .test,
-                summary: "Adds records with dates given as secondsAgo, for captures. Each row takes appName, bundleID, host, rawText, finalText, outcome (inserted, onClipboard, notInserted, empty), reason, duration, model, language and libraryEntryID. Test-mode only.",
+                summary: "Adds records with dates given as secondsAgo, for captures. Each row takes appName, bundleID, host, rawText, finalText, outcome (inserted, onClipboard, notInserted, empty), reason, duration, model, language, styleID, translatesInto and libraryEntryID. Test-mode only.",
                 kind: .async,
                 args: [
                     .init(name: "records", kind: .any, required: true, summary: "Array of record rows"),
@@ -108,7 +108,8 @@ extension ParolaAutomationServer {
                             host: Self.string(fields["host"]),
                             rawText: Self.string(fields["rawText"]) ?? text ?? "", finalText: text ?? "", outcome: outcome,
                             model: Self.string(fields["model"]), language: Self.string(fields["language"]),
-                            libraryEntryID: Self.string(fields["libraryEntryID"])
+                            libraryEntryID: Self.string(fields["libraryEntryID"]),
+                            translatesInto: Self.string(fields["translatesInto"]), styleID: Self.string(fields["styleID"])
                         )
                     }
                     ctx.model.dictationHistory.seed(seeded)
@@ -154,6 +155,8 @@ extension ParolaAutomationServer {
             "reason": text(record.outcome.reason),
             "model": text(record.model),
             "language": text(record.language),
+            "styleID": text(record.styleID),
+            "translatesInto": text(record.translatesInto),
             "audioFileName": text(record.audioFileName),
             "libraryEntryID": text(record.libraryEntryID),
             "hasAudio": .bool(history.hasAudio(record)),

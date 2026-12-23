@@ -25,6 +25,8 @@ struct DictationHistoryRow: View {
     let hasAudio: Bool
     let isTranscribing: Bool
     var notice: String?
+    /// The style that wrote the text, by name; nil on Voice.
+    var styleName: String?
     var isPlayingAudio = false
     let canInsert: Bool
     let now: Date
@@ -54,6 +56,7 @@ struct DictationHistoryRow: View {
     private var subline: String {
         var parts = [time]
         if let host = record.host { parts.append(host) }
+        if let styleName { parts.append(styleName) }
         if let language = record.translatedInto { parts.append("→ " + SupportedLanguages.displayName(for: language)) }
         if record.libraryEntryID != nil { parts.append(String(localized: "In Library")) }
         return "· " + parts.joined(separator: " · ")
@@ -311,6 +314,7 @@ struct DictationHistoryRow: View {
 
     private var accessibilityLabel: String {
         var parts = [appName, time, lineTwo.text]
+        if let styleName { parts.append(styleName) }
         if let note = record.cleanupFailure?.note() { parts.append(note) }
         if let language = record.translatedInto {
             parts.append(String(localized: "Translates into \(SupportedLanguages.displayName(for: language))"))

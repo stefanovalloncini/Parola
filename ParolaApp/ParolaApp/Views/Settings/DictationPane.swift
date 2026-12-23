@@ -6,8 +6,11 @@ struct DictationPane: View {
     @Environment(AppModel.self) private var model
     @State private var customApps: [(bundleID: String, name: String)] = []
 
+    private var fitsApp: Bool { model.settings.dictationCleanupPromptID == DictationModePreset.fitsAppID }
+
+    /// Fits the app has a style only in an app, so the preview shows the one Mail gets.
     private var currentModeName: String? {
-        model.dictationStyleName(id: model.dictationStyleID(for: nil))
+        model.dictationStyleName(id: model.dictationStyleID(for: fitsApp ? DictationMenuApp(bundleID: "com.apple.mail", name: "Mail") : nil))
     }
 
     var body: some View {
@@ -112,6 +115,7 @@ struct DictationPane: View {
                        description: "Voice inserts the transcript as spoken; the other styles rewrite it with the on-device model.") {
                 DictationModeRow(selectedID: $userSettings.dictationCleanupPromptID)
             }
+            if fitsApp { FittedAppsRow() }
             SettingRow("Strip self-corrections",
                        description: "Drops “scratch that”, “wait, no”, and collapses “, I mean,” hedges.") {
                 Toggle("", isOn: $userSettings.dictationStripSelfCorrections).labelsHidden()
