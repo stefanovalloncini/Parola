@@ -20,6 +20,7 @@ struct TranscriptShareFileTests {
         #expect(TranscriptShareFile.safeName(for: "Recording — 21 Sep 2026 at 2:40") == "Recording — 21 Sep 2026 at 2-40")
         #expect(TranscriptShareFile.safeName(for: "a/b: c") == "a-b- c")
         #expect(TranscriptShareFile.safeName(for: "   ") == "Transcript")
+        #expect(TranscriptShareFile.safeName(for: String(repeating: "é", count: 300)) == String(repeating: "é", count: 100))
     }
 
     @Test("an empty title falls back to Transcript")

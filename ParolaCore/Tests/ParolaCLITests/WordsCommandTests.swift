@@ -20,7 +20,8 @@ struct WordsCommandTests {
             guard isOpen else { throw BridgeClient.BridgeNotRunning() }
             let args = try JSONSerialization.jsonObject(with: argsJSON) as? [String: String] ?? [:]
             sent.withLock { $0.append(cmd + " " + args.sorted { $0.key < $1.key }.map(\.value).joined(separator: "|")) }
-            return #"{"added": true}"#
+            let word = #"{"id":"1","heard":"h","written":"w","appliesTo":"both","enabled":true,"starred":false,"regex":false,"used":0}"#
+            return #"{"added": true, "word": \#(word)}"#
         }
     }
 

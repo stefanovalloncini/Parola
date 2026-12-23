@@ -27,6 +27,11 @@ public struct BridgeClient: BridgeProtocol {
         }
 
         public var errorDescription: String? { message }
+
+        /// For a command this package names itself: an app that doesn't know it is an older one.
+        public var suggestingUpdate: BridgeFailure {
+            code == "UNKNOWN_COMMAND" ? BridgeFailure(message: message + ". Update Parola to use this.", code: code) : self
+        }
     }
 
     private let portFileURL: URL

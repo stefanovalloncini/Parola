@@ -13,7 +13,7 @@ extension ParolaAutomationServer {
                 kind: .mutating,
                 args: [id, .init(name: "title", kind: .string(), required: true, summary: "The new title, on one line")],
                 handler: { args, ctx in
-                    let title = try args.line("title")
+                    let title = try args.line("title", limit: 200)
                     let entry = try await Self.entryToEdit(args, in: ctx.model)
                     await ctx.model.renameEntry(entry.id, to: title)?.value
                     await ctx.model.refreshLibraryAndWait()
@@ -35,7 +35,7 @@ extension ParolaAutomationServer {
                     .init(name: "keepExisting", kind: .boolean, required: false, summary: "Keep the entry's other labels", defaultValue: .bool(false)),
                 ],
                 handler: { args, ctx in
-                    let names = try args.stringArray("labels")
+                    let names = try args.stringArray("labels").map { try AutomationArgs.line($0, in: "labels", limit: 200) }
                     let entry = try await Self.entryToEdit(args, in: ctx.model)
                     let labels = ctx.model.labels
                     let previous = labels.labels(for: entry.id)
@@ -62,8 +62,9 @@ extension ParolaAutomationServer {
                 args: [id, .init(name: "folder", kind: .string(), required: true, summary: "Folder path, or an empty string for none")],
                 handler: { args, ctx in
                     let model = ctx.model
-                    let entry = try await Self.entryToEdit(args, in: model)
                     await model.reloadFoldersIfChangedElsewhere().value
+                    await model.settleFolderWork()
+                    let entry = try await Self.entryToEdit(args, in: model)
                     let previous = model.libraryFolders.folderID(of: entry)
                     let target: UUID?
                     do {
@@ -94,7 +95,7 @@ extension ParolaAutomationServer {
                     .init(name: "time", kind: .double, required: false, summary: "The moment it is about, in seconds from the start", defaultValue: .int(0)),
                 ],
                 handler: { args, ctx in
-                    let text = try args.line("text")
+                    let text = try args.line("text", limit: 2_000)
                     let time = try args.optionalDouble("time") ?? 0
                     let entry = try await Self.entryToEdit(args, in: ctx.model)
                     guard time.isFinite, time >= 0, time <= entry.durationSeconds ?? .infinity else {

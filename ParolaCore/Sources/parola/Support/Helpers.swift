@@ -71,6 +71,17 @@ func libraryStore(at path: String?) -> LibraryStore {
     return .shared
 }
 
+/// `libraryStore` for a command that only reads: a `--library` folder that isn't there is a typo, not an empty library.
+func existingLibraryStore(at path: String?) throws -> LibraryStore {
+    if let path {
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
+            throw usageError("There is no library folder at \(path).")
+        }
+    }
+    return libraryStore(at: path)
+}
+
 func humanBytes(_ bytes: Int) -> String {
     Measurement(value: Double(bytes), unit: UnitInformationStorage.bytes)
         .formatted(.byteCount(style: .file))

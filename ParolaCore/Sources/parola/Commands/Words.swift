@@ -49,8 +49,7 @@ struct Words: AsyncParsableCommand {
 
         func add(over bridge: AppBridge) async throws -> String {
             let reply = try await bridge.call("addWord", ["heard": heard, "written": written, "appliesTo": appliesTo.rawValue])
-            let added = (reply as? [String: Any])?["added"] as? Bool ?? true
-            return "\(added ? "Added" : "Already there"): \(heard) → \(written)"
+            return try ListEdit.added(reply, "word", as: WordRow.self, line: Words.line)
         }
     }
 
@@ -128,8 +127,7 @@ struct Snippets: AsyncParsableCommand {
 
         func add(over bridge: AppBridge) async throws -> String {
             let reply = try await bridge.call("addSnippet", ["trigger": trigger, "replacement": text])
-            let added = (reply as? [String: Any])?["added"] as? Bool ?? true
-            return "\(added ? "Added" : "Already there"): \(Snippets.line(Snippet(trigger: trigger, replacement: text)))"
+            return try ListEdit.added(reply, "snippet", as: Snippet.self, line: Snippets.line)
         }
     }
 
@@ -167,8 +165,19 @@ enum ListEdit {
         } catch let exit as ExitCode {
             throw exit
         } catch {
+            let error = (error as? BridgeClient.BridgeFailure)?.suggestingUpdate ?? error
             throw AppCallFailure.report(error, unreachable: "Nothing was changed: the app holds this list, so a change goes through it. ")
         }
+    }
+
+    /// The entry the app says it has now, whether this call added it or found it.
+    static func added<Item: Decodable>(_ reply: Any, _ key: String, as type: Item.Type, line: (Item) -> String) throws -> String {
+        guard let fields = reply as? [String: Any], let added = fields["added"] as? Bool, let item = fields[key],
+              JSONSerialization.isValidJSONObject(item) else {
+            throw BridgeClient.BridgeFailure(message: "Parola answered with something this parola can't read.")
+        }
+        let entry = try JSONDecoder().decode(type, from: JSONSerialization.data(withJSONObject: item))
+        return "\(added ? "Added" : "Already there"): \(line(entry))"
     }
 
     static func one<Item>(

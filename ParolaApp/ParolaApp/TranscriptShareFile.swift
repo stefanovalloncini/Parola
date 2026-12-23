@@ -23,7 +23,18 @@ enum TranscriptShareFile {
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? "Transcript" : cleaned
+        let name = capped(cleaned)
+        return name.isEmpty ? "Transcript" : name
+    }
+
+    /// A file name stops at 255 bytes on many disks, and past it the write fails; the rest is room for an extension.
+    private static func capped(_ name: String, maxBytes: Int = 200) -> String {
+        var kept = ""
+        for character in name {
+            guard kept.utf8.count + character.utf8.count <= maxBytes else { break }
+            kept.append(character)
+        }
+        return kept.trimmingCharacters(in: .whitespaces)
     }
 }
 

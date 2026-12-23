@@ -31,7 +31,7 @@ extension Library {
 
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
-            let found = try await matches(in: await LibraryReader(store: libraryStore(at: library)))
+            let found = try await matches(in: await LibraryReader(store: existingLibraryStore(at: library)))
             if json {
                 print(String(decoding: try JSONEncoder.pretty.encode(found), as: UTF8.self))
             } else if found.isEmpty {
@@ -65,13 +65,11 @@ extension Library {
         }
 
         func matches(in reader: LibraryReader) async throws -> [Match] {
-            var query = words.joined(separator: " ")
-            if let folder, let path = reader.folders.path(of: try reader.folder(at: folder).id) {
-                query += " " + LibrarySearchQuery.Token(kind: .folder, value: path).text
-            }
+            let within = try folder.map { try reader.folder(at: $0).id }
             let limit = max(0, limit)
             let results = await reader.store.results(
-                for: query, context: LibrarySearchContext(people: reader.people, folders: reader.folders), detailLimit: limit
+                for: words.joined(separator: " "),
+                context: LibrarySearchContext(people: reader.people, folders: reader.folders, folder: within), detailLimit: limit
             )
             let entries = Dictionary(await reader.store.list().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             return results.entries.prefix(limit).compactMap { match in
@@ -102,7 +100,7 @@ extension Library {
 
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
-            let loaded = try await LibraryReader(store: libraryStore(at: library)).entry(entry)
+            let loaded = try await LibraryReader(store: existingLibraryStore(at: library)).entry(entry)
             print(LibraryText.entry(title: loaded.entry.title, createdAt: loaded.entry.createdAt, transcript: loaded.document.transcript))
         }
     }
@@ -134,7 +132,7 @@ extension Library {
         func run() async throws {
             CLIDiagnostics.installIfWanted(alwaysOn: false)
             try requireOutputFolder(for: output)
-            let data = try await rendered(from: LibraryReader(store: libraryStore(at: library)))
+            let data = try await rendered(from: LibraryReader(store: existingLibraryStore(at: library)))
             if let output {
                 try data.write(to: URL(fileURLWithPath: output), options: .atomic)
             } else {

@@ -59,6 +59,9 @@ struct LibraryEditCommandTests {
 
         let other = await send(server, "addWord", ["heard": .string(" Post Gress "), "written": .string("Postgrex")])
         #expect(other.error?.code == "PRECONDITION")
+        let longer = await send(server, "addWord", ["heard": .string("x"), "written": .string(String(repeating: "x", count: 201))])
+        let hidden = await send(server, "addWord", ["heard": .string("x"), "written": .string("a\u{1B}[2J")])
+        #expect([longer, hidden].map(\.error?.code) == ["INVALID_ARGS", "INVALID_ARGS"])
         let snippet = await send(server, "addSnippet", ["trigger": .string("My address"), "replacement": .string("elsewhere")])
         #expect(snippet.error?.code == "PRECONDITION")
         for command in ["removeWord", "removeSnippet"] {
@@ -98,7 +101,7 @@ struct LibraryEditCommandTests {
         #expect(!undo.canUndo)
     }
 
-    @Test("a note sent while a line is being written keeps both, and undoing the written line leaves the sent one")
+    @Test("a note sent while a line is being written, and never shown in the open list, stays, and undoing the written line leaves the sent one")
     func sentNoteJoinsTheLineBeingWritten() async throws {
         let model = makeModel("bridge-note")
         let server = try ParolaAutomationServer(model: model)
@@ -111,7 +114,6 @@ struct LibraryEditCommandTests {
 
         let sent = await send(server, "addEntryNote", ["id": .string(entry.id), "text": .string("Budget is final"), "time": .int(30)])
         #expect(sent.error == nil)
-        notes.adopt(model.libraryEntry(id: entry.id)?.takeNotes ?? [])
         notes.write(typed, text: "Ask Anna about it", isNew: false)
         notes.settle()
         await waitUntil { !model.hasTranscriptWriteOutstanding }
@@ -144,6 +146,10 @@ struct LibraryEditCommandTests {
         #expect(added == ["Old", "Work"])
         let replaced = try await labels(["Interview"], keep: false)
         #expect(replaced == ["Interview"])
+        let blank = await send(server, "setEntryLabels", ["id": .string(entry.id), "labels": .array([.string("")])])
+        #expect(blank.error?.code == "INVALID_ARGS")
+        let kept = try await model.library.load(entry.id).entry.labels
+        #expect(kept == ["Interview"])
         let cleared = try await labels([], keep: false)
         #expect(cleared.isEmpty)
         let untouched = try await model.library.load(other.id).entry.labels
