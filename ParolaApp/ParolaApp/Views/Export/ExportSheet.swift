@@ -18,7 +18,7 @@ struct ExportSheet: View {
             content: { contentBody },
             footer: { footerBody }
         )
-        .sheetSize(width: 760, minHeight: 460, maxHeight: 620)
+        .sheetSize(width: 820, minHeight: 480, maxHeight: 620)
         .footerHasCancel()
         .task { takeNotes = await model.storedTakeNotes(of: model.selectedEntryID) }
         .task(id: personalDataKey) {
@@ -75,117 +75,120 @@ struct ExportSheet: View {
 
     private var contentBody: some View {
         HStack(alignment: .top, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                    styleSection
-                    formatSection
-                    optionsSection
-                    savePresetButton
-                }
-                .padding(DS.Spacing.regular)
+            SettingsForm {
+                fileSection
+                textSection
+                timesSection
             }
-            .frame(width: 360)
+            .frame(width: 380)
 
-            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    SectionCaption("Preview")
+                    preview.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                .padding([.horizontal, .top], SheetFrame<EmptyView, EmptyView>.margin)
+                personalDataSection
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .padding(.horizontal, DS.Spacing.regular - SheetFrame<EmptyView, EmptyView>.margin)
+    }
 
-            Group {
-                if hider.isOn, model.hasTranscript {
-                    if let copy = personalData.copy {
-                        ExportPreview(spec: copy.titling(spec), transcript: copy.transcript, revision: copy.revision)
-                    } else {
-                        InlineEmptyText("Looking for personal data…")
+    @ViewBuilder
+    private var preview: some View {
+        if hider.isOn, model.hasTranscript {
+            if let copy = personalData.copy {
+                ExportPreview(spec: copy.titling(spec), transcript: copy.transcript, revision: copy.revision)
+            } else {
+                InlineEmptyText("Looking for personal data…")
+            }
+        } else if let transcript = model.exportSource(for: spec) {
+            ExportPreview(spec: previewSpec, transcript: transcript)
+        } else {
+            InlineEmptyText("No transcript loaded")
+        }
+    }
+
+    private var fileSection: some View {
+        SettingsSection {
+            SettingRow("Style") {
+                Picker("", selection: Binding(get: { spec.style }, set: { model.setExportSpec(spec.changing(style: $0)) })) {
+                    ForEach(ExportStyle.allCases) { style in
+                        Text(LocalizedStringKey(style.displayName)).tag(style)
                     }
-                } else if let transcript = model.exportSource(for: spec) {
-                    ExportPreview(spec: previewSpec, transcript: transcript)
-                } else {
-                    InlineEmptyText("No transcript loaded")
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .axLeaf("Export.Picker.Style")
+            }
+            pickerRow("Format", leaf: "Format") {
+                Picker("", selection: Binding(get: { spec.format }, set: { model.setExportSpec(spec.changing(format: $0)) })) {
+                    ForEach(spec.style.formats, id: \.self) { format in
+                        Text(LocalizedStringKey(format.displayName)).tag(format)
+                    }
                 }
             }
-            .padding(DS.Spacing.regular)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            optionRows([.htmlTheme])
         }
     }
 
-    private var styleSection: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            sectionTitle("Style")
-            LeadingFlow(spacing: DS.Spacing.tight) {
-                ForEach(ExportStyle.allCases) { style in
-                    Toggle(LocalizedStringKey(style.displayName), isOn: Binding(
-                        get: { spec.style == style },
-                        set: { if $0 { model.setExportSpec(spec.changing(style: style)) } }
-                    ))
-                    .chip()
-                    .accessibilityAddTraits(spec.style == style ? .isSelected : [])
-                    .axLeaf("Export.Button.Style.\(style.rawValue)")
-                }
-            }
-        }
-    }
-
-    private var formatSection: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            sectionTitle("Format")
-            LeadingFlow(spacing: DS.Spacing.tight) {
-                ForEach(spec.style.formats, id: \.self) { format in
-                    Toggle(LocalizedStringKey(format.displayName), isOn: Binding(
-                        get: { spec.format == format },
-                        set: { if $0 { model.setExportSpec(spec.changing(format: format)) } }
-                    ))
-                    .chip()
-                    .accessibilityAddTraits(spec.format == format ? .isSelected : [])
-                    .axLeaf("Export.Button.Format.\(format.rawValue)")
-                }
-            }
-        }
-    }
-
-    private var optionsSection: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            sectionTitle("Options")
+    private var textSection: some View {
+        SettingsSection("Text") {
             if model.hasTranslation { contentRow }
             if model.selectedEntryHasFavorites || spec.options.favoritesOnly { favoritesRow }
-            ForEach(spec.format.optionFields) { field in
-                optionRow(field)
-            }
-            personalDataRow
+            optionRows([.speakers, .captionLength, .grouping])
         }
     }
 
-    /// The app's one switch, here because the review is.
+    /// The preview shows what an option does; the rows that only move times are there once times are written.
     @ViewBuilder
-    private var personalDataRow: some View {
+    private var timesSection: some View {
+        let fields: [ExportOptionField] = timesAreOff
+            ? [.timestamps] : [.timestamps, .endTimestamps, .milliseconds, .frameRate, .mediaTimecode, .startOffset]
+        if fields.contains(where: spec.format.optionFields.contains) {
+            SettingsSection("Times") { optionRows(fields) }
+        }
+    }
+
+    private func optionRows(_ fields: [ExportOptionField]) -> some View {
+        ForEach(fields.filter(spec.format.optionFields.contains)) { optionRow($0) }
+    }
+
+    /// The app's one switch, under the preview that shows what it does.
+    private var personalDataSection: some View {
         @Bindable var settings = model.settings
-        Toggle(isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData) {
-            ExportOptionLabel(title: "Hide personal data", detail: "Also in Copy, Share, Print and Send To. Names, addresses and numbers can be missed. Look it over before you send it.")
-        }
-        .toggleStyle(.checkbox)
-        .disabled(hider.isManaged)
-        .axLeaf("Export.Toggle.HidePersonalData")
-        if hider.isOn {
-            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                Text(verbatim: personalData.count.map { PersonalDataText.found($0) } ?? String(localized: "Looking for personal data…"))
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .axLeaf("Export.Text.PersonalDataFound")
-                Spacer(minLength: DS.Spacing.small)
-                Button("Review…") { reviewsPersonalData = true }
-                    .sheetButton()
-                    .disabled(personalData.count == nil)
-                    .help("See what was found, and leave some of it as it is")
-                    .axLeaf("Export.Button.ReviewPersonalData")
-            }
-            .padding(.leading, DS.Spacing.large)
-            if let count = personalData.count, !count.looksUpNames {
-                Text(verbatim: PersonalDataText.caution(count))
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, DS.Spacing.large)
-                    .axLeaf("Export.Text.PersonalDataCaution")
+        return SettingsForm {
+            SettingsSection {
+                SettingRow(
+                    "Hide personal data",
+                    description: "Also in Copy, Share, Print and Send To. Names, addresses and numbers can be missed. Look it over before you send it."
+                ) {
+                    Toggle("", isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData)
+                        .labelsHidden()
+                        .disabled(hider.isManaged)
+                        .axLeaf("Export.Toggle.HidePersonalData")
+                }
+                if hider.isOn {
+                    LabeledContent {
+                        Button("Review…") { reviewsPersonalData = true }
+                            .disabled(personalData.count == nil)
+                            .help("See what was found, and leave some of it as it is")
+                            .axLeaf("Export.Button.ReviewPersonalData")
+                    } label: {
+                        Text(verbatim: personalData.count.map { PersonalDataText.found($0) } ?? String(localized: "Looking for personal data…"))
+                            .axLeaf("Export.Text.PersonalDataFound")
+                        if let count = personalData.count, !count.looksUpNames {
+                            Text(verbatim: PersonalDataText.caution(count))
+                                .axLeaf("Export.Text.PersonalDataCaution")
+                        }
+                    }
+                }
             }
         }
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var favoritesRow: some View {
@@ -222,16 +225,12 @@ struct ExportSheet: View {
             } set: { options, isOn in
                 options.endTimestamps = isOn
             }
-            .disabled(!spec.options.timestamps)
-            .padding(.leading, DS.Spacing.large)
         case .milliseconds:
             toggleRow("Milliseconds", detail: "Write times down to the millisecond.", leaf: "Milliseconds") {
                 spec.options.milliseconds
             } set: { options, isOn in
                 options.milliseconds = isOn
             }
-            .disabled(!spec.options.timestamps)
-            .padding(.leading, DS.Spacing.large)
         case .speakers:
             toggleRow("Speakers", detail: "Label each line with who is speaking.", leaf: "Speakers") {
                 spec.options.speakers
@@ -279,16 +278,15 @@ struct ExportSheet: View {
             } set: { options, isOn in
                 options.startsAtMediaTimecode = isOn
             }
-            .disabled(timesAreOff)
         case .startOffset:
-            labelledRow("Offset", detail: "Add this to every time, as hours:minutes:seconds.") {
+            SettingRow("Offset") {
                 ExportOffsetField(seconds: spec.options.startOffset) { seconds in
                     var options = spec.options
                     options.startOffset = seconds
                     model.setExportSpec(ExportSpec(style: spec.style, format: spec.format, options: options))
                 }
             }
-            .disabled(timesAreOff)
+            .help("Add this to every time, as hours:minutes:seconds.")
         }
     }
 
@@ -302,17 +300,15 @@ struct ExportSheet: View {
         return String(format: "%.3f fps", rate)
     }
 
-    private var savePresetButton: some View {
-        Button("Save as Preset…") {
-            presetName = model.defaultExportPresetName()
-            namingPreset = true
-        }
-        .sheetButton()
-        .axLeaf("Export.Button.SavePreset")
-    }
-
     private var footerBody: some View {
         HStack(spacing: DS.Spacing.small) {
+            Button("Save as Preset…") {
+                presetName = model.defaultExportPresetName()
+                namingPreset = true
+            }
+            .sheetSecondaryAction()
+            .axLeaf("Export.Button.SavePreset")
+
             Button(action: copyToClipboard) {
                 ZStack {
                     Text("Copy to Clipboard").hidden()
@@ -354,10 +350,6 @@ struct ExportSheet: View {
         }
     }
 
-    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
-        SectionCaption(title)
-    }
-
     private func toggleRow(
         _ title: LocalizedStringKey,
         detail: LocalizedStringKey,
@@ -365,54 +357,31 @@ struct ExportSheet: View {
         get: @escaping @MainActor @Sendable () -> Bool,
         set: @escaping @MainActor @Sendable (inout ExportOptions, Bool) -> Void
     ) -> some View {
-        Toggle(isOn: Binding(get: get, set: { isOn in
-            var options = spec.options
-            set(&options, isOn)
-            model.setExportSpec(ExportSpec(style: spec.style, format: spec.format, options: options))
-        })) {
-            ExportOptionLabel(title: title, detail: detail)
+        SettingRow(title) {
+            Toggle("", isOn: Binding(get: get, set: { isOn in
+                var options = spec.options
+                set(&options, isOn)
+                model.setExportSpec(ExportSpec(style: spec.style, format: spec.format, options: options))
+            }))
+            .labelsHidden()
+            .axLeaf("Export.Toggle.\(leaf)")
         }
-        .toggleStyle(.checkbox)
-        .axLeaf("Export.Toggle.\(leaf)")
+        .help(detail)
     }
 
     private func pickerRow(
         _ title: LocalizedStringKey,
-        detail: LocalizedStringKey,
+        detail: LocalizedStringKey? = nil,
         leaf: String,
         @ViewBuilder control: () -> some View
     ) -> some View {
-        labelledRow(title, detail: detail) {
+        SettingRow(title) {
             control()
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .axLeaf("Export.Picker.\(leaf)")
         }
-    }
-
-    private func labelledRow(
-        _ title: LocalizedStringKey,
-        detail: LocalizedStringKey,
-        @ViewBuilder control: () -> some View
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Color.primaryText)
-                    .modifier(DimsWhenDisabled())
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(1)
-                Spacer(minLength: DS.Spacing.small)
-                control()
-            }
-            Text(detail)
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .modifier(DimsWhenDisabled())
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        .help(detail.map { Text($0) } ?? Text(verbatim: ""))
     }
 
     private var captionLengthBinding: Binding<CaptionLength> {
@@ -478,40 +447,5 @@ struct ExportOffsetField: View {
         seconds.rounded() == seconds
             ? Format.timestampHHMMSS(seconds)
             : Format.subtitleTimestamp(seconds, msSeparator: ".")
-    }
-}
-
-private extension View {
-    /// One style whether chosen or not: swapping styles on a choice rebuilds the chip, and its keyboard focus goes with it.
-    func chip() -> some View {
-        toggleStyle(.button).sheetButton()
-    }
-}
-
-/// Fades an option's words with its control when the option can't apply.
-private struct DimsWhenDisabled: ViewModifier {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func body(content: Content) -> some View {
-        content.opacity(isEnabled ? 1 : 0.5)
-    }
-}
-
-/// An option's name and what it does.
-private struct ExportOptionLabel: View {
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(DS.Font.body)
-                .foregroundStyle(DS.Color.primaryText)
-            Text(detail)
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .modifier(DimsWhenDisabled())
     }
 }

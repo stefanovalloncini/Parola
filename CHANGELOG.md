@@ -60,6 +60,7 @@ The changes you are most likely to notice:
 - When an AI service refuses its key or can't be reached, the message has a button to AI Settings, and a summary that failed always has one.
 - Add to Reminders… under a transcript's action items adds the ones you choose to a list in Apple Reminders, with the day when the text names one. Yours are already checked, and a task added before isn't added twice.
 - Professional tone keeps your numbers, times and names, and tells you when it wrote one that isn't in the text.
+- Hide personal data from online services, in Settings ▸ AI Services: the service gets placeholders, and the answer has the real words back on your Mac. The audio of a file transcribed online still goes out as it is.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
@@ -182,6 +183,7 @@ The changes you are most likely to notice:
 - Name one turn alone: a click on a speaker's name offers All turns or This turn only, and This Is Me is there too.
 - The Speakers sheet shows how long each person spoke, plays their voice and merges two speakers into one with Merge Into…. Undo takes the merge back.
 - Two speakers joined under one name keep the person of the one that stays. The result could stand for the other one before.
+- Hide personal data: names, phone numbers, street addresses, card numbers and words of your own become placeholders in what you export, copy, share or send. The Export sheet lists what was found, and Review… lets you leave some of it. Some can be missed, so look it over.
 
 ### Library
 - The Library can show its entries as a grid of cards: View ▸ as Grid, or the grid button beside Sort. The grid and the list share one selection, so switching keeps what you picked.
@@ -247,6 +249,7 @@ The changes you are most likely to notice:
 - Downloads of models and voices go on from where they stopped after a pause, a lost connection or a quit. They run one after the other beside other work, and show size, speed and time left. On a hotspot or a limited connection they wait for Wi-Fi, unless you press Download Anyway.
 - Settings ▸ Local Models starts with the models on this Mac, recommends one, and says what each is used for and how fast it was. Unused ones are offered for deletion.
 - A damaged model can be repaired without downloading all of it again.
+- The Export sheet groups its options into the file, the text and the times. Options that only move times show once timestamps are on.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
