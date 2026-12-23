@@ -2088,6 +2088,7 @@ final class AppModel {
     @ObservationIgnored let audioRemoval: AudioRemovalController
     @ObservationIgnored let burn: BurnController
     @ObservationIgnored let delivery: DeliveryController
+    @ObservationIgnored let sideWork = SideWork()
     @ObservationIgnored let personalDataFindings = PersonalDataFindings()
     @ObservationIgnored let ruleLists: RuleListsController
     @ObservationIgnored let peopleController: PeopleController

@@ -13,7 +13,7 @@ struct DeliveryToast: View {
         ToastCard(
             status: status,
             message: messageText,
-            detail: hiddenText,
+            detail: hiddenText ?? titleElsewhere,
             actions: actions,
             axPrefix: "Delivery",
             dismiss: { model.delivery.dismissDeliveryNotice() }
@@ -26,6 +26,12 @@ struct DeliveryToast: View {
             model.delivery.dismissDeliveryNotice()
         }
         .axBranch("DeliveryToast")
+    }
+
+    /// Which transcript this is about, unless it is the one on screen.
+    private var titleElsewhere: String? {
+        guard notice.entryID != model.selectedEntryID, let entry = model.libraryEntry(id: notice.entryID) else { return nil }
+        return LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles)
     }
 
     private var hiddenText: String? {

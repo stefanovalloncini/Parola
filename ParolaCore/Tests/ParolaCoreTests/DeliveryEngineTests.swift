@@ -604,6 +604,43 @@ final class DeliveryEngineTests {
         #expect(await engine.recentLog().last?.event == .dropped)
     }
 
+    @Test("a delivery that waited in the queue tells how it ended: sent, or given up on")
+    func queuedDeliveriesTellTheirEnd() async throws {
+        let recorder = MockDeliveryRecorder()
+        let store = try makeStore()
+        let answers = await mock(name: "Answers", recorder: recorder)
+        let gone = await mock(name: "Gone", recorder: recorder)
+        await recorder.setReachable(false, for: gone.id)
+        store.save(queue: [
+            QueuedDelivery(entryID: "sent", destinationID: answers.id, attempt: 1, nextAttemptAt: Date().addingTimeInterval(-2)),
+            QueuedDelivery(
+                entryID: "lost", destinationID: gone.id, attempt: 2,
+                nextAttemptAt: Date().addingTimeInterval(-1), unreachableChecks: DeliveryEngine.maxUnreachableChecks
+            ),
+        ])
+        let clock = TestClock()
+        let ended = EndSpy()
+        let engine = DeliveryEngine(
+            destinations: { [.mock(answers), .mock(gone)] },
+            payload: { id in
+                var payload = DeliveryPayloadTests.payload()
+                payload.entryID = id
+                return payload
+            },
+            store: store, clock: clock,
+            retryEnded: { attempt, entryID in await ended.record(attempt, entryID) }
+        )
+
+        let bothTold = await poll {
+            clock.advance(by: DeliveryEngine.catchUpSpacing)
+            return await ended.attempts.count == 2
+        }
+        #expect(bothTold)
+        #expect(await ended.attempts["sent"]?.outcome.isDelivered == true)
+        #expect(await ended.attempts["lost"]?.outcome == .skipped(reason: .givenUp("Gone")))
+        #expect(await engine.pending().isEmpty)
+    }
+
     @Test("a queue written before the reachability count reads as not waiting")
     func olderQueueDecodes() throws {
         let json = #"[{"entryID":"e","destinationID":"6C9C1E1E-0000-0000-0000-00000000000A","attempt":3,"nextAttemptAt":"2026-09-01T10:00:00Z"}]"#
@@ -965,4 +1002,10 @@ actor ReceiptSpy {
     func record(_ receipt: DeliveryReceipt, _ entryID: LibraryEntry.ID) {
         entries[receipt.destinationID] = entryID
     }
+}
+
+private actor EndSpy {
+    private(set) var attempts: [LibraryEntry.ID: DeliveryAttempt] = [:]
+
+    func record(_ attempt: DeliveryAttempt, _ entryID: LibraryEntry.ID) { attempts[entryID] = attempt }
 }

@@ -270,6 +270,7 @@ public actor DeliveryEngine {
     private let clock: any Clock<Duration>
     private let recordReceipt: @Sendable (DeliveryReceipt, LibraryEntry.ID) async -> Void
     private let hiding: DeliveryHiding?
+    private let retryEnded: @Sendable (DeliveryAttempt, LibraryEntry.ID) async -> Void
 
     private var queue: [QueuedDelivery]
     private var log: DeliveryLog
@@ -277,13 +278,15 @@ public actor DeliveryEngine {
     private var inFlight: Set<QueueKey> = []
     private var cancelledInFlight: Set<QueueKey> = []
 
+    /// `retryEnded` hears of a delivery that waited in the queue and has now gone out or been given up on.
     public init(
         destinations: @escaping @Sendable () async -> [AnyDestination],
         payload: @escaping @Sendable (LibraryEntry.ID) async throws -> DeliveryPayload,
         store: DeliveryQueueStore,
         clock: any Clock<Duration>,
         hiding: DeliveryHiding? = nil,
-        recordReceipt: @escaping @Sendable (DeliveryReceipt, LibraryEntry.ID) async -> Void = { _, _ in }
+        recordReceipt: @escaping @Sendable (DeliveryReceipt, LibraryEntry.ID) async -> Void = { _, _ in },
+        retryEnded: @escaping @Sendable (DeliveryAttempt, LibraryEntry.ID) async -> Void = { _, _ in }
     ) {
         self.destinationsProvider = destinations
         self.payloadProvider = payload
@@ -291,6 +294,7 @@ public actor DeliveryEngine {
         self.clock = clock
         self.recordReceipt = recordReceipt
         self.hiding = hiding
+        self.retryEnded = retryEnded
         self.queue = store.loadQueue()
         self.log = store.loadLog()
         Task { await self.resumeQueue() }
@@ -585,7 +589,7 @@ public actor DeliveryEngine {
             try await destination.checkReachable()
         } catch {
             guard isQueued(key) else { return }
-            deferDueDeliveries(to: destination, after: key, error: error)
+            await deferDueDeliveries(to: destination, after: key, error: error)
             return
         }
         let hides = await hidesPersonalData(key)
@@ -593,13 +597,25 @@ public actor DeliveryEngine {
         do {
             let payload = try await payload(of: key.entryID, hides: hides)
             guard isQueued(key) else { return }
-            _ = await attempt(payload: payload, destination: destination, hides: hides)
+            let outcome = await attempt(payload: payload, destination: destination, hides: hides)
+            await tellEnd(of: key, destination: destination, outcome: outcome)
         } catch let error as DeliveryPayloadError {
             let attempts = queueAttempt(key)
             dequeue(key)
             append(.dropped, entryID: key.entryID, destination: destination, attempt: attempts, detail: error.localizedDescription)
         } catch {
-            _ = failed(key, destination: destination, attempt: queueAttempt(key) + 1, error: error, hides: hides)
+            let outcome = failed(key, destination: destination, attempt: queueAttempt(key) + 1, error: error, hides: hides)
+            await tellEnd(of: key, destination: destination, outcome: outcome)
+        }
+    }
+
+    /// Silent while the delivery goes on waiting, and for one a send by hand or a deletion has settled.
+    private func tellEnd(of key: QueueKey, destination: any DeliveryDestination, outcome: DeliveryOutcome) async {
+        switch outcome {
+        case .delivered, .skipped(.givenUp), .skipped(.rejected):
+            await retryEnded(DeliveryAttempt(destinationID: destination.id, destinationName: destination.name, outcome: outcome), key.entryID)
+        case .queued, .skipped:
+            break
         }
     }
 
@@ -629,16 +645,18 @@ public actor DeliveryEngine {
     }
 
     /// One failed check stands for every delivery to that destination that was due by the time this one was.
-    private func deferDueDeliveries(to destination: any DeliveryDestination, after key: QueueKey, error: any Error) {
+    private func deferDueDeliveries(to destination: any DeliveryDestination, after key: QueueKey, error: any Error) async {
         let firedAt = queue.first { $0.entryID == key.entryID && $0.destinationID == key.destinationID }?.nextAttemptAt
         let dueBy = max(Date(), firedAt ?? Date())
         let due = queue
             .filter { $0.destinationID == destination.id && $0.nextAttemptAt <= dueBy }
             .map { QueueKey(entryID: $0.entryID, destinationID: $0.destinationID) }
             .filter { !inFlight.contains($0) }
-        for dueKey in due {
-            _ = waitForDestination(dueKey, destination: destination, error: error, hides: queued(dueKey)?.hidesPersonalData ?? false)
+        let outcomes = due.map { dueKey in
+            waitForDestination(dueKey, destination: destination, error: error, hides: queued(dueKey)?.hidesPersonalData ?? false)
         }
+        // Told after the loop: a delivery cancelled during an await in it would be queued again.
+        for (dueKey, outcome) in zip(due, outcomes) { await tellEnd(of: dueKey, destination: destination, outcome: outcome) }
     }
 
     private func queued(_ key: QueueKey) -> QueuedDelivery? {

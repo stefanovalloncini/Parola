@@ -6350,6 +6350,35 @@
         }
       }
     },
+    "Parola is still working": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola arbeitet noch"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola aún está trabajando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola travaille encore"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola sta ancora lavorando"
+          }
+        }
+      }
+    },
     "Parola is still working on this recording. Try again when it finishes.": {
       "extractionState": "manual",
       "localizations": {
@@ -42023,6 +42052,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invio: sempre"
+          }
+        }
+      }
+    },
+    "Sending to %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird an %@ gesendet …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando a %@…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi à %@…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invio a %@…"
           }
         }
       }

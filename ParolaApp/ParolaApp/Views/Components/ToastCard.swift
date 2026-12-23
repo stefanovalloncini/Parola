@@ -190,6 +190,7 @@ extension View {
 enum ToastItem: Equatable {
     case takeSaved(TakeSavedNotice)
     case export(ExportNotice)
+    case work(SideWork.Job)
     case arrival(ArrivalNotice)
     case burn(BurnJob)
     case delivery(DeliveryNotice)
@@ -198,6 +199,7 @@ enum ToastItem: Equatable {
         switch self {
         case .takeSaved(let notice): "saved-\(notice.id)"
         case .export(let notice): "export-\(notice.id)"
+        case .work(let job): "work-\(job.id)"
         case .arrival(let notice): "arrival-\(notice.id)"
         case .burn(let job): "burn-\(job.id)"
         case .delivery(let notice): "delivery-\(notice.destinationID)-\(notice.state)"
@@ -207,7 +209,7 @@ enum ToastItem: Equatable {
     /// Needs the user: a failure, or work that stopped and waits for a Retry.
     var needsAttention: Bool {
         switch self {
-        case .takeSaved: false
+        case .takeSaved, .work: false
         case .export(let notice): notice.tone == .failure
         case .arrival(let notice):
             switch notice.state {
@@ -228,6 +230,7 @@ enum ToastItem: Equatable {
         var candidates: [ToastItem] = []
         if let saved = model.takeSavedNotice, model.takeSavedToastIsOnItsTake { candidates.append(.takeSaved(saved)) }
         if let notice = model.exportNotice { candidates.append(.export(notice)) }
+        if let job = model.sideWork.shown.last { candidates.append(.work(job)) }
         if let notice = model.arrivalNotice ?? model.runningArrivalNotice { candidates.append(.arrival(notice)) }
         if let job = model.burn.burnJob { candidates.append(.burn(job)) }
         if let notice = model.delivery.visibleDeliveryNotice { candidates.append(.delivery(notice)) }
@@ -270,6 +273,7 @@ struct ToastHost: View {
         switch item {
         case .takeSaved(let notice): TakeSavedToast(notice: notice)
         case .export(let notice): ExportNoticeStrip(notice: notice)
+        case .work(let job): SideWorkToast(job: job)
         case .arrival(let notice): ArrivalToast(notice: notice)
         case .burn(let job): BurnJobStrip(job: job)
         case .delivery(let notice): DeliveryToast(notice: notice)
