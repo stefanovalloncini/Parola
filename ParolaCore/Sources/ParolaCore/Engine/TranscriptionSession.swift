@@ -308,12 +308,14 @@ public actor TranscriptionSession {
                     reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
                 )
             }
-            guard let decoded = try await decodedCopy(of: audioURL, after: error, duration: readDuration) else { throw error }
+            guard let decoded = try await decodedCopy(of: audioURL, after: error, duration: readDuration) else {
+                throw EngineFailure.wrapping(error, engine: engineID.displayName, step: .transcribing)
+            }
             do {
                 transcript = try await runEngine(on: decoded.url)
             } catch {
                 Self.discardConverted(decoded.url)
-                throw error
+                throw EngineFailure.wrapping(error, engine: engineID.displayName, step: .transcribing)
             }
             decodedFile = decoded.url
             skippedAudio = decoded.skipped
@@ -600,12 +602,13 @@ public actor TranscriptionSession {
         }
     }
 
-    /// WhisperKit and the diarizer wrap a failed read in `audioLoadFailed`, Parakeet in `transcriptionFailed`, Apple Speech not at all.
+    /// WhisperKit and the diarizer wrap a failed read in `audioLoadFailed`, Parakeet in `engineFailed`, Apple Speech not at all.
     static func mayBeDecodeFailure(_ error: any Error) -> Bool {
         if error is CloudTranscriptionError || error is EngineHelperError { return false }
         guard let parola = error as? ParolaError else { return true }
         switch parola {
         case .audioLoadFailed, .transcriptionFailed: return true
+        case .engineFailed(let failure): return !failure.stopsEveryFile
         default: return false
         }
     }
@@ -831,7 +834,12 @@ public actor TranscriptionSession {
 
     /// The one place a model loads for a run, so the app, the CLI and MCP all clear the copies it replaced once it works.
     private func load(_ modelName: String, on active: any Transcriber, isMock: Bool) async throws {
-        try await active.load(model: modelName)
+        do {
+            try await active.load(model: modelName)
+        } catch {
+            let engine = ModelCatalog.variant(id: modelName)?.engineID ?? .whisperKit
+            throw EngineFailure.wrapping(error, engine: engine.displayName, step: .loading, model: modelName)
+        }
         guard !isMock,
               ModelCatalog.variant(id: modelName)?.downloadSource.supersededInstallDirectories.isEmpty == false,
               modelsWithEarlierCopiesHandled.insert(modelName).inserted
@@ -944,7 +952,7 @@ public actor TranscriptionSession {
                 [.language: .safe(LanguageToken(language))]
             )
             let store = modelStore
-            throw ParolaError.unsupportedForEngine(Self.languageRejection(
+            throw ParolaError.languageNotKnown(Self.languageRejection(
                 language, engineID: engineID, variant: variant, supported: caps.supportedLanguages,
                 isInstalled: { store.isInstalled($0) }
             ))
@@ -985,25 +993,13 @@ public actor TranscriptionSession {
         variant: ModelVariant?,
         supported: SupportedLanguages,
         isInstalled: (String) -> Bool
-    ) -> String {
-        guard let variant else {
-            return "\(engineID.displayName) can't transcribe \"\(language)\"."
-        }
-        var message = named(variant)
-        if case .only(let codes) = supported, !codes.isEmpty {
-            let spoken = codes == ["en"] ? "English" : codes.sorted().joined(separator: ", ")
-            message += " only handles \(spoken) and"
-        }
-        message += " can't transcribe \"\(language)\"."
-        if let alternative = ModelCatalog.variantSupporting(language: language, preferring: engineID, isInstalled: isInstalled) {
-            message += " Pick a multilingual model such as \(named(alternative))."
-        }
-        return message
-    }
-
-    /// A display name that already carries a parenthetical would read as a double bracket.
-    private static func named(_ variant: ModelVariant) -> String {
-        variant.displayName.contains("(") ? variant.displayName : "\(variant.displayName) (\(variant.id))"
+    ) -> LanguageRejection {
+        guard let variant else { return LanguageRejection(model: engineID.displayName, language: language) }
+        let known: [String] = if case .only(let codes) = supported { Array(codes) } else { [] }
+        return LanguageRejection(
+            model: variant.id, language: language, known: known,
+            alternative: ModelCatalog.variantSupporting(language: language, preferring: engineID, isInstalled: isInstalled)?.id
+        )
     }
 
     private func ensureBootstrap() async {

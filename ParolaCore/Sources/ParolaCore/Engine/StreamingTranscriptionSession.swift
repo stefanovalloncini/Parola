@@ -324,7 +324,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             throw error
         case .stopped, .stoppedWithoutModel: return stream
         case .permissionDenied: throw StreamingCaptureFailed(text: deniedText)
-        case .failed(let error): throw StreamingCaptureFailed(text: error.localizedDescription)
+        case .failed(let error): throw StreamingCaptureFailed(text: EngineFailure.takeText(for: error))
         }
     }
 
@@ -381,7 +381,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     ) throws -> StreamingRealtimeLoop.Decoder {
         let modelName = lease.modelName
         guard case .whisper(let shared) = lease.payload else {
-            throw ParolaError.engineLoadFailed("Whisper captions were handed another engine's model")
+            throw EngineFailure.wrongModel(engine: "Whisper")
         }
         let kit = shared.kit
         guard let tokenizer = kit.tokenizer else {
@@ -389,7 +389,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                 .streaming, "tokenizer was nil after model load",
                 [.model: .safe(ModelToken(modelName))]
             )
-            throw ParolaError.transcriptionFailed("WhisperKit tokenizer was nil after model load")
+            throw ParolaError.modelLoadFailed(modelName, underlying: "The model has no tokenizer.")
         }
 
         var decoding = liveDecodingOptions(for: options)
@@ -884,7 +884,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     private func handleStreamerFailure(_ error: Error) async {
         ParolaLog.error(.streaming, "streaming failed", failureFields(error))
-        await finishStream(failure: error.localizedDescription)
+        await finishStream(failure: EngineFailure.takeText(for: error))
     }
 
     private func failureFields(_ error: any Error) -> [LogField: LogValue] {

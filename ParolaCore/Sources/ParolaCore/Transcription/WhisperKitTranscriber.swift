@@ -51,9 +51,17 @@ actor WhisperKitTranscriber: Transcriber {
                 .engineWhisperKit, "model \(ModelToken(model)) failed to load",
                 [.error: .error(error)]
             )
-            if isCancellation(error) { throw CancellationError() }
-            throw ParolaError.modelLoadFailed(model, underlying: error.localizedDescription)
+            throw Self.loadFailure(error, model: model)
         }
+    }
+
+    /// Whisper's files are the usual reason a load fails, whatever its library says, unless memory ran out.
+    static func loadFailure(_ error: any Error, model: String) -> any Error {
+        if isCancellation(error) { return CancellationError() }
+        if EngineFailure.cause(of: error, step: .loading) == .outOfMemory {
+            return EngineFailure.wrapping(error, engine: "Whisper", step: .loading)
+        }
+        return ParolaError.modelLoadFailed(model, underlying: error.localizedDescription)
     }
 
     /// An added model's tokenizer folder, tried here first because WhisperKit fetches one it can't load; nil for other models.

@@ -705,8 +705,10 @@ extension AppModel {
         switch error as? ParolaError {
         case .modelNotFound, .unknownModel, .policyRestricted, .featureDisabled, .modelDownloadFailed, .notEnoughDiskSpace,
              .modelChecksumMismatch, .engineLoadFailed, .modelLoadFailed, .engineNotRegistered, .unsupportedForEngine, .invalidLanguage,
-             .ioError(FixedFailureText.audioCopyNotWritten):
+             .languageNotKnown, .ioError(FixedFailureText.audioCopyNotWritten):
             return true
+        case .engineFailed(let failure):
+            return failure.stopsEveryFile
         default:
             return false
         }

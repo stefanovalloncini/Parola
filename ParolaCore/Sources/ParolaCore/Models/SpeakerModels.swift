@@ -8,6 +8,9 @@ extension ModelStore {
     /// What a transcript records as its speaker model once SpeakerKit labels it: the version of the segmenter and embedder it runs.
     public static let speakerKitModelName = "pyannote-v3"
 
+    /// What a failure calls the speaker models, which have no name in the catalog.
+    static let speakerDetectionName = "Speaker detection"
+
     /// What SpeakerKit's segmenter, embedder and clusterer take on disk.
     static let speakerKitBytes: Int64 = 12_000_000
 
@@ -46,7 +49,7 @@ extension ModelStore {
         let held = Int64(sizeOnDisk(at: speakerKitDirectory) ?? 0)
         try checkRoom(
             needing: max(0, Self.speakerKitBytes - held) + Self.spareDiskBytes,
-            for: "Speaker detection",
+            for: Self.speakerDetectionName,
             logging: [:]
         )
     }
@@ -61,7 +64,7 @@ extension ModelStore {
         let held = Int64(sizeOnDisk(at: IncrementalSpeakerLabeler.modelsDirectory(store: self)) ?? 0)
         try checkRoom(
             needing: max(0, Self.speakerLabelerBytes - held) + Self.spareDiskBytes,
-            for: "Speaker detection",
+            for: Self.speakerDetectionName,
             logging: [:]
         )
     }

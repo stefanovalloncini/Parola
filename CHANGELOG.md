@@ -206,6 +206,7 @@ The changes you are most likely to notice:
 - The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
 
 ### Improved
+- When a speech model or the speaker detection fails, Parola says what you can do, such as downloading the model again, closing some apps or picking another model, in your language. The message used to end in a library's English error text. The command line still prints that text after the plain sentence.
 - File transcription and Qwen3.5 4B run in a separate process. Its memory goes back to the Mac when their models unload, and if it crashes, only the jobs it was running fail and can be retried.
 - Buttons, small menus and links across the app light up under the pointer, floating panels included.
 - The scroll bar of the library, Dictations, the queue and Recently Deleted stands at the window's edge, not beside the text.

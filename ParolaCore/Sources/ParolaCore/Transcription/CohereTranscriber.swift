@@ -29,8 +29,7 @@ actor CohereTranscriber: Transcriber {
     }
 
     nonisolated static func languageRejection(_ language: String, model: String) -> ParolaError {
-        let label = ModelCatalog.variant(id: model)?.displayName ?? model
-        return .unsupportedForEngine("\(label) does not support \"\(language)\"")
+        .languageNotKnown(LanguageRejection(model: model, language: language))
     }
 
     func load(model: String) async throws {
@@ -58,10 +57,7 @@ actor CohereTranscriber: Transcriber {
         } catch {
             if isCancellation(error) { throw CancellationError() }
             ParolaLog.error(.engineCohere, "model \(ModelToken(model)) failed to load", [.error: .error(error)])
-            if case .modelNotFound? = error as? CohereAsrError {
-                throw ParolaError.modelLoadFailed(model, underlying: error.localizedDescription)
-            }
-            throw ParolaError.engineLoadFailed("Cohere Transcribe load failed: \(error.localizedDescription)")
+            throw EngineFailure.wrapping(error, engine: "Cohere Transcribe", step: .loading, model: model)
         }
     }
 
@@ -108,8 +104,7 @@ actor CohereTranscriber: Transcriber {
                 fields[.audioSeconds] = .seconds(seconds)
             }
             ParolaLog.error(.engineCohere, "transcribe failed", fields)
-            if case ParolaError.ioError = error { throw error }
-            throw ParolaError.transcriptionFailed("Cohere Transcribe failed: \(error.localizedDescription)")
+            throw EngineFailure.wrapping(error, engine: "Cohere Transcribe", step: .transcribing)
         }
 
         let words = CohereWindows.inOrder(

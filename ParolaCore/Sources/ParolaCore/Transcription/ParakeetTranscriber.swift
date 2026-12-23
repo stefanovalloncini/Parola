@@ -30,8 +30,7 @@ actor ParakeetTranscriber: Transcriber {
     }
 
     nonisolated static func languageRejection(_ language: String, model: String) -> ParolaError {
-        let label = ModelCatalog.variant(id: model)?.displayName ?? model
-        return .unsupportedForEngine("\(label) does not support \"\(language)\"")
+        .languageNotKnown(LanguageRejection(model: model, language: language))
     }
 
     nonisolated static let translationRejection = ParolaError.unsupportedForEngine(FixedFailureText.cannotTranslate("Parakeet"))
@@ -102,17 +101,12 @@ actor ParakeetTranscriber: Transcriber {
         }
     }
 
-    private static func loadFailure(_ error: any Error, model: String) -> ParolaError {
+    private static func loadFailure(_ error: any Error, model: String) -> any Error {
         ParolaLog.error(
             .engineParakeet, "model \(ModelToken(model)) failed to load",
             [.error: .error(error)]
         )
-        switch error as? DownloadError {
-        case .modelMissing?, .networkDisabled?:
-            return ParolaError.modelLoadFailed(model, underlying: error.localizedDescription)
-        default:
-            return ParolaError.engineLoadFailed("Parakeet load failed: \(error.localizedDescription)")
-        }
+        return EngineFailure.wrapping(error, engine: "Parakeet", step: .loading, model: model)
     }
 
     func transcribe(
@@ -122,7 +116,7 @@ actor ParakeetTranscriber: Transcriber {
     ) async throws -> Transcript {
         guard let asr = manager, let modelName = loadedModel else {
             ParolaLog.fault(.engineParakeet, "transcribe called with no model loaded")
-            throw ParolaError.engineLoadFailed("Parakeet model not loaded")
+            throw ParolaError.engineLoadFailed(FixedFailureText.engineModelNotLoaded)
         }
         if let lang = options.language, !Self.accepts(language: lang, forModel: modelName) {
             ParolaLog.notice(.engineParakeet, "rejected language \(LanguageToken(lang))")
@@ -158,8 +152,7 @@ actor ParakeetTranscriber: Transcriber {
                 fields[.audioSeconds] = .seconds(seconds)
             }
             ParolaLog.error(.engineParakeet, "transcribe failed", fields)
-            if case ParolaError.ioError = error { throw error }
-            throw ParolaError.transcriptionFailed("Parakeet transcribe failed: \(error.localizedDescription)")
+            throw EngineFailure.wrapping(error, engine: "Parakeet", step: .transcribing)
         }
 
         let segments = Self.makeSegments(from: result, includeWords: options.wordTimestamps)

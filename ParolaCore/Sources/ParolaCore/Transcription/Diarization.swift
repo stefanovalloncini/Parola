@@ -74,7 +74,9 @@ actor DiarizationService {
                 progressCallback: { _ in onActivity() }
             )
         } catch {
-            throw ParolaError.transcriptionFailed("Diarization failed: \(error.localizedDescription)")
+            if isCancellation(error) { throw CancellationError() }
+            ParolaLog.error(.models, "speaker detection gave up", [.error: .error(error)])
+            throw EngineFailure.wrapping(error, engine: ModelStore.speakerDetectionName, step: .detectingSpeakers)
         }
 
         return Self.merge(transcript: transcript, diarization: result)
@@ -100,9 +102,19 @@ actor DiarizationService {
                 // Another waiter's cancel stopped the load; this one still wants the kit.
                 if load.isCancelled, !Task.isCancelled { continue }
                 if isCancellation(error) { throw CancellationError() }
-                throw ParolaError.engineLoadFailed("SpeakerKit init failed: \(error.localizedDescription)")
+                ParolaLog.error(.models, "the speaker models failed to load", [.error: .error(error)])
+                throw Self.loadFailure(error)
             }
         }
+    }
+
+    /// The models are fetched by the first run that needs them, so a load can also fail for want of a network or of room.
+    static func loadFailure(_ error: any Error) -> any Error {
+        let reason = ModelDownloadFailure.reason(for: error)
+        if [FixedFailureText.downloadOffline, FixedFailureText.downloadDiskFull].contains(reason) {
+            return ParolaError.modelDownloadFailed(ModelStore.speakerDetectionName, underlying: reason)
+        }
+        return EngineFailure.wrapping(error, engine: ModelStore.speakerDetectionName, step: .loadingSpeakers)
     }
 
     private func startKitLoad() throws -> Task<SpeakerKit, any Error> {

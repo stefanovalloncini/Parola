@@ -240,11 +240,17 @@ enum FailureText {
             return String(localized: "A downloaded file failed its integrity check. Download the model again.", bundle: bundle)
         case .audioLoadFailed(let url, let underlying):
             if underlying == FixedFailureText.videoMissing { return parola(.fileMissing(url), bundle: bundle) }
-            return String(localized: "Parola couldn't load the audio from \(url.lastPathComponent). \(reason(underlying, bundle: bundle))", bundle: bundle)
+            let why = fixedReason(underlying, bundle: bundle) ?? patternedReason(underlying, bundle: bundle)
+                ?? String(localized: "The file is damaged or isn't in a format Parola can read.", bundle: bundle)
+            return String(localized: "Parola couldn't load the audio from \(url.lastPathComponent). \(why)", bundle: bundle)
         case .fileMissing(let url):
             return String(localized: "Parola couldn't find \(url.lastPathComponent).", bundle: bundle)
         case .transcriptionFailed(let text), .engineLoadFailed(let text):
             return String(localized: "Transcription failed: \(reason(text, bundle: bundle))", bundle: bundle)
+        case .engineFailed(let failure):
+            return reason(failure.sentence, bundle: bundle)
+        case .languageNotKnown(let rejection):
+            return languageNotKnown(rejection, bundle: bundle)
         #if os(macOS)
         case .modelLoadFailed(let name, FixedFailureText.modelFolderNotAllowed):
             return String(localized: "macOS didn't let Parola open \(modelDisplayName(name)) in your models folder. Allow the folder in System Settings → Privacy & Security → Files & Folders, then try again.", bundle: bundle)
@@ -282,6 +288,15 @@ enum FailureText {
         case .engineNotRegistered:
             return String(localized: "This speech engine isn't available in this build.", bundle: bundle)
         }
+    }
+
+    private nonisolated static func languageNotKnown(_ rejection: LanguageRejection, bundle: Bundle) -> String {
+        let model = modelDisplayName(rejection.model)
+        let language = LanguageDisplay.midSentenceName(for: rejection.language) ?? rejection.language
+        guard let alternative = rejection.alternative else {
+            return String(localized: "\(model) can't transcribe \(language). Pick another model.", bundle: bundle)
+        }
+        return String(localized: "\(model) can't transcribe \(language). Pick a model that can, such as \(modelDisplayName(alternative)).", bundle: bundle)
     }
 
     /// The one wording for a model download that stopped: the model's name, what went wrong when it is known, and that a retry resumes.
@@ -583,7 +598,21 @@ enum FailureText {
             #else
             return String(localized: "iOS can't read this kind of file.", bundle: bundle)
             #endif
+        case FixedFailureText.engineOutOfMemory:
+            return String(localized: "Parola ran out of memory. Close some apps or pick a smaller model, then try again.", bundle: bundle)
+        case FixedFailureText.engineDidNotStart:
+            return String(localized: "The speech model couldn't start. Try again, or pick another model.", bundle: bundle)
+        case FixedFailureText.engineStopped:
+            return String(localized: "Transcription stopped unexpectedly. Try again.", bundle: bundle)
+        case FixedFailureText.audioNotReadable:
+            return String(localized: "The file is damaged or isn't in a format Parola can read.", bundle: bundle)
         #if os(macOS)
+        case FixedFailureText.speakersOutOfMemory:
+            return String(localized: "Parola ran out of memory while detecting speakers. Close some apps and try again.", bundle: bundle)
+        case FixedFailureText.speakerModelsDamaged:
+            return String(localized: "The files for speaker detection may be damaged. Delete them in Settings › Local Models, then try again to download them.", bundle: bundle)
+        case FixedFailureText.speakersNotDetected:
+            return String(localized: "Parola couldn't detect the speakers. Try again.", bundle: bundle)
         case FixedFailureText.audioCopyNotWritten:
             return String(localized: "Parola couldn't write a working copy of the audio to your disk. Free up some space and try again.", bundle: bundle)
         #endif

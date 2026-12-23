@@ -187,7 +187,7 @@ extension TranscriberMockSuites {
                 await waitUntil { controller.state.error != nil }
 
                 let reason = try #require(controller.state.error)
-                #expect(reason.hasSuffix("does not support \"it\""), "\(reason)")
+                #expect(reason.hasPrefix("Parakeet"), "\(reason)")
                 #expect(controller.isPanelShown)
                 #expect(!controller.state.isActive)
 

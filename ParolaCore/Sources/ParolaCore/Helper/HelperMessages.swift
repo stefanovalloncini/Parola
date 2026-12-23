@@ -109,6 +109,7 @@ enum ParolaErrorWire: Codable, Sendable {
     case audioLoadFailed(URL, underlying: String)
     case fileMissing(URL)
     case transcriptionFailed(String)
+    case engineFailed(EngineFailure)
     case engineLoadFailed(String)
     case modelLoadFailed(String, underlying: String)
     case unreadableFile(name: String, reason: String?)
@@ -118,6 +119,7 @@ enum ParolaErrorWire: Codable, Sendable {
     case ioError(String)
     case engineNotRegistered(String)
     case unsupportedForEngine(String)
+    case languageNotKnown(LanguageRejection)
 
     init?(_ error: ParolaError) {
         switch error {
@@ -126,6 +128,7 @@ enum ParolaErrorWire: Codable, Sendable {
         case .audioLoadFailed(let url, let underlying): self = .audioLoadFailed(url, underlying: underlying)
         case .fileMissing(let url): self = .fileMissing(url)
         case .transcriptionFailed(let reason): self = .transcriptionFailed(reason)
+        case .engineFailed(let failure): self = .engineFailed(failure)
         case .engineLoadFailed(let reason): self = .engineLoadFailed(reason)
         case .modelLoadFailed(let name, let underlying): self = .modelLoadFailed(name, underlying: underlying)
         case .unreadableFile(let name, let reason): self = .unreadableFile(name: name, reason: reason)
@@ -135,6 +138,7 @@ enum ParolaErrorWire: Codable, Sendable {
         case .ioError(let reason): self = .ioError(reason)
         case .engineNotRegistered(let id): self = .engineNotRegistered(id)
         case .unsupportedForEngine(let detail): self = .unsupportedForEngine(detail)
+        case .languageNotKnown(let rejection): self = .languageNotKnown(rejection)
         default: return nil
         }
     }
@@ -146,6 +150,7 @@ enum ParolaErrorWire: Codable, Sendable {
         case .audioLoadFailed(let url, let underlying): .audioLoadFailed(url, underlying: underlying)
         case .fileMissing(let url): .fileMissing(url)
         case .transcriptionFailed(let reason): .transcriptionFailed(reason)
+        case .engineFailed(let failure): .engineFailed(failure)
         case .engineLoadFailed(let reason): .engineLoadFailed(reason)
         case .modelLoadFailed(let name, let underlying): .modelLoadFailed(name, underlying: underlying)
         case .unreadableFile(let name, let reason): .unreadableFile(name: name, reason: reason)
@@ -155,6 +160,7 @@ enum ParolaErrorWire: Codable, Sendable {
         case .ioError(let reason): .ioError(reason)
         case .engineNotRegistered(let id): .engineNotRegistered(id)
         case .unsupportedForEngine(let detail): .unsupportedForEngine(detail)
+        case .languageNotKnown(let rejection): .languageNotKnown(rejection)
         }
     }
 }
