@@ -30,38 +30,37 @@ struct SpeakersSheet: View {
         }
     }
 
+    @ViewBuilder
     private var contentBody: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Spacing.medium) {
-                if !transcript.uniqueSpeakers.isEmpty {
-                    SearchPill(text: $searchText, placeholder: "Search speakers…", leaf: "Speakers.TextField.Search")
+        let speakers = transcript.uniqueSpeakers
+        VStack(alignment: .leading, spacing: 0) {
+            if !speakers.isEmpty {
+                SearchPill(text: $searchText, placeholder: "Search speakers…", leaf: "Speakers.TextField.Search")
+                    .padding(.horizontal, DS.Spacing.regular)
+                    .padding(.top, DS.Spacing.small)
+            }
+            SettingsForm {
+                SettingsSection {
+                    if speakers.isEmpty {
+                        Text("This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them.")
+                            .foregroundStyle(DS.Color.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if filteredSpeakers.isEmpty {
+                        InlineEmptyText("No speakers match")
+                    }
+                    ForEach(filteredSpeakers, id: \.self) { speaker in
+                        speakerRow(speaker, among: speakers)
+                    }
                 }
-                if transcript.uniqueSpeakers.isEmpty {
-                    Text("This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them.")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if filteredSpeakers.isEmpty && !transcript.uniqueSpeakers.isEmpty {
-                    Text("No speakers match")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                }
-                let speakers = transcript.uniqueSpeakers
-                ForEach(filteredSpeakers, id: \.self) { speaker in
-                    speakerRow(speaker, among: speakers)
-                }
-                if Self.offersSuggestions(hasSpeakers: !transcript.uniqueSpeakers.isEmpty, hasSuggestions: !filteredSuggestions.isEmpty) {
-                    Divider().padding(.vertical, DS.Spacing.hair)
-                    Text("Recent")
-                        .font(DS.Font.secondary)
-                        .foregroundStyle(DS.Color.secondaryText)
-                    FlowChips(items: filteredSuggestions.map(\.name)) { name in
-                        applySuggestion(name)
+                if Self.offersSuggestions(hasSpeakers: !speakers.isEmpty, hasSuggestions: !filteredSuggestions.isEmpty) {
+                    SettingsSection("Recent") {
+                        FlowChips(items: filteredSuggestions.map(\.name)) { name in
+                            applySuggestion(name)
+                        }
                     }
                 }
             }
-            .padding(DS.Spacing.regular)
+            .sheetForm()
         }
     }
 
@@ -99,14 +98,17 @@ struct SpeakersSheet: View {
         }
     }
 
-    @ViewBuilder
+    /// Who spoke and for how long on the left, the name they get on the right, with what else can become of them under it.
     private func speakerRow(_ speaker: String, among speakers: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: DS.Spacing.small) {
-                Text(speaker)
-                    .font(DS.Font.bodyStrong)
-                    .foregroundStyle(DS.Color.secondaryText)
+        HStack(alignment: .top, spacing: DS.Spacing.small) {
+            if let line = firstLines[speaker], model.player != nil {
+                FirstLineButton(label: speaker, line: line, leaf: "Speakers.Button.PlayFirstLine")
+            }
+            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+                Text(verbatim: speaker)
                     .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(Text(verbatim: speaker))
                 if let seconds = spokenSeconds[speaker] {
                     Text(verbatim: Timecode.format(seconds.rounded()))
                         .font(DS.Font.secondaryDigits)
@@ -115,24 +117,25 @@ struct SpeakersSheet: View {
                         .accessibilityLabel("Speaking time")
                         .accessibilityValue(Text(verbatim: Timecode.format(seconds.rounded())))
                 }
-                Spacer(minLength: DS.Spacing.small)
-                if !drafts.merged.contains(speaker) { mergeMenu(speaker, among: speakers) }
-                if let line = firstLines[speaker], model.player != nil {
-                    FirstLineButton(label: speaker, line: line, leaf: "Speakers.Button.PlayFirstLine")
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: DS.Spacing.tight) {
+                if drafts.merged.contains(speaker) {
+                    mergedLine(speaker)
+                } else {
+                    TextField("Rename", text: renameBinding(for: speaker))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .focused($focusedSpeaker, equals: speaker)
+                        .axLeaf("Speakers.TextField.Rename")
+                    mergeMenu(speaker, among: speakers)
                 }
             }
-            .frame(minHeight: GlyphButtonStyle.defaultSide)
-            if drafts.merged.contains(speaker) {
-                mergedLine(speaker)
-            } else {
-                TextField("Rename", text: renameBinding(for: speaker))
-                    .textFieldStyle(.plain)
-                    .focused($focusedSpeaker, equals: speaker)
-                    .fieldChrome(focused: focusedSpeaker == speaker)
-                    .axLeaf("Speakers.TextField.Rename")
-            }
+            .frame(width: Self.nameColumn, alignment: .trailing)
         }
     }
+
+    private static let nameColumn: CGFloat = 220
 
     @ViewBuilder
     private func mergeMenu(_ speaker: String, among speakers: [String]) -> some View {
@@ -161,24 +164,24 @@ struct SpeakersSheet: View {
         }
     }
 
+    @ViewBuilder
     private func mergedLine(_ speaker: String) -> some View {
-        HStack(spacing: DS.Spacing.regular) {
-            Text("Will merge into \(drafts.outcome(of: speaker).name)")
+        Text("Will merge into \(drafts.outcome(of: speaker).name)")
+            .foregroundStyle(DS.Color.secondaryText)
+            .multilineTextAlignment(.trailing)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: 22)
+        Button { drafts.keepSeparate(speaker) } label: {
+            Text("Keep Separate")
                 .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .lineLimit(1)
-            Button { drafts.keepSeparate(speaker) } label: {
-                Text("Keep Separate")
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.accentInk)
-            }
-            .buttonStyle(.quiet)
-            .fixedSize()
-            .help("Keep \(speaker) separate")
-            .accessibilityLabel(Text("Keep \(speaker) separate"))
-            .axLeaf("Speakers.Button.KeepSeparate")
+                .foregroundStyle(DS.Color.accentInk)
         }
-        .frame(minHeight: 28)
+        .buttonStyle(.quiet)
+        .fixedSize()
+        .help("Keep \(speaker) separate")
+        .accessibilityLabel(Text("Keep \(speaker) separate"))
+        .axLeaf("Speakers.Button.KeepSeparate")
     }
 
     private func renameBinding(for speaker: String) -> Binding<String> {
