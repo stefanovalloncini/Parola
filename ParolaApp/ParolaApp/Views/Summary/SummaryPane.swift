@@ -87,6 +87,6 @@ struct SummaryPane: View {
 enum SummaryLeftOut {
     static func text(_ stretches: [Range<Double>], bundle: Bundle = .main) -> String {
         let spans = stretches.map { "\(Timecode.format($0.lowerBound))–\(Timecode.format($0.upperBound))" }.formatted(.list(type: .and))
-        return String(localized: "Left out, because the model declined to read it: \(spans).", bundle: bundle)
+        return String(localized: "Left out, because the model couldn't summarize it: \(spans).", bundle: bundle)
     }
 }

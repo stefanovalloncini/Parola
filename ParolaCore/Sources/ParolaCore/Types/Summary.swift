@@ -41,7 +41,7 @@ public struct Summary: Codable, Hashable, Sendable {
     /// What wrote this summary, for the line under the heading. Summaries saved before Parola could
     /// pick a model read as the on-device one.
     public var provider: String
-    /// The stretches of the recording, in seconds, the model would not read, so the text says nothing about them.
+    /// The stretches of the recording, in seconds, the model refused or gave no whole reply about, so the text says nothing about them.
     public var leftOut: [Range<Double>]
 
     public static let onDeviceProvider = "Apple Intelligence"
