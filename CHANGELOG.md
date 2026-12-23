@@ -91,7 +91,6 @@ The changes you are most likely to notice:
 - With Reduce Motion, introduction pages change in place instead of sliding.
 - Once you agree to download a model over a limited connection, Parola doesn't ask again for that model until the app is closed, so a first recording during the download starts without the question.
 - The clean-up that empties Recently Deleted after 30 days no longer takes a transcript you have just recovered, on the Mac too.
-- Music from another app keeps playing while you dictate with the Parola keyboard. The first dictation used to stop it.
 - Deleting for good from Recently Deleted takes only transcripts that are on screen and still there, not ones just recovered or hidden by a search, and the question says how many.
 - On iPad, a transcript's page acts only on the transcript it shows. A chat answer that came late, or a transcript that couldn't be opened, left one transcript's title over another, and Delete Audio then erased the wrong recording. The page closes when its transcript is deleted, and a prompt's result opens only on the transcript it was asked for.
 - Transcribe Again keeps its result when a line was starred before it, says so when a change made meanwhile stopped it, and moves line notes to the lines at the same moment. The page shows the new text even if you left it and came back during the run.
@@ -104,9 +103,7 @@ The changes you are most likely to notice:
 - Trying an English-only model no longer changes the language to English for good.
 - Turning a large iPhone to landscape or widening the iPad window keeps the open transcript, its sheets and its playback. Going back to a narrow window keeps the playback.
 - The share sheet takes a recording with a dot in its name, such as a date, and leaves nothing behind when a share fails. A file shared before the introduction is transcribed when it ends.
-- The Parola keyboard stops showing why a dictation failed after two minutes, instead of until you tapped Try again.
 - A dictation cut off by a call, or stopped while its model loads, is still written down, and no longer ends the one you start right after it.
-- What you dictate with the Parola keyboard is saved in Dictations as text, on this device, whether or not it reached the field. Text that is ready after the keyboard has gone waits two minutes for it to come back. When a dictation fails, Parola says why.
 - Live Captions work with Parakeet and Apple Speech, and when they can't start they say why and Try Again works. Translate to English is off for models that can't translate.
 - Live Captions go on after headphones connect or disconnect and after a call, instead of standing still.
 - Words said while the model was still downloading or loading could be missing from a recording's transcript, with nothing to say so. Parola now transcribes such a recording again from its audio once it is saved, and Transcribe Again is in the menu of every transcript that has audio.
@@ -119,7 +116,6 @@ The changes you are most likely to notice:
 - In a chat that came with a transcript from the Mac, a reply cut off for length says so under its text.
 - Follow-up email, a new prompt, writes a short email from a meeting, a long one included. Share, on every prompt's result, hands it to Mail with the subject filled in, or to any other app.
 - A snippet's text goes into a dictation exactly as you wrote it. Capitals and spoken punctuation no longer change it.
-- On iPhone and iPad, a snippet's page has an Insert menu for the date and the time.
 - A question typed in Chat and not sent is still there when you open Chat again for that transcript, and one that failed comes back to be sent again.
 - The prompts' names in a transcript's menu and on their results follow the interface language.
 - Copy, in the menu of a long press on a message in Chat, takes the whole message, with its headings, lists and tables as Markdown.

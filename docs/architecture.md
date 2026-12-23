@@ -91,7 +91,7 @@ Inside `ParolaApp/ParolaApp/`:
 [`ParolaiOS/project.yml`](../ParolaiOS/project.yml) generates `ParolaiOS.xcodeproj`, which is not tracked either. Every target is for iOS 26, iPhone and iPad, with `SWIFT_STRICT_CONCURRENCY: complete`:
 
 - `ParolaiOS`, the app (product name Parola). Its sources are `../Shared`, `SharediOS/` and `ParolaiOS/`.
-- `ParolaiOSKeyboard`, a keyboard extension that dictates through the app.
+- `ParolaiOSKeyboard`, a keyboard extension that dictates through the app. It is left out of the app for now: set `PAROLA_KEYBOARD` to `YES` in `ParolaiOS/project.yml` to have it and what belongs to it.
 - `ParolaiOSShare`, a share extension for audio and video files.
 - `ParolaiOSWidgets`, the widgets, the Control Center controls and the recording Live Activity.
 - `ParolaiOSTests`, unit tests hosted inside the app, and `ParolaiOSUITests`, UI tests in a scheme of their own that run against a made-up library.
