@@ -37,10 +37,13 @@ struct QueueNotices: View {
         VStack(spacing: 0) {
             if let summary {
                 notice(summary.text, symbol: "checkmark.circle", axID: "Batch.Text.Saved", isFirst: true) {
-                    reveal(summary.reveal)
+                    HStack(spacing: DS.Spacing.small) {
+                        reveal(summary.reveal)
+                        saveToMenu
+                    }
                 }
             } else {
-                notice(destination, symbol: "square.and.arrow.down", axID: "Batch.Text.Destination", isFirst: true) { EmptyView() }
+                notice(destination, symbol: "square.and.arrow.down", axID: "Batch.Text.Destination", isFirst: true) { saveToMenu }
             }
             if let download = model.batchModelDownload {
                 notice(
@@ -92,6 +95,29 @@ struct QueueNotices: View {
         }
         .background(RoundedRectangle(cornerRadius: DS.Radius.tile, style: .continuous).fill(DS.Palette.subtleFill))
         .animation(reduceMotion ? nil : DS.Motion.listRows, value: hasNotices)
+    }
+
+    /// Beside the sentence it changes.
+    private var saveToName: String {
+        model.queueDefaultFolder.flatMap { model.libraryFolders.folder(id: $0)?.name } ?? String(localized: "Library")
+    }
+
+    private var saveToMenu: some View {
+        Menu {
+            QueueFolderChoices(
+                model: model, current: .some(model.queueDefaultFolder),
+                choose: { model.settings.queueSaveToFolder = $0 },
+                createFolder: { model.askForNewFolder(.queueDefault) }
+            )
+        } label: {
+            Label(saveToName, systemImage: "folder")
+        }
+        .labelStyle(.titleAndIcon)
+        .filterChip()
+        .help("Save to")
+        .accessibilityLabel("Save to")
+        .accessibilityValue(Text(verbatim: saveToName))
+        .axLeaf("Toolbar.Menu.SaveTo")
     }
 
     @ViewBuilder

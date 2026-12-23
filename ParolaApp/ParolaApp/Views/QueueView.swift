@@ -193,16 +193,30 @@ struct QueueView: View {
     @ViewBuilder
     private func controls(showsControls: Bool) -> some View {
         if showsControls {
-            addFilesChip
-            saveToMenu
-            sortMenu
-            clearFinishedChip
-            if model.canPauseBatchQueue {
-                QueuePauseButton()
+            let runs = model.canPauseBatchQueue || model.batchBuckets.hasInFlight
+            chipGroup(isLast: false) { addFilesChip }
+            chipGroup(isLast: !runs) {
+                sortMenu
+                clearFinishedChip
             }
-            if model.batchBuckets.hasInFlight {
-                QueueCancelAllButton { confirmingCancelAll = true }
+            if runs {
+                chipGroup(isLast: true) {
+                    if model.canPauseBatchQueue {
+                        QueuePauseButton()
+                    }
+                    if model.batchBuckets.hasInFlight {
+                        QueueCancelAllButton { confirmingCancelAll = true }
+                    }
+                }
             }
+        }
+    }
+
+    /// One item of the header's flow, so a narrow page breaks between two groups and never inside one.
+    private func chipGroup<Chips: View>(isLast: Bool, @ViewBuilder _ chips: () -> Chips) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: DS.Spacing.small) {
+            chips()
+            if !isLast { ChipGroupDivider() }
         }
     }
 
@@ -216,28 +230,6 @@ struct QueueView: View {
         .buttonStyle(FilterChipStyle(showsChevron: false))
         .fixedSize()
         .axLeaf("Toolbar.Button.AddFiles")
-    }
-
-    private var saveToMenu: some View {
-        Menu {
-            QueueFolderChoices(
-                model: model, current: .some(model.queueDefaultFolder),
-                choose: { model.settings.queueSaveToFolder = $0 },
-                createFolder: { model.askForNewFolder(.queueDefault) }
-            )
-        } label: {
-            Label(saveToName, systemImage: "folder")
-        }
-        .labelStyle(.titleAndIcon)
-        .filterChip()
-        .help("Save to")
-        .accessibilityLabel("Save to")
-        .accessibilityValue(Text(verbatim: saveToName))
-        .axLeaf("Toolbar.Menu.SaveTo")
-    }
-
-    private var saveToName: String {
-        model.queueDefaultFolder.flatMap { model.libraryFolders.folder(id: $0)?.name } ?? String(localized: "Library")
     }
 
     private var clearFinishedChip: some View {

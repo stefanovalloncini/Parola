@@ -122,6 +122,8 @@ struct JobRow: View, Equatable {
     let error: String?
     let segmentCount: Int
     let isSelected: Bool
+    /// The last row of its group, with no row under it to be parted from.
+    let endsGroup: Bool
     let cancel: JobCancelAction?
     let folderID: UUID?
     let exports: BatchJobExports?
@@ -145,8 +147,8 @@ struct JobRow: View, Equatable {
     @State private var ownHover = false
 
     init(
-        job: BatchJob, isSelected: Bool = false, cancel: JobCancelAction? = nil, exports: BatchJobExports? = nil, serviceName: String? = nil,
-        serviceHelp: String? = nil, choices: BatchJobChoices? = nil
+        job: BatchJob, isSelected: Bool = false, endsGroup: Bool = false, cancel: JobCancelAction? = nil, exports: BatchJobExports? = nil,
+        serviceName: String? = nil, serviceHelp: String? = nil, choices: BatchJobChoices? = nil
     ) {
         self.id = job.id
         self.url = job.url
@@ -155,6 +157,7 @@ struct JobRow: View, Equatable {
         self.error = job.error
         self.segmentCount = job.segmentCount ?? job.transcript?.segments.count ?? 0
         self.isSelected = isSelected
+        self.endsGroup = endsGroup
         self.cancel = cancel
         self.folderID = job.folderID
         self.exports = exports
@@ -170,6 +173,7 @@ struct JobRow: View, Equatable {
             && lhs.segmentCount == rhs.segmentCount && lhs.isSelected == rhs.isSelected && lhs.cancel == rhs.cancel
             && lhs.folderID == rhs.folderID && lhs.exports == rhs.exports && lhs.trackCount == rhs.trackCount
             && lhs.modelID == rhs.modelID && lhs.serviceName == rhs.serviceName && lhs.serviceHelp == rhs.serviceHelp && lhs.choices == rhs.choices
+            && lhs.endsGroup == rhs.endsGroup
     }
 
     private var exportFailure: String? {
@@ -359,7 +363,7 @@ struct JobRow: View, Equatable {
                 .padding(.trailing, DS.Spacing.small)
         } else {
             Rectangle()
-                .fill(DS.Palette.divider.opacity(isSelected || isHovering ? 0 : 1))
+                .fill(DS.Palette.divider.opacity(isSelected || isHovering || endsGroup ? 0 : 1))
                 .frame(height: 1 / displayScale)
                 .padding(.leading, DS.Spacing.small + EntryRowMetrics.rowTextInset)
                 .padding(.trailing, DS.Spacing.small)
