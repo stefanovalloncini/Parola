@@ -2,13 +2,17 @@ import AppKit
 import SwiftUI
 
 extension AppModel.Route {
-    /// The field's own prompt: the Library's also takes a link.
+    /// The field's own prompt: the Library's also takes a link, and two pages have a shorter one where the full name runs past the field.
     func searchPrompt(acceptsLinks: Bool, bundle: Bundle = .main) -> String? {
-        guard self == .transcript, acceptsLinks else { return searchTitle(bundle: bundle) }
-        return String(localized: "Search or paste a link", bundle: bundle)
+        switch self {
+        case .transcript where acceptsLinks: String(localized: "Search or paste a link", bundle: bundle)
+        case .queue, .batch: String(localized: "Search.Prompt.Queue", bundle: bundle)
+        case .recentlyDeleted: String(localized: "Search.Prompt.RecentlyDeleted", bundle: bundle)
+        case .transcript, .statistics, .recording: searchTitle(bundle: bundle)
+        }
     }
 
-    /// The page's search field and Edit ▸ Search both use this name; Statistics and the Stage have nothing to search.
+    /// What Edit ▸ Search is called on the page; Statistics and the Stage have nothing to search.
     func searchTitle(bundle: Bundle = .main) -> String? {
         switch self {
         case .transcript: String(localized: "Search Library", bundle: bundle)
