@@ -152,22 +152,21 @@ private struct SidebarTileLabel<Glyph: View>: View {
 
     private var isKey: Bool { controlActiveState == .key }
 
-    /// The label sits under the glyph, so two lines fit between them and the tile's foot (8 + 18 + 4 + 28 + 8 = 66) and first lines line up across a row in Italian. The narrow trailing side leaves "transkribieren" its line at the sidebar's least width.
+    /// Two lines of the label fit under the glyph (8 + 18 + 4 + 28 + 8 = 66), and first lines line up across a row in Italian. The narrow trailing side leaves "Warteschlange" its line at the sidebar's least width.
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             glyph
                 .opacity(isKey ? 1 : 0.55)
             Text(verbatim: title)
-                .font(DS.Font.secondary.weight(.medium))
+                .font(DS.Font.caption)
                 .foregroundStyle(isKey ? DS.Color.primaryText : DS.Color.secondaryText)
                 .lineLimit(2)
                 .allowsTightening(true)
                 .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
         }
         .padding([.vertical, .leading], DS.Spacing.small)
         .padding(.trailing, DS.Spacing.tight)
-        .frame(maxWidth: .infinity, minHeight: SidebarShortcuts.tileHeight, maxHeight: SidebarShortcuts.tileHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: SidebarShortcuts.tileHeight, maxHeight: SidebarShortcuts.tileHeight, alignment: .topLeading)
     }
 }
 

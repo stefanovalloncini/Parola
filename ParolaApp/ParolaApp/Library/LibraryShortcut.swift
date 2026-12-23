@@ -83,11 +83,12 @@ struct LibraryShortcut: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    /// A tile's name: the menus' title without the ellipsis a button that opens something carries.
+    /// A tile's name: the menus' title without the ellipsis a button that opens something carries, and with Teams short enough for the tile.
     func tileTitle(appName resolved: String? = nil, bundle: Bundle = .main) -> String {
         switch kind {
         case .openFiles: String(localized: "Open Files", bundle: bundle)
         case .link: String(localized: "Transcribe Link", bundle: bundle)
+        case .recordApp: title(appName: (resolved ?? appName)?.replacingOccurrences(of: "Microsoft Teams", with: "Teams"), bundle: bundle)
         default: title(appName: resolved, bundle: bundle)
         }
     }
