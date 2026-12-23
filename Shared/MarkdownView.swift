@@ -17,6 +17,8 @@ struct MarkdownStyle: Equatable {
     let well: Color
     /// False where a short text sits in a bubble of its own width.
     var fillsWidth = true
+    /// False where a long press opens a menu for the whole text.
+    var isSelectable = true
     /// Lists nested further than this stay at its indent.
     var deepestIndent = 5
     /// The room for each column, in ems, under which a table scrolls instead of wrapping its cells.
@@ -70,9 +72,9 @@ private struct MarkdownBlockView: View {
     var body: some View {
         switch block {
         case .text(let words):
-            MarkdownWords(words: words, font: style.text, leading: style.leading)
+            MarkdownWords(words: words, font: style.text, leading: style.leading, isSelectable: style.isSelectable)
         case .heading(let level, let words):
-            MarkdownWords(words: words, font: style.heading(level: level), leading: style.leading)
+            MarkdownWords(words: words, font: style.heading(level: level), leading: style.leading, isSelectable: style.isSelectable)
                 .accessibilityAddTraits(.isHeader)
         case .list(let items):
             MarkdownList(items: items, style: style)
@@ -91,7 +93,7 @@ private struct MarkdownBlockView: View {
                 Text(verbatim: text)
                     .font(style.code)
                     .lineSpacing(2)
-                    .textSelection(.enabled)
+                    .modifier(SelectableText(isOn: style.isSelectable))
                     .fixedSize()
                     .padding(12)
             }
@@ -113,12 +115,13 @@ private struct MarkdownWords: View {
     let words: AttributedString
     let font: Font
     let leading: CGFloat
+    let isSelectable: Bool
 
     var body: some View {
         Text(words)
             .font(font)
             .lineSpacing(leading)
-            .textSelection(.enabled)
+            .modifier(SelectableText(isOn: isSelectable))
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -137,7 +140,7 @@ private struct MarkdownList: View {
                         .foregroundStyle(style.quiet)
                         .fixedSize()
                         .frame(width: column, alignment: .leading)
-                    MarkdownWords(words: item.words, font: style.text, leading: style.leading)
+                    MarkdownWords(words: item.words, font: style.text, leading: style.leading, isSelectable: style.isSelectable)
                 }
                 .padding(.leading, CGFloat(min(item.level, style.deepestIndent)) * column)
                 #if os(iOS)
@@ -203,9 +206,12 @@ private struct MarkdownTableView: View {
             rowGap: style.scaled(8)
         ) {
             ForEach(Array((table.header + table.rows.joined()).enumerated()), id: \.offset) { index, words in
-                MarkdownWords(words: words, font: index < table.header.count ? style.strong : style.text, leading: style.leading)
-                    .multilineTextAlignment(textAlignment(table.alignments[index % table.header.count]))
-                    .accessibilityAddTraits(index < table.header.count ? .isHeader : [])
+                MarkdownWords(
+                    words: words, font: index < table.header.count ? style.strong : style.text, leading: style.leading,
+                    isSelectable: style.isSelectable
+                )
+                .multilineTextAlignment(textAlignment(table.alignments[index % table.header.count]))
+                .accessibilityAddTraits(index < table.header.count ? .isHeader : [])
             }
             ForEach(table.rows.indices, id: \.self) { _ in Hairline(color: style.line) }
         }
@@ -298,6 +304,15 @@ private struct MarkdownTableLayout: Layout {
         stride(from: 0, to: cells.count, by: widths.count).map { start in
             widths.indices.map { cells[start + $0].sizeThatFits(ProposedViewSize(width: widths[$0], height: nil)).height }.max() ?? 0
         }
+    }
+}
+
+private struct SelectableText: ViewModifier {
+    let isOn: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOn { content.textSelection(.enabled) } else { content }
     }
 }
 

@@ -118,6 +118,7 @@ The changes you are most likely to notice:
 - A snippet's text goes into a dictation exactly as you wrote it. Capitals and spoken punctuation no longer change it.
 - A question typed in Chat and not sent is still there when you open Chat again for that transcript, and one that failed comes back to be sent again.
 - The prompts' names in a transcript's menu and on their results follow the interface language.
+- Copy, in the menu of a long press on a message in Chat, takes the whole message, with its headings, lists and tables as Markdown.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.

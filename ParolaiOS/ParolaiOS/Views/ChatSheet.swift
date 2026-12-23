@@ -252,7 +252,7 @@ struct ChatBubble: View {
                 Text(verbatim: shown)
                     .foregroundStyle(DS.Color.onAccent)
             } else {
-                ReplyText(text: shown, blocks: blocks, fillsWidth: false)
+                ReplyText(text: shown, blocks: blocks, fillsWidth: false, isSelectable: false)
             }
             if let cutNote {
                 Text(verbatim: cutNote)
@@ -264,10 +264,24 @@ struct ChatBubble: View {
         .padding(.vertical, 9)
         .background(isUser ? DS.Color.accentFill : Color(uiColor: .secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.bubble, style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: DS.Radius.bubble, style: .continuous))
+        .contextMenu {
+            if !shown.isEmpty {
+                Button(action: copy) { Label("Copy", systemImage: "doc.on.doc") }
+            }
+        }
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
         .padding(isUser ? .leading : .trailing, typeSize.isAccessibilitySize ? DS.Spacing.large : 88)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(spokenLabel(blocks, cutNote: cutNote))
+        .accessibilityActions {
+            if !shown.isEmpty { Button("Copy", action: copy) }
+        }
+    }
+
+    /// The reply as it was written, Markdown marks included.
+    private func copy() {
+        UIPasteboard.general.string = shown
     }
 
     static var thinking: some View {
