@@ -93,8 +93,30 @@ extension DictationCleanupFailure {
         case .emptyReply: String(localized: "Not cleaned up: the reply was empty", bundle: bundle)
         case .snippetNotKept: String(localized: "Not cleaned up: the reply didn't keep a snippet", bundle: bundle)
         case .replyCutOff: String(localized: "Not cleaned up: the reply was cut off", bundle: bundle)
+        case .notTranslated(let reason): reason.note(bundle: bundle)
         case .unknown: String(localized: "Not cleaned up", bundle: bundle)
         }
+    }
+}
+
+extension DictationTranslationFailure {
+    /// One line for the HUD and the History row: why the words went in as spoken and not in the other language.
+    func note(bundle: Bundle = .main) -> String {
+        switch self {
+        case .languagesMissing(let source, let target):
+            String(localized: "Not translated: \(Self.name(source, target)) isn't on this Mac. Download it in Settings ▸ Shortcuts.", bundle: bundle)
+        case .unsupported(let source, let target):
+            String(localized: "Not translated: this Mac can't translate \(Self.name(source, target))", bundle: bundle)
+        case .timedOut: String(localized: "Not translated: it took too long", bundle: bundle)
+        case .incomplete: String(localized: "Not translated: the translation didn't finish", bundle: bundle)
+        case .replyCutOff: String(localized: "Not translated: the reply was cut off", bundle: bundle)
+        case .serviceFailed(let service?): String(localized: "Not translated: \(service) refused or didn't answer", bundle: bundle)
+        case .serviceFailed(nil): String(localized: "Not translated: the AI service refused or didn't answer", bundle: bundle)
+        }
+    }
+
+    private static func name(_ source: String, _ target: String) -> String {
+        AppModel.pairName(AutoTranslationQueue.Pair(source: source, target: target))
     }
 }
 

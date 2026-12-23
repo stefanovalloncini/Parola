@@ -54,6 +54,8 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
     case snippetNotKept
     /// The reply stopped at the model's length limit.
     case replyCutOff
+    /// The take was meant for another language.
+    case notTranslated(DictationTranslationFailure)
     case unknown
 
     private struct Key: CodingKey {
@@ -74,6 +76,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case .emptyReply: "emptyReply"
         case .snippetNotKept: "snippetNotKept"
         case .replyCutOff: "replyCutOff"
+        case .notTranslated: "notTranslated"
         case .unknown: "unknown"
         }
     }
@@ -91,6 +94,7 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
         case "emptyReply": self = .emptyReply
         case "snippetNotKept": self = .snippetNotKept
         case "replyCutOff": self = .replyCutOff
+        case "notTranslated": self = (try? container.decode(DictationTranslationFailure.self, forKey: key)).map(Self.notTranslated) ?? .unknown
         case "serviceFailed":
             let payload = try? container.nestedContainer(keyedBy: Key.self, forKey: key)
             self = .serviceFailed(service: (try? payload?.decodeIfPresent(String.self, forKey: Key("service"))) ?? nil)
@@ -100,6 +104,10 @@ public enum DictationCleanupFailure: Error, Sendable, Equatable, Codable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: Key.self)
+        if case .notTranslated(let reason) = self {
+            try container.encode(reason, forKey: Key(name))
+            return
+        }
         var payload = container.nestedContainer(keyedBy: Key.self, forKey: Key(name))
         if case .serviceFailed(let service?) = self {
             try payload.encode(service, forKey: Key("service"))

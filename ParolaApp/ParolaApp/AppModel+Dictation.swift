@@ -323,6 +323,8 @@ extension AppModel {
               running?.editKeyModifiers == settings.dictationEditModifierFlags,
               running?.questionKeyCode == DictationEditTrigger.questionKey(settings.dictationQuestionKeyCode, features: features),
               running?.questionKeyModifiers == settings.dictationQuestionModifierFlags,
+              running?.translateKeyCode == settings.dictationTranslateKeyCode,
+              running?.translateKeyModifiers == settings.dictationTranslateModifierFlags,
               running?.mode == settings.dictationMode
         else {
             stopDictation()
@@ -384,6 +386,8 @@ extension AppModel {
             editKeyModifiers: settings.dictationEditModifierFlags,
             questionKeyCode: DictationEditTrigger.questionKey(settings.dictationQuestionKeyCode, features: features),
             questionKeyModifiers: settings.dictationQuestionModifierFlags,
+            translateKeyCode: settings.dictationTranslateKeyCode,
+            translateKeyModifiers: settings.dictationTranslateModifierFlags,
             listensForHotkey: activeSideEffects.contains(.dictationHotkey),
             mode: settings.dictationMode,
             mediaSession: mediaSession,
@@ -511,7 +515,8 @@ extension AppModel {
         return pieces.before.isEmpty ? prompt : CompositePostProcessor(pieces.before + [prompt])
     }
 
-    func dictationProcessorPieces(withContext: Bool = true) -> DictationProcessorPieces {
+    /// `translation` is set for a take whose words go in in another language.
+    func dictationProcessorPieces(withContext: Bool = true, translation: DictationTranslation? = nil) -> DictationProcessorPieces {
         let contextConfig = DictationContextConfig(
             selectionEnabled: withContext && settings.dictationContextSelection,
             clipboardEnabled: withContext && settings.dictationContextClipboard,
@@ -537,6 +542,7 @@ extension AppModel {
             cleanupRunner: dictationCleanupRunner()
         )
         prompt.scopedContext = { DictationContextProvider(source: MacContextSource(targetProcessID: $0)) }
+        prompt.translation = translation
         var before: [any TextPostProcessor] = []
         if settings.dictationStripSelfCorrections {
             before.append(SelfCorrectionCleaner())
@@ -550,8 +556,10 @@ extension AppModel {
         return DictationProcessorPieces(prompt: prompt, before: before, snippets: expander)
     }
 
-    func dictationPipelineConfiguration() -> DictationPipelineConfiguration {
-        let pieces = dictationProcessorPieces()
+    func dictationPipelineConfiguration(translatingInto language: String? = nil) -> DictationPipelineConfiguration {
+        let pieces = dictationProcessorPieces(
+            translation: language.map { dictationController.translation.translation(into: $0, spokenIn: dictationBaseLanguage()) }
+        )
         let workflows = dictationWorkflows()
         let pasteDelay = max(0, min(2000, settings.dictationPasteDelayMs))
         let keepsHistory = dictationHistoryIsOn
@@ -569,7 +577,15 @@ extension AppModel {
                 var inserter = Self.dictationInserter(for: target, workflows: workflows, pasteDelay: pasteDelay, keepsHistory: keepsHistory)
                 let resolved = DictationWorkflowMap.resolve(in: workflows, bundleID: target?.bundleID, url: target?.url)
                 inserter.send = send.overridden(by: resolved.sends)
-                return DictationTakeBinding(postProcessor: Self.dictationProcessor(for: target, pieces: pieces), inserter: inserter)
+                var pieces = pieces
+                if pieces.prompt.translation != nil, inserter.send.endWordSends {
+                    let spoken = SpokenSendWord()
+                    pieces.prompt.translation?.withoutOrders = { spoken.taking(from: $0) }
+                    inserter.spokenSend = spoken
+                }
+                return DictationTakeBinding(
+                    postProcessor: Self.dictationProcessor(for: target, pieces: pieces), inserter: inserter, translatesInto: language
+                )
             }
         )
     }
@@ -605,13 +621,13 @@ extension AppModel {
     }
 
     func pressedPipelineConfiguration() -> DictationPipelineConfiguration {
-        var configuration = dictationPipelineConfiguration()
+        let marked = dictationController.pressLatch.take()
+        let press = scratchpadTakeArmed ? .dictation : marked
+        var configuration = dictationPipelineConfiguration(translatingInto: press == .translation ? settings.dictationTranslateTarget : nil)
         configuration.language = dictationBaseLanguage()
         configuration.initialPrompt = dictationInitialPrompt(language: configuration.language)
         configuration.keepsAudio = dictationHistoryKeepsAudioNow && !secureInputIsOn()
         lastDictationModel = configuration.modelName
-        let marked = dictationController.pressLatch.take()
-        let press = scratchpadTakeArmed ? .dictation : marked
         dictationController.notePress(press)
         switch press {
         case .edit:
@@ -619,7 +635,7 @@ extension AppModel {
         case .question:
             let words = FindReplacePostProcessor(rules: ruleLists.dictationWordRules)
             return dictationController.question.takeConfiguration(configuration, words: words)
-        case .dictation:
+        case .dictation, .translation:
             break
         }
         if scratchpadTakeArmed, let scratchpad {
@@ -706,7 +722,7 @@ extension AppModel {
 }
 
 struct DictationProcessorPieces: Sendable {
-    let prompt: PromptDictationProcessor
+    var prompt: PromptDictationProcessor
     let before: [any TextPostProcessor]
     let snippets: SnippetExpander?
 }

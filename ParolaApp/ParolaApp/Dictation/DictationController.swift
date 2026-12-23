@@ -56,8 +56,11 @@ final class DictationController {
     @ObservationIgnored private var nextTake = DictationPress.dictation
     /// The take listening now is a question; the HUD says so in place of Listening.
     private(set) var takeAsks = false
+    /// The language the take listening now goes into, by name, when its words are to be translated.
+    private(set) var takeTranslatesInto: String?
     /// The question asked by voice, whose answer the HUD shows once its take is over.
     @ObservationIgnored let question = SpokenQuestionController()
+    @ObservationIgnored let translation = DictationTranslationController()
     @ObservationIgnored private var insertingAnswer = false
     /// Where the recording pill is while it is up, which an answer keeps clear of.
     @ObservationIgnored var recordingPillFrame: @MainActor () -> NSRect? = { nil }
@@ -160,6 +163,8 @@ final class DictationController {
         var editKeyModifiers: NSEvent.ModifierFlags = []
         var questionKeyCode = DictationEditTrigger.noKey
         var questionKeyModifiers: NSEvent.ModifierFlags = []
+        var translateKeyCode = DictationEditTrigger.noKey
+        var translateKeyModifiers: NSEvent.ModifierFlags = []
         /// Off unless the launch owns the dictation hotkey: a test sandbox must not hear keys pressed in other apps.
         var listensForHotkey = false
         var mode: DictationMode
@@ -310,7 +315,7 @@ final class DictationController {
     }
 
     /// Without the hotkey the coordinator still arms, so `simulatePress()` and `simulateRelease()` keep working.
-    /// Each trigger marks on `latch` what its press is: an edit with Shift held or the Edit by Voice key, a question with the Ask by Voice key.
+    /// Each trigger marks on `latch` what its press is: an edit with Shift held or the Edit by Voice key, a question with the Ask by Voice key, a translation with the Dictate and Translate key.
     static func hotkeyMonitor(
         for configuration: Configuration, latch: DictationPressLatch = DictationPressLatch(),
         refused: @escaping @MainActor (DictationKeyRefusal) -> Void = { _ in }
@@ -339,6 +344,10 @@ final class DictationController {
         if configuration.questionKeyCode != DictationEditTrigger.noKey {
             let questionKey = GlobalHotkeyMonitor(keyCode: configuration.questionKeyCode, modifiers: configuration.questionKeyModifiers)
             monitors.append(PressMarkingHotkeyMonitor(questionKey, latch: latch) { .question })
+        }
+        if configuration.translateKeyCode != DictationEditTrigger.noKey {
+            let translateKey = GlobalHotkeyMonitor(keyCode: configuration.translateKeyCode, modifiers: configuration.translateKeyModifiers)
+            monitors.append(PressMarkingHotkeyMonitor(translateKey, latch: latch) { .translation })
         }
         return CombinedHotkeyMonitor(monitors)
     }
@@ -659,8 +668,8 @@ final class DictationController {
         if case .listening = state {} else { stopSilenceWatch() }
         if let line = Self.announcement(from: previous, to: state) {
             let onClipboard = failureIsOnClipboard && { if case .failed = state { true } else { false } }()
-            let asks = state == .listening && nextTake == .question
-            speak(asks ? line.text + ", " + String(localized: "Question") : line.text, onClipboard ? .medium : line.priority)
+            let kind = state == .listening ? spokenKind(of: nextTake) : nil
+            speak(kind.map { line.text + ", " + $0 } ?? line.text, onClipboard ? .medium : line.priority)
         }
         self.state = state
         appModel?.dictationState = state
@@ -893,7 +902,20 @@ final class DictationController {
         hideHUD()
     }
 
-    /// What the press being started is; an edit's and a question's pill say so.
+    /// What VoiceOver adds to Listening for a take that isn't a plain dictation or an edit.
+    private func spokenKind(of press: DictationPress) -> String? {
+        switch press {
+        case .question: String(localized: "Question")
+        case .translation: translationTarget.map { String(localized: "Translates into \($0)") }
+        case .dictation, .edit: nil
+        }
+    }
+
+    private var translationTarget: String? {
+        appModel.map { SupportedLanguages.displayName(for: $0.settings.dictationTranslateTarget) }
+    }
+
+    /// What the press being started is; the pill of an edit, a question and a translation says so.
     func notePress(_ press: DictationPress) {
         nextTake = press
     }
@@ -1108,6 +1130,10 @@ final class DictationController {
         let press = nextTake
         nextTake = .dictation
         takeAsks = press == .question
+        takeTranslatesInto = press == .translation ? translationTarget : nil
+        if press == .translation, let model = appModel, model.activeSideEffects.contains(.dictationHotkey) {
+            translation.warmUp(into: model.settings.dictationTranslateTarget, spokenIn: model.dictationBaseLanguage())
+        }
         // A question that fails must not offer the last dictation's Try Again, which would type it.
         if takeAsks { questionTakeEnded(nil) }
         guard let model = appModel else { return }
@@ -1119,7 +1145,7 @@ final class DictationController {
         case .question:
             DictationCleanupWarmUp.start(for: .libraryQuestions, on: model)
             return
-        case .dictation:
+        case .dictation, .translation:
             break
         }
         let app = menuApp()

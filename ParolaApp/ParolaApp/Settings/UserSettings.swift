@@ -36,6 +36,8 @@ final class UserSettings {
         case dictationEditKeyModifiers
         case dictationQuestionKeyCode
         case dictationQuestionKeyModifiers
+        case dictationTranslateKeyCode
+        case dictationTranslateKeyModifiers
         case useStreaming
         case scratchpadKeepOnTop
         case playbackRate
@@ -78,6 +80,9 @@ final class UserSettings {
         self.dictationEditKeyModifiers = defaults.int(.dictationEditKeyModifiers)
         self.dictationQuestionKeyCode = defaults.int(.dictationQuestionKeyCode)
         self.dictationQuestionKeyModifiers = defaults.int(.dictationQuestionKeyModifiers)
+        self.dictationTranslateKeyCode = defaults.int(.dictationTranslateKeyCode)
+        self.dictationTranslateKeyModifiers = defaults.int(.dictationTranslateKeyModifiers)
+        self.dictationTranslateTarget = defaults.string(.dictationTranslateTarget)
         self.dictationIndicatorStyleRaw = defaults.string(.dictationIndicatorStyleRaw)
         self.dictationCleanupPromptID = defaults.string(.dictationCleanupPromptID)
         self.dictationPerAppOverridesJSON = defaults.string(.dictationPerAppOverridesJSON)
@@ -764,11 +769,33 @@ final class UserSettings {
             report(.dictationQuestionKeyModifiers)
         }
     }
+    /// The Dictate and Translate key, `DictationEditTrigger.noKey` until one is recorded.
+    var dictationTranslateKeyCode: Int = SettingKey.dictationTranslateKeyCode.defaultInt {
+        didSet {
+            guard oldValue != dictationTranslateKeyCode else { return }
+            defaults.set(dictationTranslateKeyCode, for: .dictationTranslateKeyCode)
+            report(.dictationTranslateKeyCode)
+        }
+    }
+    var dictationTranslateKeyModifiers: Int = SettingKey.dictationTranslateKeyModifiers.defaultInt {
+        didSet {
+            guard oldValue != dictationTranslateKeyModifiers else { return }
+            defaults.set(dictationTranslateKeyModifiers, for: .dictationTranslateKeyModifiers)
+            report(.dictationTranslateKeyModifiers)
+        }
+    }
+    /// The language Dictate and Translate puts the words into, as a code; read at each press.
+    var dictationTranslateTarget: String = SettingKey.dictationTranslateTarget.defaultString {
+        didSet { defaults.set(dictationTranslateTarget, for: .dictationTranslateTarget) }
+    }
     var dictationEditModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationEditKeyModifiers)).intersection([.command, .option, .control, .shift])
     }
     var dictationQuestionModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationQuestionKeyModifiers)).intersection([.command, .option, .control, .shift])
+    }
+    var dictationTranslateModifierFlags: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(dictationTranslateKeyModifiers)).intersection([.command, .option, .control, .shift])
     }
     var dictationCancelModifierFlags: NSEvent.ModifierFlags {
         NSEvent.ModifierFlags(rawValue: UInt(dictationCancelKeyModifiers)).intersection([.command, .option, .control, .shift])

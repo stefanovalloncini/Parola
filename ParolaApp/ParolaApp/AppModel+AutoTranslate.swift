@@ -225,7 +225,7 @@ extension AppModel {
         autoTranslation.dismissNotice(for: id)
     }
 
-    static func pairName(_ pair: AutoTranslatePair) -> String {
+    nonisolated static func pairName(_ pair: AutoTranslatePair) -> String {
         "\(SupportedLanguages.displayName(for: pair.source)) → \(SupportedLanguages.displayName(for: pair.target))"
     }
 

@@ -45,6 +45,8 @@ struct DictationHUDFace: View {
     var modeName: String?
     /// The take listening is a question.
     var asks = false
+    /// The language the take listening goes into, by name, when it is translated.
+    var translatesInto: String?
     /// What `.answer` draws.
     var answer: DictationAnswerCard?
     var meter: LevelMeter?
@@ -172,6 +174,7 @@ struct DictationHUDFace: View {
                 .font(DS.Font.bodyStrong)
                 .foregroundStyle(hasWords || phase == .nothingHeard ? .secondary : .primary)
                 .lineLimit(1)
+                .accessibilityLabel(spokenLabel)
                 .padding(.leading, DS.Spacing.small)
             if isOverlay, let modeName {
                 styleLabel(modeName)
@@ -370,10 +373,15 @@ struct DictationHUDFace: View {
         .accessibilityHidden(true)
     }
 
+    private var spokenLabel: String {
+        guard phase == .listening, let translatesInto else { return label }
+        return String(localized: "Translates into \(translatesInto)")
+    }
+
     private var label: String {
         switch phase {
         case .ready: String(localized: "Ready")
-        case .listening: asks ? String(localized: "Question") : String(localized: "Listening")
+        case .listening: asks ? String(localized: "Question") : translatesInto.map { "→ \($0)" } ?? String(localized: "Listening")
         case .transcribing: String(localized: "Transcribing")
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
         case .preparing: DictationHUDPhase.preparingLine()
@@ -472,7 +480,7 @@ struct DictationHUDFace: View {
                 checkmark(size: 13)
             default:
                 ring
-                Image(systemName: stops ? "stop.fill" : asks ? "questionmark" : "mic.fill")
+                Image(systemName: stops ? "stop.fill" : asks ? "questionmark" : translatesInto != nil ? DS.Symbol.translation : "mic.fill")
                     .font(.system(size: stops ? 11 : 13, weight: stops ? .bold : .semibold))
                     .foregroundStyle(.primary)
                     .contentTransition(.symbolEffect(.replace))

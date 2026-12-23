@@ -9,6 +9,7 @@ enum DictationPress: Sendable {
     case dictation
     case edit
     case question
+    case translation
 }
 
 /// Shift added to the dictation trigger starts an edit by voice instead of a dictation.
@@ -28,7 +29,7 @@ enum DictationEditTrigger {
         return modifiers.intersection([.command, .control, .option, .shift]).union(.shift)
     }
 
-    /// The Edit by Voice and Ask by Voice keys have no shortcut until one is recorded.
+    /// The Edit by Voice, Ask by Voice and Dictate and Translate keys have no shortcut until one is recorded.
     static let noKey = -1
 
     /// The Ask by Voice key as dictation listens for it: none while AI is switched off by policy, as nothing could answer.

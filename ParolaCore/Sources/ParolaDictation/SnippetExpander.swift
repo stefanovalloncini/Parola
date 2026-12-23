@@ -175,6 +175,33 @@ struct MarkedSnippets: Sendable {
         text.replacing(mark, with: "").contains { $0.isLetter || $0.isNumber }
     }
 
+    static func holdsLetters(_ text: String) -> Bool {
+        text.replacing(mark, with: "").contains(where: \.isLetter)
+    }
+
+    /// The same marks around other words.
+    func around(_ words: String) -> MarkedSnippets {
+        MarkedSnippets(text: words, texts: texts, holdsClipboard: holdsClipboard, holdsSelection: holdsSelection)
+    }
+
+    /// The words with every mark taken out.
+    static func withoutMarks(_ text: String) -> String {
+        text.replacing(mark, with: " ")
+    }
+
+    /// `text` cut at its marks, in order.
+    static func pieces(of text: String) -> [(text: String, isMark: Bool)] {
+        var pieces: [(text: String, isMark: Bool)] = []
+        var end = text.startIndex
+        for match in text.matches(of: mark) {
+            if end < match.range.lowerBound { pieces.append((String(text[end..<match.range.lowerBound]), false)) }
+            pieces.append((String(match.output), true))
+            end = match.range.upperBound
+        }
+        if end < text.endIndex { pieces.append((String(text[end...]), false)) }
+        return pieces
+    }
+
     /// Whether `reply` holds the marks of `sent`: none lost, repeated, made up or bent out of shape, as in `{1}`.
     static func areKept(from sent: String, in reply: String) -> Bool {
         let anyShape = /\{+\s*[0-9]+\s*\}+/.matchingSemantics(.unicodeScalar)
