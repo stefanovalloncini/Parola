@@ -8,6 +8,7 @@ import ParolaCore
 @Observable
 final class ModelDownload {
     let lane: DownloadLane
+    let speakers: SpeakerModelDownloads
     /// The model Parola suggests for this Mac; nil where there is none to download.
     private(set) var offeredID: String?
     private(set) var offerDeclined: Bool
@@ -29,7 +30,9 @@ final class ModelDownload {
     init(defaults: UserDefaults, offeredID: String?, lane: DownloadLane? = nil) {
         self.defaults = defaults
         self.offeredID = offeredID
-        self.lane = lane ?? DownloadLane(defaults: defaults)
+        let lane = lane ?? DownloadLane(defaults: defaults)
+        self.lane = lane
+        speakers = SpeakerModelDownloads(lane: lane)
         offerDeclined = defaults.bool(.modelOfferDeclined)
         takesOverFrom = defaults.dictionary(forKey: Self.takesOverKey) as? [String: String] ?? [:]
     }

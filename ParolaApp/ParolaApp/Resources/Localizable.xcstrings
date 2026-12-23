@@ -88317,6 +88317,64 @@
         }
       }
     },
+    "Live speaker detection": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Sprechererkennung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detección de hablantes en directo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détection des intervenants en direct"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identificazione degli speaker in tempo reale"
+          }
+        }
+      }
+    },
+    "Downloading the models for speaker detection": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelle für die Sprechererkennung werden geladen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando los modelos para la detección de hablantes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement des modèles pour la détection des intervenants"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarico i modelli per l'identificazione degli speaker"
+          }
+        }
+      }
+    },
     "Waiting for Wi-Fi": {
       "extractionState": "manual",
       "localizations": {

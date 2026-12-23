@@ -612,7 +612,7 @@ final class ParolaAutomationServer {
             "hasTranscript": .bool(model.transcript != nil),
             "transcriptSegments": .int(model.transcript?.segments.count ?? 0),
             "availableModels": .array(AppModel.selectableModelNames(model.availableModels).map { .string($0) }),
-            "downloads": Self.downloadsState(model.modelDownload),
+            "downloads": Self.downloadsState(model),
             "isRunningPrompt": .bool(model.isRunningPrompt),
             "youtubeSheetOpen": .bool(model.youtubeSheetOpen),
             "liveCaptionsActive": .bool(model.liveCaptions?.isActive ?? false),
@@ -731,16 +731,16 @@ final class ParolaAutomationServer {
         return phaseName(model.phase)
     }
 
-    /// What is coming down, in line order, then the models that stopped on the way.
-    private static func downloadsState(_ downloads: ModelDownload) -> AutomationValue {
-        let coming = downloads.lane.downloads.map { download in
+    /// What is coming down, in line order, then what stopped on the way.
+    private static func downloadsState(_ model: AppModel) -> AutomationValue {
+        let coming = model.modelDownload.lane.downloads.map { download in
             AutomationValue.object([
                 "id": .string(download.id), "state": .string("\(download.state)"), "progress": .double(download.fraction),
             ])
         }
-        let stopped = downloads.stoppedIDs.map { id in
+        let stopped = StoppedDownload.all(in: model).map { download in
             AutomationValue.object([
-                "id": .string(id), "state": .string("stopped"), "error": downloads.failures[id].map { .string($0) } ?? .null,
+                "id": .string(download.id), "state": .string("stopped"), "error": download.failure.map { .string($0) } ?? .null,
             ])
         }
         return .array(coming + stopped)

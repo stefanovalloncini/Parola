@@ -301,10 +301,12 @@ enum FailureText {
 
     /// The one wording for a model download that stopped: the model's name, what went wrong when it is known, and that a retry resumes unless a full disk took the room back.
     private nonisolated static func modelDownload(_ name: String, underlying: String, bundle: Bundle) -> String {
-        let model = modelDisplayName(name)
+        let model = modelDisplayName(name, bundle: bundle)
         switch underlying {
         case FixedFailureText.downloadOffline:
             return offlineDownload(model: model, bundle: bundle)
+        case FixedFailureText.downloadCancelled:
+            return String(localized: "The download was canceled.", bundle: bundle)
         #if os(macOS)
         case FixedFailureText.modelsFolderAway:
             return String(localized: "Your models folder is on a disk that isn't connected. Connect it, or choose another folder in Settings › Local Models.", bundle: bundle)
@@ -329,8 +331,9 @@ enum FailureText {
     }
 
     /// Downloaders name a model by its catalog id, its folder in the repo or its install directory.
-    nonisolated static func modelDisplayName(_ name: String) -> String {
-        ModelCatalog.all.first {
+    nonisolated static func modelDisplayName(_ name: String, bundle: Bundle = .main) -> String {
+        if let model = SpeakerModel.allCases.first(where: { $0.name == name }) { return SpeakerModelDownloads.title(of: model, bundle: bundle) }
+        return ModelCatalog.all.first {
             $0.id == name || $0.downloadSource.subpath == name || $0.downloadSource.installDirectory == name
         }?.displayName ?? name
     }

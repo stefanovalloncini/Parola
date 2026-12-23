@@ -197,6 +197,7 @@ public actor TranscriptionSession {
             [.model: .safe(ModelToken(modelName))]
         )
 
+        let speakerModels = options.diarize && diarizeStep == nil ? await diarizer.fetchAhead() : nil
         // One read decides both the download and the engine that runs, so the two can't disagree.
         let mock = await registry.mock(for: engineID)
         if mock == nil, engineID != .cloud, !modelStore.isInstalled(modelName) {
@@ -354,7 +355,8 @@ public actor TranscriptionSession {
                 labelled = try await self.diarizeUnlessStalled(
                     transcript: tidied,
                     audioURL: readURL,
-                    numberOfSpeakers: options.expectedSpeakers
+                    numberOfSpeakers: options.expectedSpeakers,
+                    models: speakerModels
                 )
             }
             guard let sides = options.speakerSides else { return labelled }
@@ -629,6 +631,17 @@ public actor TranscriptionSession {
         return sided
     }
 
+    /// Brings the speaker models down through `fetch`, which can show the download; with `ahead`, from the start of a run that will
+    /// need them rather than at its end.
+    public func useSpeakerModelFetch(ahead: Bool, _ fetch: @escaping SpeakerModelFetch) async {
+        await diarizer.useFetch(ahead: ahead, fetch)
+    }
+
+    /// Hears how far the speaker models are when a run has to download them, from 0 to 1.
+    public func reportSpeakerModelDownload(to report: @escaping @Sendable (Double) -> Void) async {
+        await diarizer.reportDownload(to: report)
+    }
+
     /// Stages speaker labels in place of SpeakerKit. Internal, so the CLI and both apps always
     /// run the real diarizer.
     func useDiarization(_ step: @escaping DiarizeStep) {
@@ -702,6 +715,7 @@ public actor TranscriptionSession {
         transcript: Transcript,
         audioURL: URL,
         numberOfSpeakers: Int?,
+        models: Task<Void, any Error>? = nil,
         onActivity: @escaping @Sendable () -> Void = {}
     ) async throws -> Transcript {
         if let diarizeStep {
@@ -711,6 +725,7 @@ public actor TranscriptionSession {
             transcript: transcript,
             audioURL: audioURL,
             numberOfSpeakers: numberOfSpeakers,
+            models: models,
             onActivity: onActivity
         )
     }
@@ -719,13 +734,14 @@ public actor TranscriptionSession {
     private func diarizeUnlessStalled(
         transcript: Transcript,
         audioURL: URL,
-        numberOfSpeakers: Int?
+        numberOfSpeakers: Int?,
+        models: Task<Void, any Error>?
     ) async throws -> Transcript {
         let labelled: Transcript?
         do {
             labelled = try await StallDeadline.run(quietFor: speakerQuietLimit, clock: speakerClock) { beat in
                 try await self.diarize(
-                    transcript: transcript, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers, onActivity: beat
+                    transcript: transcript, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers, models: models, onActivity: beat
                 )
             }
         } catch {

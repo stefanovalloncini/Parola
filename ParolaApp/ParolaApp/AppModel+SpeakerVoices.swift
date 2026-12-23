@@ -15,6 +15,7 @@ protocol SpeakerVoiceSampling: Sendable {
 
 struct ModelSpeakerVoiceSampling: SpeakerVoiceSampling {
     let sampler = SpeakerVoiceSampler()
+    var fetch: @Sendable () async throws -> Void = { try await SpeakerVoiceSampler.downloadModel() }
 
     func sample(
         speaker: String, in transcript: Transcript, audioURL: URL, channel: VoiceChannel, entryID: String,
@@ -34,7 +35,7 @@ struct ModelSpeakerVoiceSampling: SpeakerVoiceSampling {
     }
 
     func downloadModel() async throws {
-        try await SpeakerVoiceSampler.downloadModel()
+        try await fetch()
     }
 }
 

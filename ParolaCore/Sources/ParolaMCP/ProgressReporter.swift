@@ -104,6 +104,10 @@ struct TranscribeProgressMap: Sendable {
         )
     }
 
+    var downloadingSpeakerModels: ProgressSample {
+        ProgressSample(percent: Self.ceiling, message: "Downloading the models for speaker detection")
+    }
+
     func entering(_ stage: TranscribeStage) -> ProgressSample {
         switch stage {
         case .preparingAudio:

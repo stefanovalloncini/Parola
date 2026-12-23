@@ -57,32 +57,8 @@ extension IncrementalSpeakerLabeler {
 
     /// True when the FluidAudio diarizer models are already on disk under the model store, with no download still running.
     public static func modelsInstalled(store: ModelStore = .shared) -> Bool {
-        let dir = modelsDirectory(store: store)
-        let fm = FileManager.default
-        guard !fm.fileExists(atPath: dir.appendingPathComponent(HuggingFaceDownloader.sidecarFilename).path) else { return false }
-        return ModelNames.Diarizer.requiredModels.allSatisfy {
-            fm.fileExists(atPath: dir.appendingPathComponent($0).path)
-        }
+        store.isInstalled(.live)
     }
-
-    /// Downloads the FluidAudio diarizer models into the model store at FluidAudio's pin, after the download policy and room checks.
-    /// Models already on disk are left alone, and a second request waits for the first rather than writing beside it.
-    public static func downloadModels(store: ModelStore = .shared) async throws {
-        let folder = modelsDirectory(store: store)
-        try await modelDownloads.serialized(folder.path) {
-            guard !modelsInstalled(store: store) else { return }
-            try store.checkSpeakerLabelerDownload()
-            try await HuggingFaceDownloader.snapshot(
-                repo: Repo.diarizer.remotePath,
-                revision: Repo.diarizer.revision,
-                include: ModelNames.Diarizer.requiredModels.sorted().map { $0 + "/" },
-                to: folder,
-                progress: nil
-            )
-        }
-    }
-
-    private static let modelDownloads = DownloadGate()
 
     /// A labeler for one take that embeds with the process-wide models. The load starts now and the first label waits for it,
     /// so a take opens its microphone without the load and keeps the models for the next one.

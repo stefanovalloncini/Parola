@@ -156,8 +156,14 @@ private struct RunStatusLine: View {
     @State private var startedAt = Date.now
     @State private var isFinishing = false
 
+    /// The speaker models still on their way when the run needs them.
+    private var awaited: Download? {
+        model.fileTranscribeStage == .detectingSpeakers ? model.modelDownload.speakers.forFiles : nil
+    }
+
     private var status: RunStatus? {
-        RunStatus.of(
+        if let awaited { return .waiting(for: awaited) }
+        return RunStatus.of(
             phase: model.transcriptRoutePhase, stage: model.fileTranscribeStage, preparing: model.filePreparingFraction,
             fraction: model.fileTranscribeFraction, finishing: isFinishing, captions: model.isFetchingCaptions
         )
@@ -187,6 +193,7 @@ private struct RunStatusLine: View {
                 }
             }
             Spacer(minLength: DS.Spacing.medium)
+            if let awaited { DownloadAnywayButton(download: awaited, lane: model.modelDownload.lane).padding(.trailing, DS.Spacing.small) }
             stopButton
         }
         .font(DS.Font.secondary)
@@ -195,7 +202,7 @@ private struct RunStatusLine: View {
         .lineLimit(1)
         .animation(reduceMotion ? nil : DS.Motion.crossfade, value: status?.step)
         .overlay(alignment: .bottom) { RunProgressLine(fraction: status?.fraction) }
-        .onChange(of: model.fileEtaFraction ?? status?.fraction, initial: true) { _, fraction in follow(fraction) }
+        .onChange(of: awaited == nil ? model.fileEtaFraction ?? status?.fraction : status?.fraction, initial: true) { _, fraction in follow(fraction) }
         .onChange(of: status?.step) { _, _ in
             eta = .decoding
             finishAt = nil

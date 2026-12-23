@@ -617,11 +617,21 @@ struct StageTranscribingStatus: View {
         }
     }
 
+    @ViewBuilder
     private func line(remaining: TimeInterval?) -> some View {
-        Text(verbatim: StageFacts.transcribingLine(
-            stage: model.takeTranscribeStage, progress: progress, remaining: remaining, preparing: model.takePreparingFraction
-        ))
-            .monospacedDigit()
+        if model.takeTranscribeStage == .detectingSpeakers, let speakers = model.modelDownload.speakers.forFiles {
+            HStack(spacing: DS.Spacing.small) {
+                let percent = speakers.state == .running ? " · " + AppFormat.percent(speakers.fraction) : ""
+                Text(verbatim: DownloadText.speakerStep(speakers) + percent)
+                    .monospacedDigit()
+                DownloadAnywayButton(download: speakers, lane: model.modelDownload.lane)
+            }
+        } else {
+            Text(verbatim: StageFacts.transcribingLine(
+                stage: model.takeTranscribeStage, progress: progress, remaining: remaining, preparing: model.takePreparingFraction
+            ))
+                .monospacedDigit()
+        }
     }
 }
 

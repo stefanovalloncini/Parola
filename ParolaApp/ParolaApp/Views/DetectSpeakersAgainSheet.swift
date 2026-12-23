@@ -57,6 +57,15 @@ struct DetectSpeakersAgainSheet: View {
         switch model.relabelState {
         case .idle:
             EmptyView()
+        case .running where model.modelDownload.speakers.forFiles != nil:
+            if let download = model.modelDownload.speakers.forFiles {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                    Text("Downloading the models for speaker detection")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                    DownloadProgress(download: download, lane: model.modelDownload.lane, leaf: "Speakers")
+                }
+            }
         case .running:
             HStack(spacing: DS.Spacing.small) {
                 ProgressView().controlSize(.small)

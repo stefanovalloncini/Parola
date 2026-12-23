@@ -147,6 +147,7 @@ The changes you are most likely to notice:
 - A running file shows how far it is, with Stop, and says when its transcript is ready. The words appear on its page as they are read.
 - You can leave a recording's page while it is being saved.
 - Chat answers appear as they are written, and the keyboard's Send key sends.
+- Models on device shows the models for speaker detection as they download, and a transcription that waits for them says so.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
@@ -233,6 +234,7 @@ The changes you are most likely to notice:
 - On a Mac with a managed configuration, `parola` and `parola-mcp` no longer accept an environment variable in its place, so the features your organization switched off stay off.
 - `parola library search`, `show` and `export` find, print and write the transcripts in your library, and `parola ask` answers a question across them with Apple Intelligence on this Mac and lists its sources. They work with Parola open or closed.
 - `parola words` and `parola snippets` list, add and remove words and snippets. Adding and removing go through the running app, so its automation bridge has to be on.
+- `parola transcribe --diarize` shows a bar while the models for speaker detection download.
 
 ### Automation
 - The first `parola://` link after a launch that would start a recording, a meeting or dictation asks you first, so a web page can't make Parola listen on its own. The answer holds until you quit Parola or take it back in Settings ▸ MCP & Automation, and the Record widget never asks.
@@ -265,6 +267,7 @@ The changes you are most likely to notice:
 - The Settings list has 18 rows instead of 26, and a control at the top of a page switches between the parts that share it: Words and Snippets; Watched Folders and Links; Export Presets, Batch Export and Auto-Export; AI Services and Prompts; Transcription Defaults and Ignored Phrases. Updates and Advanced are in General. The search finds each part by its old name.
 - The Settings window shows each pane's name and what it is for in its title bar, without the empty band.
 - Downloads of models and voices go on from where they stopped after a pause, a lost connection or a quit. They run one after the other beside other work, and show size, speed and time left. On a hotspot or a limited connection they wait for Wi-Fi, unless you press Download Anyway.
+- The models that tell speakers apart come down beside the other downloads, with their size, Pause and Cancel, and a transcription that waits for them says so. They used to arrive unseen, so the first one with speakers seemed to hang.
 - Settings ▸ Local Models starts with the models on this Mac, recommends one, and says what each is used for and how fast it was. Unused ones are offered for deletion.
 - A damaged model can be repaired without downloading all of it again.
 - The Export sheet groups its options into the file, the text and the times. Options that only move times show once timestamps are on.

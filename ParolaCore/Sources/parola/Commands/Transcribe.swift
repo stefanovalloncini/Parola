@@ -326,6 +326,13 @@ struct Transcribe: AsyncParsableCommand {
         let stages = StageProgress(duration: duration, bars: output, barsTheDecode: live == nil, emitter: emitter)
         defer { live?.finish() }
         let partialHandler = live?.handler
+        let speakerModels = output.map { ProgressReporter(label: "downloading the models for speaker detection", output: $0) }
+        await session.reportSpeakerModelDownload { fraction in
+            speakerModels?.update(fraction)
+            if fraction >= 1 { speakerModels?.finish() }
+            emitter.progress(.downloading, fraction: fraction, detail: "speaker detection")
+        }
+        defer { speakerModels?.finish() }
         let transcript = try await withStdoutRedirectedToStderr {
             try await session.transcribe(
                 source: source,

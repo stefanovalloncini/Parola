@@ -70,7 +70,7 @@ public struct SpeakerVoiceSampler: Sendable {
 
     /// Fetches the speaker model when it isn't on disk, refused by the download policy or a disk without room.
     public static func downloadModel(store: ModelStore = .shared) async throws {
-        try await IncrementalSpeakerLabeler.downloadModels(store: store)
+        try await store.download(.live)
     }
 
     /// Keeps the speaker model loaded for the whole of `body`, a run over many entries, and lets it go however

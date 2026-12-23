@@ -32,6 +32,7 @@ final class AppModel {
     var modelsBeingDeleted: Set<String> = []
     /// What is coming down, one after the other, whichever page asked for it.
     let downloadLane: DownloadLane
+    let speakerModels: SpeakerModelDownloads
     /// Why a download ended without its model, until it is tried again or dismissed.
     var modelFailures: [String: String] = [:]
     /// The models with files here that can't run as they are, as the last scan found them.
@@ -122,7 +123,9 @@ final class AppModel {
     ) {
         self.defaults = defaults
         self.exportsURL = exportsURL
-        downloadLane = DownloadLane(defaults: defaults)
+        let downloadLane = DownloadLane(defaults: defaults)
+        self.downloadLane = downloadLane
+        speakerModels = SpeakerModelDownloads(lane: downloadLane)
         crashReports = CrashReportStore(directory: crashReportsDirectory)
         let store = LibraryStore(libraryURL: libraryURL, mirrorsToSpotlight: !LibraryStore.isTestProcess)
         self.library = store
@@ -141,6 +144,7 @@ final class AppModel {
             self?.queueCardMetadata(for: entry.id)
         }
         coordinator.downloadGate = downloadGate
+        coordinator.fetchSpeakerModels(through: speakerModels)
         coordinator.runObserver = backgroundRuns
         coordinator.onSalvage = { [weak self] in self?.refreshLibrary() }
         coordinator.onFileFailure = { [weak self] in self?.lastError = $0 }

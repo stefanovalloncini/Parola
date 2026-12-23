@@ -303,6 +303,19 @@ struct DownloadLaneTests {
         #expect(lane.downloads.isEmpty)
     }
 
+    @Test("a small download that something waits for runs beside the big one, and neither holds the other up")
+    func smallOnesRunBeside() async throws {
+        let lane = DownloadLane(defaults: temporaryDefaults(), lines: FakeNetwork(.open).lines)
+        let big = Steps()
+        let one = Task { try await lane.run("big", title: "", bytes: 100) { try await big.run($0) } }
+        await waitUntil { lane.download("big")?.state == .running }
+        try await lane.run("small", title: "", bytes: 1, beside: true) { _ in }
+        #expect(lane.download("big")?.state == .running)
+        big.allow(10)
+        try await one.value
+        #expect(lane.downloads.isEmpty)
+    }
+
     @Test("a cancel ends one that runs, one that waits its turn and one that waits for the connection")
     func cancelEndsEveryState() async {
         let lane = DownloadLane(defaults: temporaryDefaults(), lines: FakeNetwork(.away).lines)

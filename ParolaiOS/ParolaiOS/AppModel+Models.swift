@@ -4,6 +4,7 @@ import ParolaCore
 
 extension AppModel {
     func refreshModelList(scan: @escaping @Sendable () -> ModelScan = { ModelStore.shared.scan() }) {
+        speakerModels.refresh()
         modelListTask?.cancel()
         modelListTask = Task { [weak self] in
             let found = await Task.detached(priority: .utility, operation: scan).value
@@ -102,6 +103,7 @@ extension AppModel {
         for id in downloadLane.unfinishedAtQuit where ModelCatalog.shippedVariant(id: id) != nil {
             Task { if await !downloadGate.asksFirst(for: id) { downloadModel(id) } }
         }
+        Task { if await !downloadLane.isMetered() { speakerModels.resumeUnfinished() } }
     }
 
     /// The downloads that ended without their model, or that an earlier launch left unfinished.

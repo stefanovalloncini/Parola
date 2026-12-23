@@ -20,52 +20,98 @@ struct ComingRow: View {
     }
 }
 
-/// A download that ended without its model, or that an earlier launch left unfinished: why, how much is here, and the way on.
-struct StoppedRow: View {
-    @Environment(AppModel.self) private var model
+/// A download that ended without its model, or that an earlier launch left unfinished: what it is, why, and the way on.
+@MainActor
+struct StoppedDownload: Identifiable {
     let id: String
+    let title: String
+    let bytes: Int64
+    var incomplete: IncompleteModel?
+    var failure: String?
+    let resume: () -> Void
+    let delete: () -> Void
+
+    /// The speech models in the catalog's order, then everything else that comes down to stay.
+    static func all(in model: AppModel) -> [StoppedDownload] {
+        let downloads = model.modelDownload
+        return downloads.stoppedIDs.map { id in
+            StoppedDownload(
+                id: id, title: AppModel.modelLabel(id), bytes: ModelCatalog.shippedVariant(id: id)?.sizeBytes ?? 0,
+                incomplete: downloads.incomplete[id], failure: downloads.failures[id],
+                resume: { model.downloadModel(id) }, delete: { model.giveUpModelDownload(id) }
+            )
+        } + downloads.speakers.stopped.map { speaker in
+            StoppedDownload(
+                id: speaker.id, title: SpeakerModelDownloads.title(of: speaker), bytes: speaker.sizeBytes,
+                incomplete: downloads.speakers.incomplete[speaker], failure: downloads.speakers.failures[speaker],
+                resume: { downloads.speakers.start(speaker) }, delete: { downloads.speakers.delete(speaker) }
+            )
+        }
+    }
+
+    var action: String {
+        if failure != nil { return String(localized: "Try Again") }
+        switch incomplete?.reason {
+        case .damaged: return String(localized: "Repair")
+        case .outdated: return String(localized: "Update")
+        case .interrupted, nil: return String(localized: "Resume")
+        }
+    }
+
+    /// How much is here, or what is wrong with it.
+    var state: String? {
+        guard let incomplete else { return nil }
+        guard incomplete.reason == .interrupted else { return DownloadText.repairNote(incomplete.reason) }
+        return incomplete.heldBytes > 0 ? DownloadText.stopped(at: incomplete.heldBytes, of: bytes) : nil
+    }
+}
+
+struct StoppedRow: View {
+    let download: StoppedDownload
 
     var body: some View {
-        let failure = model.modelDownload.failures[id]
         HStack(alignment: .top, spacing: 14) {
-            DownloadIcon(id: id)
+            DownloadIcon(id: download.id)
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: AppModel.modelLabel(id))
+                Text(verbatim: download.title)
                     .font(DS.Font.bodyStrong)
-                if let failure {
+                if let failure = download.failure {
                     SettingsWarning(failure)
                         .font(DS.Font.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .axLeaf("Stopped.Text.Failure")
                 }
-                if let held {
-                    Text(verbatim: held)
+                if let state = download.state {
+                    Text(verbatim: state)
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                         .axLeaf("Stopped.Text.Held")
                 }
             }
             Spacer(minLength: 12)
-            Button { model.giveUpModelDownload(id) } label: {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(DS.Color.secondaryText)
-            .help("Delete what has come down so far")
-            .accessibilityLabel("Delete the unfinished download of \(AppModel.modelLabel(id))")
-            .axLeaf("Stopped.Button.Delete")
-            Button { model.downloadModel(id) } label: {
-                failure == nil ? Text("Resume") : Text("Try Again")
-            }
-            .axLeaf("Stopped.Button.Resume")
+            StoppedDeleteButton(download: download, leaf: "Stopped.Button.Delete")
+            Button(action: download.resume) { Text(verbatim: download.action) }
+                .axLeaf("Stopped.Button.Resume")
         }
         .padding(.vertical, DS.Spacing.hair)
     }
+}
 
-    private var held: String? {
-        guard let here = model.modelDownload.incomplete[id], here.reason == .interrupted, here.heldBytes > 0 else { return nil }
-        return DownloadText.stopped(at: here.heldBytes, of: ModelCatalog.shippedVariant(id: id)?.sizeBytes ?? 0)
+struct StoppedDeleteButton: View {
+    let download: StoppedDownload
+    let leaf: String
+
+    var body: some View {
+        Button(action: download.delete) {
+            Image(systemName: "trash")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(DS.Color.secondaryText)
+        .help("Delete what has come down so far")
+        .accessibilityLabel("Delete the unfinished download of \(download.title)")
+        .axLeaf(leaf)
     }
 }
 
@@ -76,7 +122,12 @@ private struct DownloadIcon: View {
         if let engine = ModelCatalog.shippedVariant(id: id)?.engineID {
             ModelEngineIcon(engineID: engine)
         } else {
-            TintedIconChip(symbol: VoiceCatalog.pack(id: id) == nil ? "sparkles" : DS.Symbol.voice, tint: .secondary, side: 34)
+            TintedIconChip(symbol: symbol, tint: .secondary, side: 34)
         }
+    }
+
+    private var symbol: String {
+        if SpeakerModel(rawValue: id) != nil { return DS.Symbol.people }
+        return VoiceCatalog.pack(id: id) == nil ? "sparkles" : DS.Symbol.voice
     }
 }

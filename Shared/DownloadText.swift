@@ -25,9 +25,16 @@ enum DownloadText {
         }
     }
 
+    /// The step of a run that waits for the speaker models; how far they are goes beside it while they come down.
+    @MainActor static func speakerStep(_ download: Download, bundle: Bundle = .main) -> String {
+        let step = String(localized: "Downloading the models for speaker detection", bundle: bundle)
+        return download.state == .running ? step : step + " · " + heldUp(download.state, bundle: bundle)
+    }
+
     /// What a held-up download waits for.
     nonisolated static func heldUp(_ state: Download.State, bundle: Bundle = .main) -> String {
         switch state {
+        case .paused: String(localized: "Paused", bundle: bundle)
         case .metered: String(localized: "Waiting for Wi-Fi", bundle: bundle)
         case .retrying: String(localized: "Trying again in a moment", bundle: bundle)
         default: String(localized: "Waiting for the connection", bundle: bundle)
