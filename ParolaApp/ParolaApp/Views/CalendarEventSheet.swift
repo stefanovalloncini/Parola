@@ -25,35 +25,38 @@ struct CalendarEventSheet: View {
 
     @ViewBuilder
     private func content(_ linker: CalendarEventLinker) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-                switch linker.ask?.events {
-                case .read(let events) where events.isEmpty:
+        SettingsForm {
+            switch linker.ask?.events {
+            case .read(let events) where events.isEmpty:
+                SettingsSection {
                     note(
                         linker.ask?.wasAdded == true
                             ? Text("No events around the time this was added.") : Text("No events around the time this was recorded.")
                     )
-                case .read(let events):
-                    picker(events, linker)
-                    if let ask = linker.ask, ask.keepsTitle {
+                }
+            case .read(let events):
+                SettingsSection { picker(events, linker) }
+                if let ask = linker.ask, ask.keepsTitle {
+                    SettingsSection {
                         Toggle("Replace the title “\(ask.title)”", isOn: Binding(
                             get: { linker.ask?.replacesTitle ?? false },
                             set: { linker.ask?.replacesTitle = $0 }
                         ))
                         .axLeaf("Toggle.ReplaceTitle")
                     }
-                case .refused:
-                    note(Text(verbatim: AppModel.calendarAccessOffMessage()))
-                case .reading, nil:
+                }
+            case .refused:
+                SettingsSection { note(Text(verbatim: AppModel.calendarAccessOffMessage())) }
+            case .reading, nil:
+                SettingsSection {
                     HStack(spacing: DS.Spacing.small) {
                         ProgressView().controlSize(.small)
                         note(Text("Reading your calendar…"))
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(DS.Spacing.regular)
         }
+        .sheetForm()
     }
 
     private func picker(_ events: [MeetingCalendarEvent], _ linker: CalendarEventLinker) -> some View {
@@ -72,7 +75,7 @@ struct CalendarEventSheet: View {
                 .tag(String?.some(event.id))
             }
         }
-        .pickerStyle(.radioGroup)
+        .pickerStyle(.inline)
         .labelsHidden()
         .axLeaf("Picker.Event")
     }
