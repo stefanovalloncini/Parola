@@ -304,7 +304,7 @@ private enum WordColumn {
     static let toggle: CGFloat = 36
     static let appliesTo: CGFloat = 116
     static let star: CGFloat = 22
-    static let used: CGFloat = 40
+    static let used: CGFloat = 64
 }
 
 /// The column names over the entries, in the widths the row's own controls take, so each name sits over its column.
