@@ -47,53 +47,44 @@ struct AudioRetentionSheet: View {
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            Text(verbatim: Self.summary(of: ask))
-                .font(DS.Font.body)
-                .foregroundStyle(DS.Color.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .axLeaf("Text.Summary")
-            if let reason = Self.reason(of: ask) { note(Text(verbatim: reason), leaf: "Text.WhyItAsks") }
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+                Text(verbatim: Self.summary(of: ask))
+                    .font(DS.Font.body)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("Text.Summary")
+                if let reason = Self.reason(of: ask) { note(Text(verbatim: reason), leaf: "Text.WhyItAsks") }
+            }
+            .padding([.horizontal, .top], DS.Spacing.regular)
             if !ask.recordings.isEmpty {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(ask.recordings) { recording in
-                            // Every row as tall as the next, line included, or a short list measures too low and its last row is cut.
-                            VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                                Divider().opacity(recording.id == ask.recordings.first?.id ? 0 : 1)
-                                row(recording)
-                            }
-                            .padding(.bottom, DS.Spacing.small)
-                        }
+                SettingsForm {
+                    SettingsSection {
+                        ForEach(ask.recordings) { row($0) }
                     }
                 }
-                Divider()
+                .sheetForm()
             }
             note(Text("From now on, audio goes \(ask.days) days after a recording or file was added. Pinned ones, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep theirs."), leaf: "Text.Rule")
+                .padding([.horizontal, .bottom], DS.Spacing.regular)
+                .padding(.top, ask.recordings.isEmpty ? DS.Spacing.regular : DS.Spacing.small)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(DS.Spacing.regular)
     }
 
     private func row(_ recording: AudioRetentionAsk.Recording) -> some View {
-        HStack(spacing: DS.Spacing.regular) {
-            VStack(alignment: .leading, spacing: DS.Spacing.hair) {
-                Text(verbatim: recording.title)
-                    .foregroundStyle(DS.Color.primaryText)
-                    .lineLimit(1)
-                Text(verbatim: "\(AppFormat.day(recording.date)) · \(AppFormat.byteSize(recording.bytes))")
-                    .font(DS.Font.secondaryDigits)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .lineLimit(1)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: DS.Spacing.small)
+        LabeledContent {
             Button("Keep Audio") { audioRemoval.setKeepsAudio(true, for: [recording.id]) }
                 .sheetButton()
                 .controlSize(.small)
                 .help("Keeps this transcript's audio, so it can still be played and transcribed again")
                 .accessibilityLabel(Text(verbatim: "\(String(localized: "Keep Audio")), \(recording.title)"))
                 .axLeaf("Button.KeepAudio")
+        } label: {
+            Text(verbatim: recording.title)
+                .lineLimit(1)
+            Text(verbatim: "\(AppFormat.day(recording.date)) · \(AppFormat.byteSize(recording.bytes))")
+                .lineLimit(1)
         }
     }
 
