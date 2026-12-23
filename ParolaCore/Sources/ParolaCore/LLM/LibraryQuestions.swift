@@ -336,13 +336,22 @@ enum LibraryPassages {
         date.formatted(.iso8601.year().month().day())
     }
 
-    /// The question's own words: three letters or more and not one of the little words every question holds.
+    /// The question's own words: three letters or more, or two in a script such as Chinese, and not one of the little words every question holds.
     static func terms(of question: String) -> [String] {
         var seen = Set<String>()
-        return question.lowercased()
-            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-            .map(String.init)
-            .filter { $0.count >= 3 && !stopWords.contains($0) && seen.insert($0).inserted }
+        return words(in: question).filter { word in
+            guard word.count > 2 || word.count == 2 && MeetingSummary.Script.used(in: word).contains(.other) else { return false }
+            return !stopWords.contains(word) && seen.insert(word).inserted
+        }
+    }
+
+    /// The words of `text` in lowercase. Scripts that put no spaces between them are split first the way the library's search splits them.
+    private static func words(in text: String) -> [String] {
+        let text = text.lowercased()
+        let runsOn = text.unicodeScalars.contains { $0.value > 0x52F } && MeetingSummary.Script.used(in: text).contains(.other)
+        return (runsOn ? LibrarySearchIndex.tokenize(text) : [text]).flatMap { piece in
+            piece.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        }
     }
 
     /// Each list's best first, taken in turn, so a word only a few recordings hold still gets its place.
@@ -473,7 +482,7 @@ enum LibraryPassages {
 
     /// How many of the terms start a word of `text`, as the library's search matches them.
     static func score(_ text: String, terms: [String]) -> Int {
-        let words = text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        let words = words(in: text)
         return terms.count { term in words.contains { $0.hasPrefix(term) } }
     }
 
@@ -544,6 +553,12 @@ enum LibraryPassages {
         "qué", "quién", "cómo", "cuándo", "dónde", "por", "para", "los", "las", "sobre", "que",
         "quoi", "qui", "comment", "quand", "pourquoi", "les", "des", "une", "dans", "sur", "pour", "avec", "est",
         "wer", "wie", "wann", "warum", "welche", "der", "die", "das", "den", "dem", "und", "mit", "über", "ist",
+        "我们", "你们", "他们", "她们", "大家", "什么", "怎么", "怎样", "怎么样", "为什么", "哪里", "哪些", "哪个", "时候", "多少", "关于", "这个",
+        "那个", "这些", "那些", "是否", "没有", "有没有", "可以", "已经", "还是", "以及", "因为", "所以", "但是", "如果", "告诉", "我們", "你們",
+        "他們", "什麼", "怎麼", "為什麼", "哪裡", "時候", "關於", "這個", "那個", "這些", "沒有", "還是", "告訴",
+        "です", "ます", "でし", "まし", "ませ", "いつ", "どこ", "だれ", "どう", "なに", "なぜ", "どの", "どれ", "どんな", "いくつ", "いくら", "これ",
+        "それ", "あれ", "この", "その", "あの", "ここ", "そこ", "こと", "もの", "つい", "という", "する", "いる", "ある", "なる", "なり", "なっ",
+        "から", "まで", "より", "など", "ください", "教え", "私たち",
     ]
 }
 
