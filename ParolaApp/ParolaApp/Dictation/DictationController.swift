@@ -1164,6 +1164,7 @@ final class DictationController {
             screenFrame: frame,
             screenVisibleFrame: screen?.visibleFrame ?? .zero,
             downloading: modelDownloadProgress != nil || preparingModel,
+            nothingHeard: beat == .nothingHeard,
             notch: screen.flatMap {
                 DictationHUDPlacement.notch(
                     safeAreaTop: $0.safeAreaInsets.top,

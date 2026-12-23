@@ -22,6 +22,7 @@ enum DictationHUDPlacement {
         var screenFrame: NSRect
         var screenVisibleFrame: NSRect
         var downloading = false
+        var nothingHeard = false
         var notch: NSRect?
     }
 
@@ -137,7 +138,8 @@ enum DictationHUDPlacement {
         case .minimal:
             // A failure borrows the near-field card: a lone dot can't say why.
             if context.failedMessageVisible { return NSSize(width: cardWidth, height: 96) }
-            return NSSize(width: 44, height: 44)
+            // "Nothing heard" needs the near-field capsule's room.
+            return NSSize(width: context.nothingHeard ? 200 : 44, height: 44)
         }
     }
 }
