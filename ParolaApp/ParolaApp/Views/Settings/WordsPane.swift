@@ -87,7 +87,7 @@ struct WordsPane: View {
                     Picker("Applies to", selection: $pastedAppliesTo) {
                         ForEach(FindReplaceRule.AppliesTo.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    .fixedSize()
+                    .tint(nil)
                     .axLeaf("Words.Picker.PasteAppliesTo")
                 )
             ) { text in

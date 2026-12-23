@@ -56,28 +56,29 @@ struct PasteListSheet: View {
 
     var body: some View {
         SheetFrame(title: "Paste a List", onClose: cancel) {
-            VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                Text(instructions)
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                TextEditor(text: $text)
-                    .font(DS.Font.body)
-                    .frame(height: 180)
-                    .axLeaf("TextEditor.\(leaf)")
-                if let accessory { accessory }
-                let lines = summary(text)
-                if !lines.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(lines, id: \.self) { Text(verbatim: $0) }
+            SettingsForm {
+                Section {
+                    TextEditor(text: $text)
+                        .font(DS.Font.body)
+                        .scrollContentBackground(.hidden)
+                        .frame(height: 180)
+                        .accessibilityLabel("Paste a List")
+                        .axLeaf("TextEditor.\(leaf)")
+                    if let accessory { accessory }
+                } footer: {
+                    let lines = summary(text)
+                    if !lines.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(lines, id: \.self) { Text(verbatim: $0) }
+                        }
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .axLeaf("PasteList.Text.Summary")
                     }
-                    .font(DS.Font.secondary)
-                    .foregroundStyle(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .axLeaf("PasteList.Text.Summary")
                 }
             }
-            .padding(DS.Spacing.regular)
+            .sheetForm()
         } footer: {
             HStack(spacing: DS.Spacing.small) {
                 Spacer(minLength: DS.Spacing.small)
@@ -92,6 +93,7 @@ struct PasteListSheet: View {
                     .axLeaf("Button.Add\(leaf)")
             }
         }
+        .sheetDescription(Text(instructions))
         .sheetSize(width: 420, minHeight: 0)
         .footerHasCancel()
         .axBranch("PasteList")
