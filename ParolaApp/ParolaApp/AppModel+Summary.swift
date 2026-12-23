@@ -6,7 +6,9 @@ extension AppModel {
 
     func summariseTranscript(options: SummaryOptions? = nil) {
         guard let transcript else { return }
-        summarise(entry: selectedEntryID, transcript: transcript, options: options)
+        startSummary(
+            for: selectedEntryID, transcript: transcript, options: options ?? settings.summaryOptions, summarise: makeSummariser(), wasAsked: true
+        )
     }
 
     /// The one way a summary starts: it lands on `entryID` whatever is on screen by then (nil: an unsaved transcript).
@@ -15,11 +17,14 @@ extension AppModel {
         startSummary(for: entryID, transcript: transcript, options: options ?? settings.summaryOptions, summarise: makeSummariser())
     }
 
+    /// One that starts by itself after a transcription fails quietly when its transcript isn't on screen; one the person asked for says so anywhere.
+    @discardableResult
     private func startSummary(
         for entryID: LibraryEntry.ID?,
         transcript: Transcript,
         options: SummaryOptions,
-        summarise: @escaping @Sendable (Transcript, SummaryOptions) async throws -> Summary
+        summarise: @escaping @Sendable (Transcript, SummaryOptions) async throws -> Summary,
+        wasAsked: Bool = false
     ) -> Task<Summary, any Error>? {
         guard features.isEnabled(.ai) else { return nil }
         let artifacts = derivedArtifactsGeneration
@@ -37,10 +42,13 @@ extension AppModel {
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
+                let message = FailureText.cardMessage(for: error)
+                let said = String(localized: "Couldn't Generate a Summary") + ". " + message
                 if isOnScreen(entryID, askedAt: artifacts) {
-                    let message = FailureText.cardMessage(for: error)
                     summaryError = message
-                    if appIsActive() { announce(String(localized: "Couldn't Generate a Summary") + ". " + message, priority: .high) }
+                    if appIsActive() { announce(said, priority: .high) }
+                } else if wasAsked {
+                    noteAIFailure(said, of: entryID)
                 }
                 refreshAIAvailability()
             }
