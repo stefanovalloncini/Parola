@@ -84,8 +84,6 @@ public actor LibraryLabelStore {
     /// What the file held when the store was built, for a caller that needs the colours before its first `await`.
     public nonisolated let initialLabels: [LibraryLabel]
 
-    public var isReadOnly: Bool { role == .reader || newerThanKnown }
-
     public init(libraryURL: URL, role: LibraryStore.Role = .owner) {
         self.role = role
         file = LibraryListFile(libraryURL: libraryURL, version: Self.currentVersion)

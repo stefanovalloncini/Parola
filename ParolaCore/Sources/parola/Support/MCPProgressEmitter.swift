@@ -46,10 +46,6 @@ public struct MCPProgressEmitter: Sendable {
         FileHandle.standardOutput.write(line)
     }
 
-    public func error(_ message: String) {
-        result(text: message, isError: true)
-    }
-
     private static func line(_ payload: [String: Any]) -> Data? {
         guard var data = try? JSONSerialization.data(withJSONObject: payload, options: [.withoutEscapingSlashes]) else { return nil }
         data.append(0x0A)

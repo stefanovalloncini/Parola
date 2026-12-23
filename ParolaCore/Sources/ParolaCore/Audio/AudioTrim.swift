@@ -372,8 +372,6 @@ public enum AudioTrim {
             width = max(1, Int((fadeSeconds * source.sampleRate).rounded()))
         }
 
-        var format: AVAudioFormat { file.processingFormat }
-
         var fraction: Double { min(1, Double(position) / Double(max(1, frames))) }
 
         /// What the next chunk keeps, empty when all of it is cut, nil at the end; each call reuses the buffer the last one returned.

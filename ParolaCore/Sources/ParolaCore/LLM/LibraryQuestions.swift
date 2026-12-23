@@ -226,11 +226,6 @@ public actor LibraryQuestionSession {
         self.scope = scope
     }
 
-    public func clear() {
-        answers = []
-        lastTerms = []
-    }
-
     private func answer(
         _ question: String, reading: LibraryQuestionReading, heard: (@Sendable (LibraryAnswerEvent) -> Void)?
     ) async throws -> LibraryAnswer {

@@ -170,9 +170,6 @@ actor WholeMacTapSource: LiveAudioSource {
         releaseStartWaiters()
     }
 
-    /// Whether the device start is still out.
-    var isStarting: Bool { pendingStart != nil }
-
     private func untilStarted() async {
         while pendingStart != nil, !cancelled {
             await withCheckedContinuation { startWaiters.append($0) }

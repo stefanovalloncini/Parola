@@ -90,22 +90,6 @@ extension IncrementalSpeakerLabeler {
         labeler(using: .shared)
     }
 
-    /// Builds a labeler from the models already on disk. Never downloads.
-    public static func loadInstalled(store: ModelStore = .shared) async throws -> IncrementalSpeakerLabeler {
-        let models = store === ModelStore.shared ? SpeakerLabelerModels.shared : SpeakerLabelerModels(store: store)
-        await models.beginTake()
-        do {
-            try await models.ensureLoaded()
-        } catch {
-            await models.endTake()
-            throw error
-        }
-        return IncrementalSpeakerLabeler(
-            embedWindow: { window in try await models.embed(window) },
-            finished: { Task { await models.endTake() } }
-        )
-    }
-
     static func labeler(using models: SpeakerLabelerModels) -> IncrementalSpeakerLabeler {
         let begun = Task { await models.beginTake() }
         return IncrementalSpeakerLabeler(

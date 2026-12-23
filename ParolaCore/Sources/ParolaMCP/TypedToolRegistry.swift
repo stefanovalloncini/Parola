@@ -42,9 +42,6 @@ public struct TypedTool: Sendable {
         public static func stringArray(_ name: String, description: String? = nil) -> Self {
             .init(name: name, kind: .stringArray, description: description)
         }
-        public static func any(_ name: String, description: String? = nil) -> Self {
-            .init(name: name, kind: .any, description: description)
-        }
 
         var schema: [String: Any] {
             var s: [String: Any] = [:]

@@ -85,7 +85,6 @@ public enum LogField: String, Sendable, CaseIterable, Comparable {
     case entry
     case error
     case failed
-    case feature
     case floor
     case format
     case job

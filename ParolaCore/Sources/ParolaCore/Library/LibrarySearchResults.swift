@@ -143,8 +143,6 @@ public struct LibrarySearchResults: Sendable, Equatable {
     public let people: [LibrarySearchSuggestion]
     public let folders: [LibrarySearchSuggestion]
     public let labels: [LibrarySearchSuggestion]
-
-    public var titleMatches: [Entry] { entries.filter(\.titleMatch) }
 }
 
 /// Names compare folded, with every query word the start of some word of the name.
