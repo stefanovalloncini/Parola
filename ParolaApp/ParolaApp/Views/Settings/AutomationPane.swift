@@ -52,10 +52,55 @@ struct AutomationPane: View {
     var body: some View {
         @Bindable var settings = model.settings
         return SettingsForm {
-            Section {
+            if let path = Self.resolvedBinaryPath {
+                Section {
+                    SettingRow("Program") {
+                        Picker("", selection: $program) {
+                            ForEach(MCPProgram.allCases) { Text(verbatim: $0.name).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .axLeaf("Automation.Picker.Program")
+                    }
+                    if let programs {
+                        ProgramConnectionRow(programs: programs, program: program, bridgeIsOn: model.automationBridgeRunning)
+                    }
+                    SettingsFold("Set it up by hand", leaf: "Automation.Fold.ByHand") {
+                        byHand(path: path)
+                    }
+                } header: {
+                    Text("Connect a program")
+                } footer: {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.tight) {
+                        Text("Parola talks to it through MCP, a common way for AI programs to use other apps.")
+                            .foregroundStyle(.secondary)
+                        Link("Learn more", destination: SupportLinks.guide("mcp"))
+                            .font(.subheadline)
+                            .axLeaf("Automation.Link.LearnMore")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Section {
+                    LabeledContent {
+                        EmptyView()
+                    } label: {
+                        Label("parola-mcp isn't bundled in this build.", systemImage: "exclamationmark.triangle.fill")
+                        #if DEBUG
+                        Text("Run `swift build --product parola-mcp` in ParolaCore and relaunch.")
+                        #else
+                        Text("This build doesn't include parola-mcp. Reinstall from the official DMG, or build it from the Parola source.")
+                        #endif
+                    }
+                } header: {
+                    Text("Connect a program")
+                }
+            }
+
+            SettingsSection("Control of this app") {
                 SettingRow(
                     "MCP automation bridge",
-                    description: "Lets parola-mcp drive this app (transcribe, switch model, control recording…). Listens on 127.0.0.1 only."
+                    description: "Lets connected programs also work this app: start a recording, choose a model, change a setting."
                 ) {
                     Toggle("", isOn: $settings.automationBridgeEnabled)
                         .labelsHidden()
@@ -70,82 +115,14 @@ struct AutomationPane: View {
                 LabeledContent("Recording and files") {
                     consentRow(model.automationConsent, named: "Consent")
                 }
-            } footer: {
-                Text(bridgeBlurb)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section {
-                LabeledContent("Links that start recording") {
+                LabeledContent {
                     consentRow(model.automationConsent.links, named: "LinkConsent")
+                } label: {
+                    Text("Links that start recording")
+                    Text("When a web page or a script opens a parola:// link.")
                 }
             }
-
-            Section {
-                if let path = Self.resolvedBinaryPath {
-                    LabeledContent {
-                        HStack(spacing: 8) {
-                            Button("Reveal in Finder") { reveal(path: path) }
-                                .axLeaf("Automation.Button.RevealMcpBinary")
-                            Button("Copy Path") { copy(path, as: .path) }
-                                .axLeaf("Automation.Button.CopyMcpPath")
-                        }
-                    } label: {
-                        Text(verbatim: path)
-                            .font(DS.Font.mono)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-                    }
-                } else {
-                    LabeledContent {
-                        EmptyView()
-                    } label: {
-                        Label("parola-mcp isn't bundled in this build.", systemImage: "exclamationmark.triangle.fill")
-                        #if DEBUG
-                        Text("Run `swift build --product parola-mcp` in ParolaCore and relaunch.")
-                        #else
-                        Text("This build doesn't include parola-mcp. Reinstall from the official DMG, or build it from the Parola source.")
-                        #endif
-                    }
-                }
-            } header: {
-                Text("parola-mcp binary")
-            } footer: {
-                if copied == .path { copiedNote("Path copied") }
-            }
-
-            if let path = Self.resolvedBinaryPath {
-                let snippet = program.text(command: path)
-                Section {
-                    SettingRow("Program") {
-                        Picker("", selection: $program) {
-                            ForEach(MCPProgram.allCases) { Text(verbatim: $0.name).tag($0) }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .axLeaf("Automation.Picker.Program")
-                    }
-                    if let programs {
-                        ProgramConnectionRow(programs: programs, program: program, bridgeIsOn: model.automationBridgeRunning)
-                    }
-                    LabeledContent {
-                        Button("Copy Snippet") { copy(snippet, as: .snippet) }
-                            .axLeaf("Automation.Button.CopySnippet")
-                    } label: {
-                        Text(verbatim: program.note)
-                    }
-                    Text(verbatim: snippet)
-                        .font(DS.Font.mono)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } header: {
-                    Text("MCP client snippet")
-                } footer: {
-                    if copied == .snippet { copiedNote("Snippet copied") }
-                }
-            }
+            SettingHelper(text: "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, or opens or saves a file. Nothing outside this Mac can use it.")
 
             Section {
                 SettingRow("Terminal command", descriptionVerbatim: commandDescription) {
@@ -163,6 +140,36 @@ struct AutomationPane: View {
 
             ResetPaneButton(scope: .automation)
         }
+    }
+
+    /// The tool's place and the block for the program's own settings file, for a program Connect can't change.
+    @ViewBuilder
+    private func byHand(path: String) -> some View {
+        let snippet = program.text(command: path)
+        LabeledContent {
+            HStack(spacing: 8) {
+                Button("Reveal in Finder") { reveal(path: path) }
+                    .axLeaf("Automation.Button.RevealMcpBinary")
+                Button(copied == .path ? "Copied" : "Copy Path") { copy(path, as: .path) }
+                    .axLeaf("Automation.Button.CopyMcpPath")
+            }
+        } label: {
+            Text(verbatim: path)
+                .font(DS.Font.mono)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+        }
+        LabeledContent {
+            Button(copied == .snippet ? "Copied" : "Copy Snippet") { copy(snippet, as: .snippet) }
+                .axLeaf("Automation.Button.CopySnippet")
+        } label: {
+            Text(verbatim: program.note)
+        }
+        Text(verbatim: snippet)
+            .font(DS.Font.mono)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var commandDescription: String {
@@ -221,26 +228,20 @@ struct AutomationPane: View {
         }
     }
 
-    private func copiedNote(_ text: LocalizedStringKey) -> some View {
-        Label(text, systemImage: "checkmark.circle.fill")
-            .foregroundStyle(.secondary)
-            .transition(.opacity)
-    }
-
     private var statusRow: some View {
         HStack(spacing: 10) {
             Circle()
                 .fill(model.automationBridgeRunning ? DS.Palette.success : Color.secondary.opacity(0.5))
                 .frame(width: 10, height: 10)
             if model.automationBridgeRunning, let port = model.automationBridgePort {
-                Text("Listening on 127.0.0.1:\(String(port))")
+                Text("On, at 127.0.0.1:\(String(port))")
                     .font(DS.Font.secondary)
             } else if model.automationBridgeRunning {
                 Text("Starting…")
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
             } else {
-                Text("Bridge disabled")
+                Text("Off")
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
             }
@@ -276,17 +277,6 @@ struct AutomationPane: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var bridgeBlurb: String {
-        if model.automationBridgeRunning {
-            return String(localized: "parola-mcp connects over loopback and lets MCP clients drive Parola. Any program running as your macOS user can read the bridge's token, so Parola asks you before the bridge records audio or opens or saves a file.")
-        }
-        #if DEBUG
-        return String(localized: "Debug builds default the bridge on for development. Toggle it off to ship the same workflow as a Release user.")
-        #else
-        return String(localized: "Release builds keep the bridge off by default so notarised binaries don't open a local listener without consent. Turn it on when you want to drive Parola from Claude Code / Codex / a custom MCP client.")
-        #endif
-    }
-
     private func reveal(path: String) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
     }
@@ -294,12 +284,12 @@ struct AutomationPane: View {
     private func copy(_ text: String, as target: Copied) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
-        withAnimation { copied = target }
+        copied = target
         confirmationTask?.cancel()
         confirmationTask = Task {
             try? await Task.sleep(for: .seconds(2))
             if Task.isCancelled { return }
-            withAnimation { copied = nil }
+            copied = nil
         }
     }
 }

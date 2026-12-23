@@ -6,6 +6,7 @@ enum SupportLinks {
     static let releases = repository.appending(path: "releases")
     static let changelog = repository.appending(path: "blob/main/CHANGELOG.md")
     static let feedback = repository.appending(path: "issues/new")
+    static func guide(_ name: String) -> URL { repository.appending(path: "blob/main/docs/\(name).md") }
     static let site = URL(string: "https://parola.stefanovalloncini.com/")!
     static var website: URL { sitePage("") }
     static var privacy: URL { sitePage("privacy/") }
