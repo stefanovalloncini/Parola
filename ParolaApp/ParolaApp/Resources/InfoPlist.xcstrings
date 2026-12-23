@@ -176,6 +176,41 @@
         }
       }
     },
+    "NSRemindersFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola fügt die markierten Aufgaben zu einer Liste in Erinnerungen hinzu und sucht nach den bereits hinzugefügten, damit keine doppelt erscheint. Andere Erinnerungen ändert Parola nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola adds the action items you select to a list in Reminders, and looks for the ones it added before so none is added twice. It changes no other reminder."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola añade las tareas que marcas a una lista de Recordatorios y busca las que ya añadió para no repetir ninguna. No cambia ningún otro recordatorio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola ajoute les actions que vous cochez à une liste de Rappels et recherche celles déjà ajoutées pour n'en ajouter aucune deux fois. Parola ne modifie aucun autre rappel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola aggiunge le azioni che selezioni a un elenco di Promemoria e cerca quelle già aggiunte per non ripeterne nessuna. Non modifica nessun altro promemoria."
+          }
+        }
+      }
+    },
     "NSScreenCaptureUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

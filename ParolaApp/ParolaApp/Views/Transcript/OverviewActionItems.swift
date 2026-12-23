@@ -40,6 +40,24 @@ struct OverviewActionItems: View {
         return lead.split(separator: " ").count <= 3 && lead.allSatisfy { $0.isLetter || nameMarks.contains($0) }
     }
 
+    /// The list on screen as items: the extracted ones, else the summary's lines.
+    static func items(_ model: AppModel) -> [ActionItem] {
+        model.actionItems.isEmpty ? summaryItems(model).map(item(from:)) : model.actionItems
+    }
+
+    static func item(from line: String) -> ActionItem {
+        let parts = split(line)
+        return ActionItem(assignee: parts.assignee, task: parts.task)
+    }
+
+    /// Who does it in strong type, then the task.
+    static func line(assignee: String?, task: String) -> AttributedString {
+        guard let assignee else { return AttributedString(task) }
+        var name = AttributedString(assignee + ": ")
+        name.font = DS.Font.bodyStrong
+        return name + AttributedString(task)
+    }
+
     /// The list Copy puts on the pasteboard, one "- " line per item, whichever list shows.
     static func copyText(_ model: AppModel) -> String {
         let lines: [String]
@@ -72,6 +90,7 @@ struct OverviewActionItems: View {
                 }
                 failureNote
                 staleNote
+                remindersRow
             } else if !summaryItems.isEmpty {
                 ForEach(Array(summaryItems.enumerated()), id: \.offset) { _, line in
                     let parts = Self.split(line)
@@ -79,6 +98,7 @@ struct OverviewActionItems: View {
                 }
                 failureNote
                 staleNote
+                remindersRow
             } else {
                 emptyRows
             }
@@ -106,6 +126,14 @@ struct OverviewActionItems: View {
     private var staleNote: some View {
         if model.transcript?.isStaleAfterTrim(.actionItems) == true {
             TrimStaleNote(part: .actionItems)
+                .inspectorRow()
+        }
+    }
+
+    @ViewBuilder
+    private var remindersRow: some View {
+        if let entryID = model.selectedEntryID {
+            AddToRemindersButton(entryID: entryID, place: .inspector) { Self.items(model) }
                 .inspectorRow()
         }
     }
@@ -163,7 +191,7 @@ private struct ActionItemRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(line)
+            Text(OverviewActionItems.line(assignee: assignee, task: task))
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -175,15 +203,5 @@ private struct ActionItemRow: View {
         }
         .inspectorRow()
         .accessibilityElement(children: .combine)
-    }
-
-    private var line: AttributedString {
-        var text = AttributedString(task)
-        if let assignee {
-            var name = AttributedString(assignee + ": ")
-            name.font = DS.Font.bodyStrong
-            text = name + text
-        }
-        return text
     }
 }
