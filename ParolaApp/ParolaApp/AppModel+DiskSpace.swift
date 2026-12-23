@@ -23,9 +23,7 @@ extension AppModel {
 
     /// Takes buffer into the recording scratch directory, so its volume's headroom is the one that matters.
     nonisolated static func systemFreeDiskSpace() -> Int64? {
-        let values = try? existingAncestor(of: RecordingScratch.directory)
-            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage
+        DiskSpace.freeBytes(at: existingAncestor(of: RecordingScratch.directory))
     }
 
     /// The scratch folder is made with the first take; until then its nearest existing parent names the volume.

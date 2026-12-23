@@ -713,8 +713,9 @@ extension AppModel {
         return largest * (mono ? 2 : 1)
     }
 
+    /// A file's size as it is now: a URL's own resource values stay as first read, so a take still growing is never asked through them.
     nonisolated static func fileBytes(_ file: URL) async -> Int64 {
-        (try? await OffMain.io { Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }) ?? 0
+        (try? await OffMain.io { (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int64) ?? 0 }) ?? 0
     }
 
     /// The room a meeting recording its mic keeps free for its fold, so the guard stops the take while the fold still fits.

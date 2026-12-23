@@ -5926,8 +5926,7 @@ final class AppModel {
 
     /// A WAV header and next to nothing after it, by the rule the launch sweep uses.
     nonisolated static func holdsNoAudio(_ file: URL) async -> Bool {
-        let bytes = (try? await OffMain.io { try file.resourceValues(forKeys: [.fileSizeKey]).fileSize }) ?? nil
-        return (bytes ?? 0) <= emptyTakeBytes
+        await fileBytes(file) <= emptyTakeBytes
     }
 
     /// A take that came up but never heard a buffer, and whose file holds nothing, ends as if stopped before capture.

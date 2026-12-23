@@ -22,6 +22,26 @@ struct ModelStoreRoomTests {
         return ModelStore(modelsDirectory: dir, diskSpace: DiskSpace.fixed(freeBytes, volumeName: "Macintosh HD"))
     }
 
+    @Test("free space asked again through the same URL answers what is free now")
+    func freeSpaceIsNeverKept() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-room-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let before = await Task.detached { DiskSpace.freeBytes(at: folder) }.value
+        try Data(repeating: 7, count: 64_000_000).write(to: folder.appendingPathComponent("filler"))
+        let after = await Task.detached { DiskSpace.freeBytes(at: folder) }.value
+
+        #expect(try #require(before) != #require(after))
+    }
+
+    @Test("a disk macOS gives no purgeable figure for counts by its plain one, and a full one is full")
+    func freeSpaceOnOtherDisks() {
+        #expect(DiskSpace.usable(important: 0, plain: 700_000_000) == 700_000_000)
+        #expect(DiskSpace.usable(important: 900, plain: 700) == 900)
+        #expect(DiskSpace.usable(important: 0, plain: 0) == 0)
+        #expect(DiskSpace.usable(important: nil, plain: nil) == nil)
+    }
+
     private func makeRegistry(counting fetches: Fetches) async -> EngineRegistry {
         let registry = EngineRegistry()
         await registry.register(
