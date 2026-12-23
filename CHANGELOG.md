@@ -30,6 +30,7 @@ The changes you are most likely to notice:
 - A clean-up that runs on this Mac, with Apple Intelligence, Qwen3.5 4B or Ollama, gets its model ready while you speak, so the text arrives sooner. A model that doesn't fit in memory beside the speech model waits until you stop.
 - The dictation overlay, the notch pill and the dot follow the window you work in to another display. A place you dragged one to is kept on each display.
 - When the dictation model doesn't speak your language, Settings ▸ Dictation offers up to two that do, installed ones first.
+- The minimal dictation dot says “Nothing heard” in words instead of an empty circle, and the overlay no longer dims the first line you say.
 
 ### Transcripts and dictation
 - Corrections and Find & Replace are one list now, in Settings ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
@@ -111,6 +112,7 @@ The changes you are most likely to notice:
 - Chat replies and prompt results show headings, lists, checkboxes, tables and code instead of their Markdown marks, at every text size. VoiceOver reads the words without the marks.
 - In a chat that came with a transcript from the Mac, a reply cut off for length says so under its text.
 - Follow-up email, a new prompt, writes a short email from a meeting, a long one included. Share, on every prompt's result, hands it to Mail with the subject filled in, or to any other app.
+- A snippet's text goes into a dictation exactly as you wrote it. Capitals and spoken punctuation no longer change it.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
@@ -169,6 +171,8 @@ The changes you are most likely to notice:
 - File ▸ Export Library as CSV… writes every transcript, or two or more selected rows, to one CSV file with its title, date, kind, summary, notes and speaker turns. Dictations stay out. File ▸ Import Meetings from CSV… reads that file, or another app's export with id, title and created columns and commas, semicolons or tabs between fields, and adds each row as a transcript without audio. A sheet counts what comes in and what is skipped, then shows the import's progress with Cancel. A row imported before is never added twice, and imported meetings start no AI work of their own.
 - Keep only the transcript, in Settings ▸ General, deletes the audio of each new recording or file from the library a day after it's transcribed. Until then Details shows when it goes, with Keep Audio. Off by default. Audio stays when the run translated, when the transcript has no words, when Parola read part of the audio as silence or guessed the language, and for takes brought back after a crash, a recording transcribed later because a new one stopped its transcription, anything transcribed again and takes whose Auto-Export didn't finish.
 - The sidebar's icons sit in one column, so the Meetings icon no longer runs into its label, and the people's circles line up with them.
+- Statistics has one choice for the whole page: Week, Month, Year or All. The figures, the chart, the kinds, the models and the records all follow it.
+- Quick Search shows a film strip beside a video and a link beside a web video, as the Library does.
 
 ### General
 - Desktop widgets: Last Transcript opens your newest transcript, Record starts a recording and shows its clock while it runs, and Today shows the words you dictated and the audio you transcribed today. Settings ▸ General can keep titles out of them.
@@ -176,6 +180,7 @@ The changes you are most likely to notice:
 - The Supertonic voices for Read Aloud need one new download (about 172 MB) after this update.
 - The German and Portuguese Pocket TTS voices for Read Aloud no longer have a sample to play before you download them, because the licence of their recordings isn't stated.
 - Parola can install updates by itself when you quit it: Install updates automatically, in Settings ▸ Updates. Off by default.
+- When something fails for a reason Parola doesn't know, or an AI service stops partway through an answer, the message says so in plain words and what to try, in your language. It used to show the system's or the library's own text.
 
 ### Command line
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
