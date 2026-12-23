@@ -16,14 +16,7 @@ extension AppModel {
                 _ = try await library.adopt(parolaBundle: url)
                 refreshLibrary()
             } else {
-                let copy = TranscriptionCoordinator.importCopyURL(for: url)
-                do {
-                    try await FileCopier.copy(from: url, to: copy)
-                } catch {
-                    TranscriptionCoordinator.removeImportCopy(copy)
-                    throw error
-                }
-                coordinator.startFileTranscriptionFromTrustedCopy(at: copy)
+                coordinator.startFileTranscriptionFromTrustedCopy(at: try await coordinator.copyIn(url))
             }
         } catch {
             lastError = FailureText.message(for: error)

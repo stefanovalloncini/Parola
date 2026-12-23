@@ -298,7 +298,7 @@ struct InflightRecoveryTests {
         let take = try writeTake(in: rig.folder, samples: 100)
         let name = InflightRecovery.takeName(for: take)
         #expect(!name.contains("parola-mic"))
-        #expect(StatusBannerCopy.text(for: .transcribing(file: take), name: name) == "Transcribing \(name)…")
+        #expect(TranscriptionCoordinator.runName(for: take) == name)
     }
 
     @Test("Takes a pre-recovery build left in temp move to the folder; other files stay")

@@ -79,6 +79,20 @@ final class TranscriptionCoordinator {
     @ObservationIgnored weak var runObserver: (any FileRunObserving)?
     @ObservationIgnored private var activeRun: ActiveRun?
     private(set) var runName: String?
+    let progress = FileRunProgress()
+    /// The file being copied in, once that takes longer than a moment.
+    private(set) var copyingName: String?
+    private var filesInLine = 0
+    /// Shared files the Inbox still holds behind the one that runs.
+    var sharedFilesInLine = 0
+    var waitingFiles: Int { filesInLine + sharedFilesInLine }
+    private(set) var finishedRuns: [FinishedRun] = []
+
+    /// A file or a recording that got its text while nobody was on its page.
+    struct FinishedRun: Identifiable, Equatable {
+        let id: LibraryEntry.ID
+        let name: String
+    }
 
     @TaskLocal nonisolated static var runToken = -1
 
@@ -141,7 +155,8 @@ final class TranscriptionCoordinator {
                 options: options,
                 downloadProgress: progress,
                 progressHandler: { position in Task { @MainActor in self?.runPositionReported(position, token: token) } },
-                stageHandler: { stage in Task { @MainActor in self?.runStageReported(stage, token: token) } }
+                stageHandler: { stage in Task { @MainActor in self?.runStageReported(stage, token: token) } },
+                linesHandler: { lines in Task { @MainActor in self?.runLinesReported(lines, token: token) } }
             )
         }
         Task { await StreamingTranscriberFactory.setIdleTimeout(ModelResidencyPolicy.idleTimeout) }
@@ -244,21 +259,37 @@ final class TranscriptionCoordinator {
         Task {
             let scoped = sourceURL.startAccessingSecurityScopedResource()
             defer { if scoped { sourceURL.stopAccessingSecurityScopedResource() } }
-            let copy = Self.importCopyURL(for: sourceURL)
             do {
-                try await FileCopier.copy(from: sourceURL, to: copy)
+                runTranscription(audio: try await copyIn(sourceURL))
             } catch {
-                Self.removeImportCopy(copy)
                 reportFileImportFailure(error)
-                return
             }
-            runTranscription(audio: copy)
         }
     }
 
-    /// `copy` comes from `importCopyURL(for:)`; the run removes it once the entry holds its own.
+    /// `copy` comes from `copyIn`; the run removes it once the entry holds its own.
     func startFileTranscriptionFromTrustedCopy(at copy: URL) {
         runTranscription(audio: copy)
+    }
+
+    /// Copies a file into a folder of its own, and says so when that takes a while: a long film, or one still in iCloud.
+    func copyIn(_ source: URL) async throws -> URL {
+        let copy = Self.importCopyURL(for: source)
+        let notice = Task {
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil, !Task.isCancelled else { return }
+            copyingName = Self.runName(for: source)
+        }
+        defer {
+            notice.cancel()
+            copyingName = nil
+        }
+        do {
+            try await FileCopier.copy(from: source, to: copy)
+            return copy
+        } catch {
+            Self.removeImportCopy(copy)
+            throw error
+        }
     }
 
     private static let importFolderPrefix = "parola-import-"
@@ -309,7 +340,11 @@ final class TranscriptionCoordinator {
 
     /// Runs one file to the end, after the takes and runs already under way; `audio` is left in place unless it is an import copy.
     func transcribeImportedFile(at audio: URL, digest: String? = nil) async -> FileRunResult {
-        await waitUntilIdle()
+        if isOccupied {
+            filesInLine += 1
+            await waitUntilIdle()
+            filesInLine -= 1
+        }
         // Claimed before the next await, so of two files that waited only one goes on.
         filePhase = .loadingModel(name: settings.modelName)
         transcribeGeneration += 1
@@ -418,13 +453,14 @@ final class TranscriptionCoordinator {
         return nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileWriteOutOfSpaceError
     }
 
-    private static func runName(for audio: URL) -> String {
+    static func runName(for audio: URL) -> String {
         if RecordingScratch.isTake(audio) { return InflightRecovery.takeName(for: audio) }
         return audio.deletingPathExtension().lastPathComponent
     }
 
     private func beginRun(token: Int, name: String, audio: URL) async {
         runName = name
+        progress.clear()
         activeRun = ActiveRun(token: token, mayCheckLanguages: currentOptions.mayCheckLanguages(model: settings.modelName))
         runObserver?.fileRunBegan(runID: token, name: name) { [weak self] reason in self?.stopFileRun(reason, token: token) }
         let duration = await Self.mediaDuration(of: audio)
@@ -437,8 +473,17 @@ final class TranscriptionCoordinator {
 
     private func finishRun(token: Int, _ end: FileRunEnd) {
         if activeRun?.token == token { activeRun = nil }
+        if case .saved(let id) = end {
+            forgetFinishedRuns([id])
+            finishedRuns.append(FinishedRun(id: id, name: runName ?? ""))
+        }
         runObserver?.fileRunEnded(runID: token, end: end)
         downloadGate?.forgetAnswer(for: settings.modelName)
+    }
+
+    func forgetFinishedRuns(_ ids: [LibraryEntry.ID]) {
+        guard finishedRuns.contains(where: { ids.contains($0.id) }) else { return }
+        finishedRuns.removeAll { ids.contains($0.id) }
     }
 
     private func stopFileRun(_ reason: FileRunStop, token: Int) {
@@ -452,8 +497,14 @@ final class TranscriptionCoordinator {
         runObserver?.fileRunProgress(runID: token, fraction: fraction)
     }
 
-    private func runPositionReported(_ seconds: Double, token: Int) {
+    func runLinesReported(_ lines: [LiveLine], token: Int) {
+        guard activeRun?.token == token else { return }
+        progress.add(lines)
+    }
+
+    func runPositionReported(_ seconds: Double, token: Int) {
         guard let run = activeRun, run.token == token else { return }
+        if let duration = run.duration, duration > 0 { progress.read(seconds / duration) }
         let read = run.duration.map { $0 > 0 ? seconds / $0 : 0 } ?? 1 - 1 / (1 + seconds / 300)
         let checkStart = run.mayCheckLanguages ? Self.checkStart : 0.99
         let signOffStart = checkStart - Self.signOffShare
@@ -465,16 +516,17 @@ final class TranscriptionCoordinator {
         reportProgress(band.lowerBound + (band.upperBound - band.lowerBound) * min(max(read, 0), 1), token: token)
     }
 
-    private func runStageReported(_ stage: TranscribeStage, token: Int) {
+    func runStageReported(_ stage: TranscribeStage, token: Int) {
+        guard activeRun?.token == token else { return }
+        progress.enter(stage)
         switch stage {
         case .preparingAudio: reportProgress(Self.loadedStep, token: token)
         case .transcribing: reportProgress(Self.decodeStart, token: token)
         case .checkingSignOffs:
-            guard let run = activeRun, run.token == token else { return }
             activeRun?.checking = .checkingSignOffs
-            reportProgress((run.mayCheckLanguages ? Self.checkStart : 0.99) - Self.signOffShare, token: token)
+            reportProgress((activeRun?.mayCheckLanguages == true ? Self.checkStart : 0.99) - Self.signOffShare, token: token)
         case .checkingLanguages:
-            if activeRun?.token == token { activeRun?.checking = .checkingLanguages }
+            activeRun?.checking = .checkingLanguages
             reportProgress(Self.checkStart, token: token)
         case .detectingSpeakers, .mixingTracks: break
         }

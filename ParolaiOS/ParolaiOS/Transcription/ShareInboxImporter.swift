@@ -39,8 +39,12 @@ final class ShareInboxImporter {
         let items = ShareInbox.pending(root: root)
         guard !items.isEmpty else { return }
         background?.beginBatch(count: items.count)
-        defer { background?.endBatch() }
-        for queued in items {
+        defer {
+            background?.endBatch()
+            coordinator.sharedFilesInLine = 0
+        }
+        for (index, queued) in items.enumerated() {
+            coordinator.sharedFilesInLine = items.count - index
             if background?.batchHasStopped == true { return }
             var item = queued
             if item.info.attempts >= Self.maxAttempts {
@@ -65,6 +69,7 @@ final class ShareInboxImporter {
                 return
             }
             item = started
+            coordinator.sharedFilesInLine = items.count - index - 1
             switch await coordinator.transcribeImportedFile(at: item.audio, digest: digest) {
             case .saved:
                 ShareInbox.remove(item)
