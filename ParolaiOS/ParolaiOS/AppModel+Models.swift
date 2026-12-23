@@ -3,12 +3,13 @@ import SwiftUI
 import ParolaCore
 
 extension AppModel {
-    func refreshModelList(listing: @escaping @Sendable () -> [ModelInfo] = { ModelStore.shared.listedCatalog() }) {
+    func refreshModelList(scan: @escaping @Sendable () -> ModelScan = { ModelStore.shared.scan() }) {
         modelListTask?.cancel()
         modelListTask = Task { [weak self] in
-            let listed = await Task.detached(priority: .utility, operation: listing).value
+            let found = await Task.detached(priority: .utility, operation: scan).value
             guard !Task.isCancelled else { return }
-            self?.installModelList(listed)
+            self?.incompleteModels = found.incomplete
+            self?.installModelList(found.listedCatalog)
         }
     }
 
@@ -46,36 +47,64 @@ extension AppModel {
 
     func downloadModel(_ name: String) {
         guard modelDownloadTasks[name] == nil, !ModelStore.shared.isInstalled(name) else { return }
-        modelDownloads[name] = 0
+        modelFailures[name] = nil
         modelDownloadTasks[name] = Task { [weak self] in
             guard let self else { return }
-            guard await downloadGate.allowsDownload(of: name) else {
-                modelDownloads[name] = nil
-                modelDownloadTasks[name] = nil
-                return
-            }
-            do {
-                _ = try await ScreenAwake.during {
-                    try await ModelStore.shared.download(variant: name, progress: { fraction in
-                        Task { @MainActor in self.modelDownloads[name] = fraction }
-                    })
-                }
-            } catch {
-                if Task.isCancelled {
-                    // A task of its own: this one is cancelled, and the store would turn it away.
-                    await Task { try? await ModelStore.shared.discardUnfinishedDownload(variant: name) }.value
-                } else {
-                    self.lastError = FailureText.message(for: error)
+            if await downloadGate.allowsDownload(of: name) {
+                do {
+                    try await fetchModel(name)
+                } catch is CancellationError {
+                    try? await ModelStore.shared.discardUnfinishedDownload(variant: name)
+                } catch {
+                    modelFailures[name] = FailureText.message(for: error)
                 }
             }
-            self.modelDownloads[name] = nil
-            self.modelDownloadTasks[name] = nil
-            self.refreshModelList()
+            modelDownloadTasks[name] = nil
+            refreshModelList()
         }
     }
 
-    func cancelModelDownload(_ name: String) {
-        modelDownloadTasks[name]?.cancel()
+    /// Brings a model down in the lane, so the Models page shows it whoever asked. iOS suspends the app soon after the screen locks,
+    /// so the screen stays on while bytes come in, and not while the download is paused or waits.
+    func fetchModel(_ name: String, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
+        let fetch: DownloadLane.Work = { report in
+            _ = try await ScreenAwake.during {
+                try await ModelStore.shared.download(variant: name) { fraction in
+                    report(fraction)
+                    progress(fraction)
+                }
+            }
+        }
+        guard downloadLane.download(name) == nil else { return try await fetch { _ in } }
+        let bytes = ModelCatalog.variant(id: name)?.sizeBytes ?? 0
+        let held = incompleteModels[name].map { $0.reason == .interrupted ? $0.heldBytes : 0 } ?? 0
+        try await downloadLane.run(
+            name, title: AppModel.modelLabel(name), bytes: bytes, from: bytes > 0 ? min(0.99, Double(held) / Double(bytes)) : 0, work: fetch
+        )
+    }
+
+    /// Goes on with what was coming down when the app was closed, unless that would ask about a limited connection out of nowhere.
+    func resumeUnfinishedDownloads() {
+        guard settings.onboardingComplete else { return }
+        for id in downloadLane.unfinishedAtQuit where ModelCatalog.shippedVariant(id: id) != nil {
+            Task { if await !downloadGate.asksFirst(for: id) { downloadModel(id) } }
+        }
+    }
+
+    /// The downloads that ended without their model, or that an earlier launch left unfinished.
+    var stoppedModels: [ModelInfo] {
+        availableModels.filter { entry in
+            guard downloadLane.download(entry.name) == nil, !entry.isInstalled else { return false }
+            return modelFailures[entry.name] != nil || incompleteModels[entry.name]?.reason == .interrupted
+        }
+    }
+
+    func giveUpModelDownload(_ name: String) {
+        modelFailures[name] = nil
+        Task {
+            try? await ModelStore.shared.discardUnfinishedDownload(variant: name)
+            refreshModelList()
+        }
     }
 
     @discardableResult

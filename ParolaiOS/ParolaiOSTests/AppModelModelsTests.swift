@@ -63,14 +63,20 @@ struct AppModelModelsTests {
     @Test("a refresh superseded by a newer one never installs its list")
     func supersededRefreshDropped() async throws {
         let model = try makeModel()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("parola-superseded-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let other = ModelStore(modelsDirectory: root)
+        let weights = other.installedURL(for: "openai_whisper-tiny").appendingPathComponent("weights.bin")
+        try FileManager.default.createDirectory(at: weights.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("weights".utf8).write(to: weights)
         let full = ModelStore.shared.listedCatalog()
-        let stale = Array(full.prefix(1))
-        try #require(stale != full)
+        let stale = other.scan()
+        try #require(stale.listedCatalog != full)
         model.refreshModelList {
             Thread.sleep(forTimeInterval: 0.1)
             return stale
         }
-        model.refreshModelList { full }
+        model.refreshModelList()
         await model.modelListTask?.value
         try await Task.sleep(for: .milliseconds(300))
         #expect(model.availableModels == full)
