@@ -7,37 +7,38 @@ struct PeoplePane: View {
     var body: some View {
         @Bindable var settings = model.settings
         return SettingsForm {
+            Section {
+                PeopleDirectoryList(inForm: true)
+            } footer: {
+                Text("A person keeps one name and one color in every transcript. Renaming or merging changes them everywhere.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             SettingsSection {
-                SettingRow("Detect speakers",
-                           description: "Speaker detection is in Transcription Defaults, with the other settings for new transcriptions.") {
-                    Button("Open Transcription Defaults") {
-                        model.settingsPane = SettingsRoute.transcriptionDefaults.rawValue
-                    }
-                    .axLeaf("People.Button.TranscriptionDefaults")
-                }
                 SettingRow("Show most used people in the sidebar",
-                           description: "Puts the five people you assign most under Library, each one a filter.") {
+                           description: "The five you name most. Click one to see only their transcripts.") {
                     Toggle("", isOn: $settings.showMostUsedPeople).labelsHidden()
                         .axLeaf("People.Toggle.ShowInSidebar")
                 }
                 if model.aiEnabled {
                     SettingRow("Suggest names from the conversation",
-                               description: "When a speaker says their name, or someone calls them by it, Parola offers that name under the speaker once a transcription finishes. This runs only while the Summary model stays on this Mac, and nobody is named until you choose Use.") {
+                               description: "When a speaker says their name or is called by it, Parola offers that name. Nobody is named until you choose Use.") {
                         Toggle("", isOn: $settings.suggestsSpeakerNames).labelsHidden()
                             .axLeaf("People.Toggle.SuggestNames")
                     }
+                    .help("Runs once a transcription finishes, and only while the Summary model stays on this Mac.")
+                }
+                SettingRow("Detect speakers",
+                           description: "This setting is in Transcription Defaults.") {
+                    Button("Open Transcription Defaults") {
+                        model.settingsPane = SettingsRoute.transcriptionDefaults.rawValue
+                    }
+                    .axLeaf("People.Button.TranscriptionDefaults")
                 }
             }
 
             VoiceRecognitionSection()
-
-            Section {
-                PeopleDirectoryList(inForm: true)
-            } footer: {
-                Text("A person carries a color and a name across every transcript they speak in. Renaming or merging rewrites the name in the transcripts that point at them.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
 
             ResetPaneButton(scope: .people)
         }
