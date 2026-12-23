@@ -1468,6 +1468,19 @@ public actor LibraryStore {
         try recacheEntry(at: bundleURL)
     }
 
+    /// Marks the entry's audio to stay whatever its age, or lets it go with age again.
+    @discardableResult
+    public func setKeepsAudio(_ keeps: Bool, for id: LibraryEntry.ID) throws -> LibraryEntry {
+        let bundleURL = try bundle(id)
+        guard FileManager.default.fileExists(atPath: bundleURL.path) else {
+            throw LibraryError.notFound(id)
+        }
+        try ParolaDocument.updateManifest(at: bundleURL) { manifest in
+            manifest.keepsAudio = keeps ? true : nil
+        }
+        return try recacheEntry(at: bundleURL)
+    }
+
     /// Keeps these guests of a calendar event as the names offered first for the entry's speakers, in place of the ones it had.
     public func setSpeakerCandidates(_ candidates: [SpeakerCandidate], for id: LibraryEntry.ID) throws {
         let bundleURL = try bundle(id)
@@ -1895,6 +1908,19 @@ public actor LibraryStore {
             return total + ((attributes?[.size] as? NSNumber)?.int64Value ?? 0)
         }
     }
+
+    #if os(macOS)
+    /// Whether any process, this one included, has one of the bundle's media files open: an export, a run, a copy or another app playing it. A file that can't be checked counts as open.
+    public nonisolated static func mediaIsOpen(in bundleURL: URL) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: bundleURL.path)) ?? []
+        return names.filter(isMediaFileName).contains { name in
+            var pids = [pid_t](repeating: 0, count: 16)
+            let size = Int32(pids.count * MemoryLayout<pid_t>.stride)
+            let path = bundleURL.appendingPathComponent(name).path
+            return proc_listpidspath(UInt32(PROC_ALL_PIDS), 0, path, UInt32(PROC_LISTPIDSPATH_EXCLUDE_EVTONLY), &pids, size) != 0
+        }
+    }
+    #endif
 
     nonisolated static func isMediaFileName(_ name: String) -> Bool {
         if name.hasPrefix("audio.") || name.hasPrefix(replacingPrefix) || name == LoudnessSidecar.fileName { return true }
