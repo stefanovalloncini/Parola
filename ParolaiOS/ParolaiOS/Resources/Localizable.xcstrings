@@ -344,7 +344,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’esportazione automatica scrive file in più nella cartella Exports di Parola, nell’app File, quando una trascrizione finisce."
+            "value": "L'esportazione automatica scrive file in più nella cartella Exports di Parola, nell'app File, quando una trascrizione finisce."
           }
         }
       }
@@ -2523,7 +2523,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riepilogo non riuscito: %@"
+            "value": "Riassunto non riuscito: %@"
           }
         }
       }
@@ -3353,7 +3353,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La trascrizione è troppo corta per un titolo e un riepilogo."
+            "value": "La trascrizione è troppo corta per un titolo e un riassunto."
           }
         }
       }
@@ -6833,7 +6833,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chiedi a questa trascrizione…"
+            "value": "Chiedi qualcosa su questa trascrizione…"
           }
         }
       }
@@ -8428,7 +8428,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Match successivo"
+            "value": "Corrispondenza successiva"
           }
         }
       }
@@ -9066,7 +9066,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "In evidenza"
+            "value": "Fissati"
           }
         }
       }
@@ -9269,7 +9269,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Match precedente"
+            "value": "Corrispondenza precedente"
           }
         }
       }
@@ -9327,7 +9327,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "In pausa per una chiamata o un’altra app. Tocca play per riprendere."
+            "value": "In pausa per una chiamata o un'altra app. Tocca play per riprendere."
           }
         }
       }
@@ -10255,7 +10255,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non trovo l'indirizzo."
+            "value": "Indirizzo non trovato."
           }
         }
       }
@@ -10864,7 +10864,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rimuovi pin"
+            "value": "Togli dai fissati"
           }
         }
       }
@@ -12459,7 +12459,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I sottotitoli live hanno bisogno dell'accesso al microfono. Apri Impostazioni e attivalo per Parola."
+            "value": "I sottotitoli in tempo reale hanno bisogno dell'accesso al microfono. Apri Impostazioni e attivalo per Parola."
           }
         }
       }
@@ -13010,7 +13010,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I segmenti il cui testo è uguale a una frase della lista, ignorando maiuscole e punteggiatura ai bordi, vengono tolti dalla trascrizione prima del salvataggio. Le frasi suggerite sono quelle che i modelli di trascrizione a volte inventano durante il silenzio o la musica."
+            "value": "I segmenti il cui testo è uguale a una frase della lista, ignorando maiuscole e punteggiatura ai bordi, vengono tolti dalla trascrizione prima del salvataggio. Le frasi suggerite sono quelle che i modelli vocali a volte inventano durante il silenzio o la musica."
           }
         }
       }
@@ -14364,7 +14364,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola si è chiusa all’improvviso l’ultima volta. Vuoi inviare il rapporto per aiutare a correggere il problema?"
+            "value": "Parola si è chiusa all'improvviso l'ultima volta. Vuoi inviare il rapporto per aiutare a correggere il problema?"
           }
         }
       }
@@ -14480,7 +14480,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Proponi i rapporti sui crash"
+            "value": "Proponi i rapporti di arresto"
           }
         }
       }
@@ -14509,7 +14509,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dopo un crash, Parola chiede prima di condividere qualsiasi cosa."
+            "value": "Dopo un arresto anomalo, Parola chiede prima di condividere qualsiasi cosa."
           }
         }
       }
@@ -14857,7 +14857,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’accesso al microfono è disattivato. Attivalo in Impostazioni per dettare."
+            "value": "L'accesso al microfono è disattivato. Attivalo in Impostazioni per dettare."
           }
         }
       }
@@ -14886,7 +14886,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’accesso al microfono è disattivato. Attivalo in Impostazioni per registrare."
+            "value": "L'accesso al microfono è disattivato. Attivalo in Impostazioni per registrare."
           }
         }
       }
@@ -14973,7 +14973,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri un’app qualsiasi e tocca il microfono sulla tastiera Parola."
+            "value": "Apri un'app qualsiasi e tocca il microfono sulla tastiera Parola."
           }
         }
       }
@@ -15205,7 +15205,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I sottotitoli live non funzionano mentre detti."
+            "value": "I sottotitoli in tempo reale non funzionano mentre detti."
           }
         }
       }
@@ -15756,7 +15756,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS non passa a Parola l'audio del microfono. Se Parola è già attivo in Impostazioni → Privacy e sicurezza → Microfono, disattivalo e riattivalo."
+            "value": "iOS non passa a Parola l'audio del microfono. Se Parola è già attiva in Impostazioni → Privacy e sicurezza → Microfono, disattivala e riattivala."
           }
         }
       }
@@ -16735,7 +16735,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS non passa a Parola l'audio del microfono. Se Parola è già attivo in Impostazioni di Sistema → Privacy e sicurezza → Microfono, disattivalo e riattivalo."
+            "value": "macOS non passa a Parola l'audio del microfono. Se Parola è già attiva in Impostazioni di Sistema → Privacy e sicurezza → Microfono, disattivala e riattivala."
           }
         }
       }
@@ -17083,7 +17083,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non è riuscito a caricare %@. I suoi file potrebbero essere danneggiati, quindi scaricalo di nuovo."
+            "value": "Parola non è riuscita a caricare %@. I suoi file potrebbero essere danneggiati, quindi scaricalo di nuovo."
           }
         }
       }
@@ -19809,7 +19809,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le voci si applicano dall'alto in basso, al testo dettato, alle trascrizioni o a entrambi. Quelle per la dettatura e quelle con la stella vanno anche al modello vocale come vocabolario, così sente meglio quelle parole. Usata conta quante volte una voce ha cambiato il testo."
+            "value": "Le voci si applicano dall'alto in basso, al testo dettato, alle trascrizioni o a entrambi. Quelle per la dettatura e quelle con la stella vanno anche al modello vocale come vocabolario, così sente meglio quelle parole. “Usata” conta quante volte una voce ha cambiato il testo."
           }
         }
       }
@@ -19838,7 +19838,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le voci si applicano dall'alto in basso alle tue trascrizioni. Usata conta quante volte una voce ha cambiato il testo."
+            "value": "Le voci si applicano dall'alto in basso alle tue trascrizioni. “Usata” conta quante volte una voce ha cambiato il testo."
           }
         }
       }
@@ -24407,7 +24407,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una parte di “%@” è stata registrata prima che il modello fosse pronto, quindi mancano le parole. Trascrivi di nuovo le aggiunge e sostituisce le tue modifiche."
+            "value": "Una parte di “%@” è stata registrata prima che il modello fosse pronto, quindi mancano le parole. “Trascrivi di nuovo” le aggiunge e sostituisce le tue modifiche."
           }
         }
       }
