@@ -1,38 +1,58 @@
 import SwiftUI
 import ParolaCore
 
-/// The recordings whose audio would go, listed before any of it does. Return and ⎋ are Not Now: only a deliberate click deletes.
+/// The recordings whose audio would go now, listed before any of it does. Return and ⎋ are Not Now: only a deliberate click deletes.
 struct AudioRetentionSheet: View {
     let audioRemoval: AudioRemovalController
     let presented: AudioRetentionAsk
 
     /// Keep Audio on a row takes it off the list while the sheet is up.
-    private var ask: AudioRetentionAsk { audioRemoval.retentionAsk ?? presented }
+    private var ask: AudioRetentionAsk { audioRemoval.retention.ask ?? presented }
 
     var body: some View {
         SheetFrame(
-            titleVerbatim: String(localized: "Delete audio after \(ask.days) days?"),
-            onClose: { audioRemoval.declineAudioRetention() },
+            titleVerbatim: Self.title(of: ask),
+            onClose: { audioRemoval.retention.decline() },
             content: { list },
             footer: { footer }
         )
-        .sheetDescription(Text(verbatim: Self.summary(of: ask)), leaf: "Text.Summary")
         .sheetSize(width: 520, minHeight: 240, maxHeight: 560)
         .axBranch("AudioRetention")
     }
 
+    nonisolated static func title(of ask: AudioRetentionAsk, bundle: Bundle = .main) -> String {
+        ask.recordings.isEmpty
+            ? String(localized: "Delete audio after \(ask.days) days?", bundle: bundle)
+            : String(localized: "Delete the audio of \(ask.recordings.count) recordings now?", bundle: bundle)
+    }
+
     nonisolated static func summary(of ask: AudioRetentionAsk, bundle: Bundle = .main) -> String {
         guard !ask.recordings.isEmpty else {
-            return String(localized: "Nothing goes now. Once a recording was added \(ask.days) days ago, its audio is deleted and can't be brought back. Its transcript stays.", bundle: bundle)
+            return String(localized: "Nothing goes now. Once a recording or file was added \(ask.days) days ago, its audio is deleted and can't be brought back. Its transcript stays.", bundle: bundle)
         }
-        return String(localized: "The audio files are deleted from your library, with their videos if they have any, and can't be brought back. The transcripts stay, but they can't be played or transcribed again.", bundle: bundle)
+        return String(localized: "This frees \(AppFormat.byteSize(ask.bytes)) of disk space.", bundle: bundle) + " "
+            + String(localized: "The audio files are deleted from your library, with their videos if they have any, and can't be brought back. The transcripts stay, but they can't be played or transcribed again.", bundle: bundle)
+    }
+
+    /// Why Parola asks without being asked to; nil for a choice made in Settings.
+    nonisolated static func reason(of ask: AudioRetentionAsk, bundle: Bundle = .main) -> String? {
+        switch ask.reason {
+        case .chosen: nil
+        case .unforeseen:
+            String(localized: "Parola wasn't expecting to delete all of this now, so it asks first. If this Mac's date is wrong, choose Not Now. That sets Delete audio after back to Never.", bundle: bundle)
+        case .notAgreed:
+            String(localized: "Delete audio after is on, but you haven't agreed to it for this library as it is now, so Parola asks first. That happens after a library comes back from a backup. Not Now sets it back to Never.", bundle: bundle)
+        }
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            if ask.origin == .look {
-                note(Text("Parola wasn't expecting this much audio to go, so it asks first. If this Mac's date is wrong, choose Not Now. That sets Delete audio after back to Never."), leaf: "Text.WhyItAsks")
-            }
+            Text(verbatim: Self.summary(of: ask))
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .axLeaf("Text.Summary")
+            if let reason = Self.reason(of: ask) { note(Text(verbatim: reason), leaf: "Text.WhyItAsks") }
             if !ask.recordings.isEmpty {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: DS.Spacing.small) {
@@ -42,18 +62,8 @@ struct AudioRetentionSheet: View {
                         }
                     }
                 }
-                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                    Text("\(ask.recordings.count) recordings")
-                    Spacer(minLength: DS.Spacing.small)
-                    Text(verbatim: AppFormat.byteSize(ask.bytes))
-                        .font(DS.Font.bodyDigits)
-                }
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(DS.Color.primaryText)
-                .accessibilityElement(children: .combine)
-                .axLeaf("Text.Total")
             }
-            note(Text("From now on, a recording's audio goes \(ask.days) days after it was added. Pinned recordings, ones with favorites and ones you choose Keep Audio for stay as they are."), leaf: "Text.Rule")
+            note(Text("From now on, the audio of recordings and added files goes \(ask.days) days after they were added. Pinned ones, ones with favorites, ones you choose Keep Audio for and any whose transcript Parola can't be sure is complete stay as they are."), leaf: "Text.Rule")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(DS.Spacing.regular)
@@ -91,15 +101,15 @@ struct AudioRetentionSheet: View {
 
     private var footer: some View {
         HStack(spacing: DS.Spacing.small) {
-            Button(role: .destructive) { audioRemoval.confirmAudioRetention() } label: {
+            Button(role: .destructive) { audioRemoval.retention.agree() } label: {
                 Text("Delete Audio")
                     .foregroundStyle(DS.Color.dangerText)
             }
             .sheetSecondaryAction()
-            .help("Deletes the audio of the recordings listed here, and of others as they get this old")
+            .help("Deletes the audio listed here now, and other audio as it gets this old")
             .axLeaf("Button.DeleteAudio")
             Spacer(minLength: DS.Spacing.small)
-            Button("Not Now") { audioRemoval.declineAudioRetention() }
+            Button("Not Now") { audioRemoval.retention.decline() }
                 .sheetPrimaryAction()
                 .keyboardShortcut(.defaultAction)
                 .help("Keeps the audio")
@@ -110,10 +120,10 @@ struct AudioRetentionSheet: View {
 
 extension View {
     /// The sheet over the window its question belongs to: Settings for a choice made there, the main window for a look's.
-    func audioRetentionSheet(_ audioRemoval: AudioRemovalController, from origin: AudioRetentionAsk.Origin, isHeldBack: Bool = false) -> some View {
+    func audioRetentionSheet(_ audioRemoval: AudioRemovalController, inSettings: Bool, isHeldBack: Bool = false) -> some View {
         sheet(item: Binding(
-            get: { audioRemoval.retentionAsk.flatMap { $0.origin == origin && !isHeldBack ? $0 : nil } },
-            set: { if $0 == nil { audioRemoval.declineAudioRetention() } }
+            get: { audioRemoval.retention.ask.flatMap { ($0.reason == .chosen) == inSettings && !isHeldBack ? $0 : nil } },
+            set: { if $0 == nil { audioRemoval.retention.decline() } }
         )) { ask in
             AudioRetentionSheet(audioRemoval: audioRemoval, presented: ask)
         }

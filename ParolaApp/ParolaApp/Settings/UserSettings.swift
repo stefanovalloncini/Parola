@@ -451,7 +451,7 @@ final class UserSettings {
     var removesTranscribedAudio: Bool = SettingKey.removesTranscribedAudio.defaultBool {
         didSet { defaults.set(removesTranscribedAudio, for: .removesTranscribedAudio) }
     }
-    /// The days after which a recording's audio is deleted, 0 for never. Nothing goes by this number alone: `AudioRemovalController.audioRetentionDays` holds the days the person agreed to.
+    /// The days after which audio is deleted, 0 for never. Nothing goes by this number alone: `AudioRetentionController.days` holds the days the person agreed to.
     var audioRetentionDays: Int = SettingKey.audioRetentionDays.defaultInt {
         didSet { defaults.set(audioRetentionDays, for: .audioRetentionDays) }
     }

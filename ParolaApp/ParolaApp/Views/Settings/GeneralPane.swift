@@ -102,7 +102,7 @@ struct GeneralPane: View {
 
             SettingsSection("Library") {
                 SettingRow("Keep only the transcript",
-                           descriptionVerbatim: Self.keepOnlyTranscriptDescription(retentionDays: model.audioRemoval.audioRetentionDays)) {
+                           descriptionVerbatim: Self.keepOnlyTranscriptDescription(retentionDays: model.audioRemoval.retention.days)) {
                     Toggle("", isOn: Binding(get: { model.settings.removesTranscribedAudio }, set: { model.audioRemoval.setRemovesTranscribedAudio($0) }))
                         .labelsHidden()
                         .axLeaf("General.Toggle.RemovesTranscribedAudio")
@@ -118,15 +118,10 @@ struct GeneralPane: View {
                         }
                 }
                 SettingRow("Delete audio after",
-                           description: "Deletes a recording's audio from your library this long after it was added, and keeps the transcript. Pinned recordings, ones with favorites and ones you choose Keep Audio for stay as they are. Parola lists what would go and asks before it starts.") {
-                    HStack(spacing: DS.Spacing.small) {
-                        if model.audioRemoval.isListingOldAudio {
-                            ProgressView()
-                                .controlSize(.small)
-                                .accessibilityLabel("Reading your library…")
-                        }
+                           description: "Deletes the audio of recordings and added files from your library this long after they were added, and keeps the transcripts. Pinned ones, ones with favorites and ones you choose Keep Audio for stay as they are. So does any whose transcript Parola can't be sure is complete. Parola lists what would go and asks before it starts.") {
+                    VStack(alignment: .trailing, spacing: DS.Spacing.tight) {
                         Picker("", selection: Binding(
-                            get: { model.audioRemoval.audioRetentionDays }, set: { model.audioRemoval.setAudioRetention(days: $0) }
+                            get: { model.audioRemoval.retention.days }, set: { model.audioRemoval.retention.choose(days: $0) }
                         )) {
                             ForEach(AudioRetention.dayChoices, id: \.self) { days in
                                 Text(verbatim: Self.title(ofRetentionDays: days)).tag(days)
@@ -136,6 +131,7 @@ struct GeneralPane: View {
                         .pickerStyle(.menu)
                         .frame(width: 180, alignment: .trailing)
                         .axLeaf("General.Picker.AudioRetention")
+                        if let progress = model.audioRemoval.retention.progress { retentionProgress(progress) }
                     }
                 }
             }
@@ -243,7 +239,31 @@ struct GeneralPane: View {
             }
             ResetPaneButton(scope: .general)
         }
-        .audioRetentionSheet(model.audioRemoval, from: .settings)
+        .audioRetentionSheet(model.audioRemoval, inSettings: true)
+    }
+
+    private func retentionProgress(_ progress: AudioRetentionProgress) -> some View {
+        HStack(spacing: DS.Spacing.small) {
+            Text(verbatim: Self.text(for: progress))
+                .font(DS.Font.secondaryDigits)
+                .foregroundStyle(DS.Color.secondaryText)
+                .axLeaf("General.Text.AudioRetentionProgress")
+            Button("Stop") { model.audioRemoval.retention.stop() }
+                .controlSize(.small)
+                .help(
+                    progress.step == .reading
+                        ? Text("Stops reading. Nothing is deleted.")
+                        : Text("Stops here and sets Delete audio after back to Never. What is already deleted stays deleted.")
+                )
+                .axLeaf("General.Button.StopAudioRetention")
+        }
+    }
+
+    static func text(for progress: AudioRetentionProgress, bundle: Bundle = .main) -> String {
+        switch progress.step {
+        case .reading: String(localized: "Reading \(progress.done) of \(progress.total)…", bundle: bundle)
+        case .deleting: String(localized: "Deleting audio, \(progress.done) of \(progress.total)…", bundle: bundle)
+        }
     }
 }
 

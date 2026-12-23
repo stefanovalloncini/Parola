@@ -120,7 +120,7 @@ struct TranscriptDetails: View {
             if let deleted = entry?.audioDeletedAt {
                 InfoRow(icon: "speaker.slash", label: "Audio", value: String(localized: "Deleted on \(AppFormat.day(deleted))"))
             }
-            if let entry, let due = model.audioRemoval.audioRemovalDue(of: entry.id) {
+            if let entry, let due = model.audioRemoval.audioRemovalDue(of: entry.id, transcript: model.transcript) {
                 InfoRow(icon: "hourglass", label: "Audio", value: String(localized: "Will be deleted on \(AppFormat.dateAndTime(due))"), wraps: true)
                 Button("Keep Audio") { model.audioRemoval.setKeepsAudio(true, for: [entry.id]) }
                     .sheetButton()
