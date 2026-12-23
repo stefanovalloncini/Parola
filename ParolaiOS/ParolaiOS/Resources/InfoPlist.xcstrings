@@ -35,6 +35,41 @@
           }
         }
       }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola verwendet Apple Speech, um Audio auf diesem Gerät zu transkribieren, wenn du das Modell Apple Speech auswählst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola uses Apple Speech to transcribe audio on this device when you pick the Apple Speech model."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola usa Apple Speech para transcribir audio en este dispositivo cuando eliges el modelo Apple Speech."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola utilise Apple Speech pour transcrire l'audio sur cet appareil quand vous choisissez le modèle Apple Speech."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parola usa Apple Speech per trascrivere l'audio su questo dispositivo quando scegli il modello Apple Speech."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

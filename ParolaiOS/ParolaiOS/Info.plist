@@ -82,6 +82,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Parola records audio from the microphone to transcribe it on-device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Parola uses Apple Speech to transcribe audio on this device when you pick the Apple Speech model.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>
