@@ -59,6 +59,17 @@ struct DictationMenuContentTests {
         #expect(titles(model, for: mail) == [modelLine, "(No clean-up)", "—", "# Style in Mail"] + styles(checking: "Voice") + switchesAndSettings)
     }
 
+    @Test("Email picked for an app before it had a prompt of its own stays Email there, and a selection is offered Professional tone")
+    func savedEmailStays() {
+        let model = makeMenuModel("dictation-menu-saved-email")
+        let saved = "00000000-0000-0000-0000-000000000004"
+        model.setDictationOverridePromptID(saved, for: mail.bundleID)
+        #expect(model.dictationStyleID(for: mail) == saved)
+        #expect(model.dictationStyleName(id: saved) == "Email")
+        #expect(model.dictationPrompt(id: saved) == .email)
+        #expect(model.dictationMenuContent(for: mail).selectionPrompts.first { $0.id == saved }?.title == "Professional tone")
+    }
+
     @Test("a clean-up style on this Mac names Apple Intelligence, with spoken punctuation on")
     func onDeviceCleanup() {
         let model = makeMenuModel("dictation-menu-on-device")

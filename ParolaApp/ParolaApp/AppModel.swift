@@ -1038,6 +1038,8 @@ final class AppModel {
         let id = UUID()
         let promptName: String
         let text: String
+        /// What the text states and the transcript doesn't, for a prompt that should add nothing.
+        var unsaid: [String] = []
         var failure: AIFailure?
     }
 

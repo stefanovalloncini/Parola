@@ -39,7 +39,7 @@ extension AppModel {
         let budget = tokenBudget(for: .prompts)
         let features = features
         startPromptJob(named: prompt.displayName(), failure: .prompt) { [weak self] in
-            try await PromptRunner.run(prompt, on: transcript, budget: budget, features: features) { [weak self] instructions in
+            try await PromptRunner.answer(prompt, on: transcript, budget: budget, features: features) { [weak self] instructions in
                 guard let self else { throw CancellationError() }
                 return try await self.makeLanguageModel(for: .prompts, instructions: instructions)
             }
@@ -58,7 +58,7 @@ extension AppModel {
         startPromptJob(named: String(localized: "YouTube Chapters"), failure: .chapterGeneration) { [weak self] in
             guard let self else { throw CancellationError() }
             let model = try await self.makeLanguageModel(for: .summary, instructions: nil)
-            return try await YouTubeChapters.generate(for: transcript, model: model, budget: budget)
+            return PromptRunner.Answer(text: try await YouTubeChapters.generate(for: transcript, model: model, budget: budget))
         }
     }
 
@@ -66,7 +66,7 @@ extension AppModel {
     private func startPromptJob(
         named name: String,
         failure: PromptFailure,
-        work: @escaping @Sendable () async throws -> String
+        work: @escaping @Sendable () async throws -> PromptRunner.Answer
     ) {
         let entryID = selectedEntryID
         let artifacts = derivedArtifactsGeneration
@@ -74,9 +74,9 @@ extension AppModel {
             .prompt,
             for: entryID,
             work: work,
-            land: { [weak self] text, entryID in
+            land: { [weak self] answer, entryID in
                 guard let self, isOnScreen(entryID, askedAt: artifacts) else { return }
-                promptOutput = PromptOutput(promptName: name, text: text)
+                promptOutput = PromptOutput(promptName: name, text: answer.text, unsaid: answer.unsaid)
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }

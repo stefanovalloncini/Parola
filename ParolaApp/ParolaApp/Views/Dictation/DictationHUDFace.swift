@@ -17,8 +17,8 @@ enum DictationHUDPhase: Equatable {
     case nothingHeard
     /// An edit by voice is running its instruction.
     case editing
-    /// An edit replaced the selection.
-    case edited
+    /// An edit replaced the selection; a note says what to look at in the new text.
+    case edited(String?)
     /// A word the user fixed by hand joined the word list; the line names it.
     case learned(String)
     /// A question asked by voice, with its answer.
@@ -390,7 +390,7 @@ struct DictationHUDFace: View {
         case .inserted: String(localized: "Inserted")
         case .nothingHeard: String(localized: "Nothing heard")
         case .editing: String(localized: "Editing…")
-        case .edited: String(localized: "Edited")
+        case .edited(let note): note ?? String(localized: "Edited")
         case .answer: ""
         }
     }

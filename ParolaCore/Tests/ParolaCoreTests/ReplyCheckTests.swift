@@ -16,7 +16,8 @@ struct ReplyCheckTests {
         }
     }
 
-    private static let email = Prompt.builtIns.first { $0.name == "Professional tone" }!
+    private static let email = Prompt.email
+    private static let professional = Prompt.builtIns.first { $0.name == "Professional tone" }!
 
     private func process(
         _ words: String, language: String? = "en", prompt: Prompt = email, names: [String] = [], replies: [String]
@@ -89,6 +90,25 @@ struct ReplyCheckTests {
         }
     }
 
+    @Test("a saved prompt's rewrite of a selection is kept, with what is still wrong in it to look at")
+    func rewritesAreKept() async throws {
+        let selection = "The guys start on the ninth and it costs four thousand three hundred and fifty."
+        let request = DictationEditRequest(prompt: Self.professional, selection: selection)
+        let wrong = "Work begins on the ninth of May. The cost is four thousand three hundred and fifty."
+        let right = "Work begins on the ninth. The cost is four thousand three hundred and fifty."
+
+        let mended = Model([wrong, right])
+        #expect(try await request.reply { prompt, _ in await mended.reply(to: prompt) } == .init(text: right))
+        #expect(await mended.asked.last?.contains("\"May\"") == true)
+
+        let stubborn = Model([wrong])
+        #expect(try await request.reply { prompt, _ in await stubborn.reply(to: prompt) } == .init(text: wrong, doubts: ["May"]))
+        #expect(await stubborn.asked.count == 2)
+
+        let shorter = Model(["Work begins on the ninth."])
+        #expect(try await request.reply { prompt, _ in await shorter.reply(to: prompt) }.doubts.isEmpty)
+    }
+
     @Test("a translation that changes a number never goes in, whoever wrote it")
     func translatedNumbers() async {
         let words = "Ci vediamo alle otto meno un quarto davanti alla stazione."
@@ -122,7 +142,7 @@ struct ReplyCheckTests {
         let request = DictationEditRequest(instruction: instruction, selection: "See you on Tuesday at half past five, bring 20 copies.")
         let model = Model([reply])
         if isAsked {
-            #expect(try await request.reply(language: "en") { prompt, _ in await model.reply(to: prompt) } == reply)
+            #expect(try await request.reply(language: "en") { prompt, _ in await model.reply(to: prompt) }.text == reply)
             #expect(await model.asked.count == 1)
         } else {
             await #expect(throws: DictationCleanupFailure.factsNotKept) { try await request.reply(language: "en") { prompt, _ in await model.reply(to: prompt) } }

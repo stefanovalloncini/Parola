@@ -8509,6 +8509,35 @@
         }
       }
     },
+    "Not in the transcript: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht im Transkript: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No está en la transcripción: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absent de la transcription : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è nella trascrizione: %@"
+          }
+        }
+      }
+    },
     "Not transcribed": {
       "extractionState": "manual",
       "localizations": {

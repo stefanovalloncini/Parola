@@ -34,7 +34,7 @@ struct DictationView: View {
             onShowHistory: showInHistory,
             onTryAgain: controller.canTryAgain ? { controller.tryAgain() } : nil,
             onCopy: copyHeld,
-            onCopyOriginal: phase == .edited ? { controller.copyEditOriginal() } : nil,
+            onCopyOriginal: isEdited ? { controller.copyEditOriginal() } : nil,
             onUndo: { controller.undoLearned() },
             onDownloadAgain: downloadAgain,
             onShowMenu: onShowMenu,
@@ -50,6 +50,10 @@ struct DictationView: View {
         .axBranch("Dictation")
     }
 
+    private var isEdited: Bool {
+        if case .edited = phase { true } else { false }
+    }
+
     private var phase: DictationHUDPhase {
         if let progress = controller.modelDownloadProgress { return .downloading(progress) }
         if controller.preparingModel { return .preparing }
@@ -59,7 +63,7 @@ struct DictationView: View {
         case .idle:
             switch controller.beat {
             case .inserted?: return .inserted
-            case .edited?: return .edited
+            case .edited(_, let note)?: return .edited(note)
             case .learned(let pair, _)?: return .learned(DictationController.learnedLine(pair))
             case .insertedUncleaned(let note, _)?: return .insertedUncleaned(note)
             case .nothingHeard?: return .nothingHeard

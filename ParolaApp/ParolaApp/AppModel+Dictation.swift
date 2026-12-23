@@ -58,14 +58,14 @@ extension AppModel {
         return id
     }
 
-    /// A built-in prompt or one of the user's, by its id.
+    /// The prompt a dictation runs for a style's id, a built-in or one of the user's.
     func dictationPrompt(id: String) -> Prompt? {
         Self.dictationPrompt(id: id, userPrompts: cachedDictationUserPrompts)
     }
 
     nonisolated static func dictationPrompt(id: String, userPrompts: [Prompt]) -> Prompt? {
         guard let uuid = UUID(uuidString: id) else { return nil }
-        return Prompt.builtIns.first { $0.id == uuid } ?? userPrompts.first { $0.id == uuid }
+        return Prompt.dictationBuiltIns.first { $0.id == uuid } ?? userPrompts.first { $0.id == uuid }
     }
 
     func setDictationOverridePromptID(_ promptID: String, for bundleID: String) {

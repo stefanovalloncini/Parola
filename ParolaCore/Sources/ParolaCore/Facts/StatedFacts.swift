@@ -79,6 +79,22 @@ public struct StatedFacts: Sendable {
         reply.unmatched(in: self, comparesWords: readsWords && reply.readsWords).filter { readsWords && reply.readsWords || $0.kind == .address }
     }
 
+    /// What `reply` states and this text doesn't, as a person reads it: "12 de abril" is one phrase.
+    public func phrasesAdded(by reply: StatedFacts) -> [String] {
+        let added = Set(added(by: reply).map { $0.text.lowercased() })
+        var phrases: [Range<String.Index>] = []
+        for claim in reply.claims.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) where added.contains(claim.fact.text.lowercased()) {
+            if let last = phrases.last, reply.text[last.upperBound..<max(last.upperBound, claim.range.lowerBound)].count <= 4,
+               !reply.text[last.upperBound..<max(last.upperBound, claim.range.lowerBound)].contains(where: { ".!?\n".contains($0) }) {
+                phrases[phrases.count - 1] = last.lowerBound..<max(last.upperBound, claim.range.upperBound)
+            } else {
+                phrases.append(claim.range)
+            }
+        }
+        var seen: Set<String> = []
+        return phrases.map { String(reply.text[$0]) }.filter { seen.insert($0.lowercased()).inserted }
+    }
+
     /// The text with every number and time that `reply` lost written in digits, which a translator copies where it gets words wrong; nil when that changes nothing.
     public func writingInDigits(lostIn reply: StatedFacts) -> String? {
         let lost = Set(lost(in: reply).map(\.text))

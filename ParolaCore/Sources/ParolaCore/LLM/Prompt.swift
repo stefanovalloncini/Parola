@@ -8,6 +8,19 @@ public struct Prompt: Codable, Sendable, Identifiable, Hashable {
     public var version: Int
     public var triggerWords: [String]
     public var useSystemInstructions: Bool
+    /// What it may not change of the words it is given; only a built-in promises anything.
+    public private(set) var promise: Promise
+
+    public enum Promise: Sendable, Hashable {
+        /// It only rewords, so every number, date, name and address stays.
+        case everyFact
+        /// It writes the text anew and may shorten it, but states nothing that wasn't there.
+        case nothingNew
+        /// It writes in another language, so the numbers stay.
+        case numbers(into: String)
+        /// It picks, sums up or answers, or someone wrote it to do as they like.
+        case nothing
+    }
 
     public init(
         id: UUID = UUID(),
@@ -18,6 +31,16 @@ public struct Prompt: Codable, Sendable, Identifiable, Hashable {
         triggerWords: [String] = [],
         useSystemInstructions: Bool = true
     ) {
+        self.init(
+            id: id, name: name, instructions: instructions, isBuiltIn: isBuiltIn, version: version, triggerWords: triggerWords,
+            useSystemInstructions: useSystemInstructions, promise: .nothing
+        )
+    }
+
+    private init(
+        id: UUID, name: String, instructions: String, isBuiltIn: Bool, version: Int = 1, triggerWords: [String] = [],
+        useSystemInstructions: Bool = true, promise: Promise
+    ) {
         self.id = id
         self.name = name
         self.instructions = instructions
@@ -25,6 +48,7 @@ public struct Prompt: Codable, Sendable, Identifiable, Hashable {
         self.version = version
         self.triggerWords = triggerWords
         self.useSystemInstructions = useSystemInstructions
+        self.promise = promise
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -40,6 +64,7 @@ public struct Prompt: Codable, Sendable, Identifiable, Hashable {
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         triggerWords = try c.decodeIfPresent([String].self, forKey: .triggerWords) ?? []
         useSystemInstructions = try c.decodeIfPresent(Bool.self, forKey: .useSystemInstructions) ?? true
+        promise = .nothing
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -61,32 +86,36 @@ public extension Prompt {
 
     static let builtIns: [Prompt] = [
         Prompt(
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            id: cleanupID,
             name: "Cleanup",
             instructions: "Clean up the transcript below. Remove filler words and false starts. Fix obvious transcription errors. Preserve speaker labels and the order of ideas. Don't rephrase, summarize, or change meaning. \(copiesFacts)",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .everyFact
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
             name: "Translate to English",
             instructions: "Translate the transcript below into natural English. Preserve speaker labels.",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .numbers(into: "en")
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
             name: "Translate to Italian",
             instructions: "Translate the transcript below into natural Italian. Preserve speaker labels.",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .numbers(into: "it")
         ),
         Prompt(
             id: professionalToneID,
             name: "Professional tone",
-            instructions: "Rewrite the text below in clear, polite, complete sentences, in the language it is in; don't add anything. Start a new paragraph only where the subject changes. \(copiesFacts)",
+            instructions: "Rewrite the transcript below in a professional, clear tone suitable for an email or memo. Keep the structure short. \(copiesFigures) Add no date, currency or name that isn't there.",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .nothingNew
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000005")!,
@@ -107,28 +136,32 @@ public extension Prompt {
             name: "Casual",
             instructions: "Rewrite the text below in a casual, friendly tone, in the language it is in. Use plain everyday words and short sentences instead of stiff ones; don't add new ideas. \(copiesFacts)",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .everyFact
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000008")!,
             name: "Concise",
             instructions: "Rewrite the text below as tightly as possible, in the language it is in. Drop filler words and redundancy, but no fact. Keep the same meaning. No bullet lists. \(copiesFigures)",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .everyFact
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000009")!,
             name: "Note",
             instructions: "Rewrite the text below as a short personal note, in the language it is in. Drop greetings, filler and small talk; add nothing and leave out no fact. \(copiesFacts) No salutation, no signature, no bullets unless the speaker explicitly listed items.",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .everyFact
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!,
             name: "Code comment",
             instructions: "Rewrite the text below as a single-line code comment, in the language it is in. Drop filler; add nothing and leave out no fact. \(copiesFacts) Lowercase first word unless it's a proper noun. No trailing period.",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .everyFact
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-00000000000B")!,
@@ -140,11 +173,12 @@ public extension Prompt {
             useSystemInstructions: false
         ),
         Prompt(
-            id: UUID(uuidString: "00000000-0000-0000-0000-00000000000C")!,
+            id: splitID,
             name: "Split into paragraphs",
             instructions: "Break the text below into paragraphs by topic, without changing any words.",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .everyFact
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-00000000000D")!,
@@ -186,7 +220,8 @@ public extension Prompt {
             name: "Paraphrase",
             instructions: "Rewrite the text below in different words, in the language it is in. Keep the same meaning and level of detail. \(copiesFigures)",
             isBuiltIn: true,
-            version: 1
+            version: 1,
+            promise: .everyFact
         ),
         Prompt(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000013")!,
@@ -204,8 +239,19 @@ public extension Prompt {
         ),
     ]
 
-    /// The Professional tone built-in, which dictation's Email style runs.
-    static let professionalToneID = UUID(uuidString: "00000000-0000-0000-0000-000000000004")!
+    /// Dictation's Email style. It goes by the id of Professional tone, which it ran before it had a prompt of its own: that id is what a style,
+    /// an app's row and a site's rule were saved with.
+    static let email = Prompt(
+        id: professionalToneID,
+        name: "Email",
+        instructions: "Rewrite the text below in clear, polite, complete sentences, in the language it is in; don't add anything. Start a new paragraph only where the subject changes. \(copiesFacts)",
+        isBuiltIn: true,
+        promise: .everyFact
+    )
+
+    private static let professionalToneID = UUID(uuidString: "00000000-0000-0000-0000-000000000004")!
+    private static let cleanupID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    private static let splitID = UUID(uuidString: "00000000-0000-0000-0000-00000000000C")!
 
     /// The Follow-up email built-in.
     static let followUpEmailID = UUID(uuidString: "00000000-0000-0000-0000-000000000014")!
@@ -216,42 +262,43 @@ public extension Prompt {
         instructions: "Several emails follow, one for each part of the same meeting. Write one email with the content of all of them: all the decisions, then all the tasks with who does them and by when, then all the points still open, each said once. If a later email changes or settles something, use only the later version. The first line is \"Subject:\" and the meeting's topic in a few words, then an empty line, then one greeting. Leave nothing else out and add nothing. Keep the language of the emails, as plain text without Markdown."
     )
 
-    /// The built-ins offered for a dictation or a selection; Follow-up email reads a whole meeting.
-    static let dictationBuiltIns = builtIns.filter { $0.id != followUpEmailID }
+    /// The built-ins offered for a selection; Follow-up email reads a whole meeting.
+    static let selectionBuiltIns = builtIns.filter { $0.id != followUpEmailID }
 
-    /// What a prompt may not change of the words it is given.
-    enum Promise: Sendable, Equatable {
-        /// It only rewords, so every number, date, name and address stays.
-        case everyFact
-        /// It writes in another language, so the numbers stay.
-        case numbers(into: String)
-        /// It picks, sums up or answers, or someone wrote it to do as they like.
-        case nothing
+    /// The built-ins a dictation can run, with Email in place of Professional tone: nobody reads a dictation again before it goes in, so its
+    /// styles keep to the words that were said.
+    static let dictationBuiltIns = selectionBuiltIns.map { $0.id == email.id ? email : $0 }
+
+    /// The same prompt with the language of its text named: a small model told what to do in English tends to answer in English.
+    func naming(language: String?) -> Prompt {
+        guard let language, let name = Locale(identifier: "en").localizedString(forLanguageCode: language) else { return self }
+        var copy = self
+        switch promise {
+        case .everyFact: copy.instructions += "\n\nThe text is in \(name). Write in \(name)."
+        case .nothingNew: copy.instructions += "\n\nReword it freely, in professional \(name)."
+        case .numbers, .nothing: break
+        }
+        return copy
     }
 
-    /// What this prompt may not change.
-    var promise: Promise {
-        if Self.rewordingIDs.contains(id) { return .everyFact }
-        return Self.translatingIDs[id].map { .numbers(into: $0) } ?? .nothing
+    /// The same for a transcript. Cleanup and Split into paragraphs keep each line of a meeting in two languages in its own.
+    internal func namingLanguage(of transcript: Transcript) -> Prompt {
+        guard id != Self.cleanupID, id != Self.splitID else { return self }
+        let language = StatedFacts.language(of: String(transcript.text.prefix(2000)), expecting: transcript.language)
+        return promise == .everyFact && language == "en" ? self : naming(language: language)
     }
 
-    // Cleanup, Professional tone, Casual, Concise, Note, Code comment, Split into paragraphs, Paraphrase.
-    private static let rewordingIDs = Set([
-        "00000000-0000-0000-0000-000000000001",
-        "00000000-0000-0000-0000-000000000004",
-        "00000000-0000-0000-0000-000000000007",
-        "00000000-0000-0000-0000-000000000008",
-        "00000000-0000-0000-0000-000000000009",
-        "00000000-0000-0000-0000-00000000000A",
-        "00000000-0000-0000-0000-00000000000C",
-        "00000000-0000-0000-0000-000000000012",
-    ].compactMap(UUID.init(uuidString:)))
-
-    // Translate to English, Translate to Italian.
-    private static let translatingIDs = [
-        UUID(uuidString: "00000000-0000-0000-0000-000000000002")!: "en",
-        UUID(uuidString: "00000000-0000-0000-0000-000000000003")!: "it",
-    ]
+    /// The same prompt after a reply that got something wrong.
+    package func asked(againAfter missing: [String], madeUp: [String], bendsMarks: Bool = false) -> Prompt {
+        func list(_ words: [String]) -> String { words.map { "\"\($0)\"" }.joined(separator: ", ") }
+        var lines = ["An earlier reply was wrong."]
+        if !missing.isEmpty { lines.append("It changed or left out \(list(missing)): write each of these exactly like that.") }
+        if !madeUp.isEmpty { lines.append("It wrote \(list(madeUp)), which the text doesn't say: don't write that.") }
+        if bendsMarks { lines.append("It didn't keep every mark: copy each one once, exactly as it is.") }
+        var copy = self
+        copy.instructions += "\n\n" + lines.joined(separator: " ")
+        return copy
+    }
 
     /// Built-ins that answer briefly whatever the input's length; every other prompt,
     /// user prompts included, may answer at the length of what it was given.

@@ -75,25 +75,36 @@ public struct DictationEditRequest: Sendable, Equatable {
     /// What the model reads: the selection, or the instruction itself when there is nothing to edit.
     public var input: String { selection ?? instruction }
 
-    /// The edited text `ask` gives, asked for once more when it changed a number, a day, a link or an address nobody asked to change. Throws
-    /// ``DictationCleanupFailure/factsNotKept`` when the second one did too. `language` is the one spoken, for a text too short to tell its own.
-    public func reply(language: String? = nil, from ask: (_ prompt: Prompt, _ input: String) async throws -> String) async throws -> String {
-        guard let selection else { return try await ask(prompt, input) }
+    /// The edited text, with what a person should look at in it.
+    public struct Reply: Sendable, Equatable {
+        public var text: String
+        /// What the text it replaces says otherwise or not at all. Only a saved prompt leaves any.
+        public var doubts: [String] = []
+    }
+
+    /// The edited text `ask` gives, asked for once more when it changed a number, a day, a link or an address nobody asked to change. When the
+    /// second one did too, a spoken edit throws ``DictationCleanupFailure/factsNotKept``, and a saved prompt, picked to rewrite the text, keeps
+    /// its rewrite and says what to look at. `language` is the one spoken, for a text too short to tell its own.
+    public func reply(language: String? = nil, from ask: (_ prompt: Prompt, _ input: String) async throws -> String) async throws -> Reply {
+        guard let selection else { return Reply(text: try await ask(prompt, input)) }
         let own = StatedFacts.language(of: selection, expecting: language)
         if let promise {
-            guard let check = ReplyCheck(of: selection, language: own, names: [], promise: promise) else { return try await ask(prompt, selection) }
-            return try await check.reply(to: prompt, from: ask) ?? ""
+            guard let check = ReplyCheck(of: selection, language: own, names: [], promise: promise) else {
+                return Reply(text: try await ask(prompt, selection))
+            }
+            guard let best = try await check.best(for: prompt, from: ask) else { return Reply(text: "") }
+            return Reply(text: best.text, doubts: best.faults.madeUp + best.faults.missing)
         }
         let first = try await ask(prompt, selection)
         let changed = unasked(in: first, of: selection, language: own, spoken: language)
-        if changed.isEmpty { return first }
+        if changed.isEmpty { return Reply(text: first) }
         try Task.checkCancellation()
         // An edit that translates gets the numbers in digits, which a model copies where it gets words wrong.
         let written = StatedFacts.language(of: first, expecting: own)
         let digits = written == own ? nil : StatedFacts(in: selection, language: own).writingInDigits(lostIn: StatedFacts(in: first, language: written))
-        let second = try await ask(prompt.asked(againAfter: .init(madeUp: changed)), digits ?? selection)
+        let second = try await ask(prompt.asked(againAfter: [], madeUp: changed), digits ?? selection)
         guard unasked(in: second, of: selection, language: own, spoken: language).isEmpty else { throw DictationCleanupFailure.factsNotKept }
-        return second
+        return Reply(text: second)
     }
 
     /// What the edited text states that neither the selection nor the instruction does. What an edit leaves out isn't in it: most are asked to shorten.

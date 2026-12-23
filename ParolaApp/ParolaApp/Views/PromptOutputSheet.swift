@@ -44,9 +44,19 @@ struct PromptOutputSheet: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                MarkdownText(text: shownText, style: .body)
-                    .padding(DS.Spacing.regular)
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollView {
+                    MarkdownText(text: shownText, style: .body)
+                        .padding(DS.Spacing.regular)
+                }
+                if !output.unsaid.isEmpty {
+                    Text("Not in the transcript: \(DictationEditText.list(output.unsaid))")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(DS.Spacing.regular)
+                        .axLeaf("PromptOutput.Text.Unsaid")
+                }
             }
         }
     }

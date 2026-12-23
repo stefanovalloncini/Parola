@@ -9,7 +9,8 @@ struct ReplyCheck: Sendable {
         var madeUp: [String] = []
         var bendsMarks = false
 
-        var isEmpty: Bool { missing.isEmpty && madeUp.isEmpty && !bendsMarks }
+        var count: Int { missing.count + madeUp.count + (bendsMarks ? 1 : 0) }
+        var isEmpty: Bool { count == 0 }
 
         var failure: DictationCleanupFailure { missing.isEmpty && madeUp.isEmpty ? .snippetNotKept : .factsNotKept }
     }
@@ -34,14 +35,26 @@ struct ReplyCheck: Sendable {
 
     /// The reply `ask` gives to the text, asked for once more when it got something wrong. Throws when it still does.
     func reply(to prompt: Prompt, from ask: (Prompt, String) async throws -> String?) async throws -> String? {
+        guard let best = try await best(for: prompt, from: ask) else { return nil }
+        guard best.faults.isEmpty else { throw best.faults.failure }
+        return best.text
+    }
+
+    /// The better of at most two replies, with what is still wrong in it; nil when the first is empty.
+    func best(for prompt: Prompt, from ask: (Prompt, String) async throws -> String?) async throws -> (text: String, faults: Faults)? {
         guard let first = tidied(try await ask(prompt, marked)) else { return nil }
         let faults = faults(in: first)
-        if faults.isEmpty { return first }
+        if faults.isEmpty { return (first, faults) }
         try Task.checkCancellation()
-        guard let second = tidied(try await ask(prompt.asked(againAfter: faults), textForAnother(after: first))) else { return nil }
-        let left = self.faults(in: second)
-        guard left.isEmpty else { throw left.failure }
-        return second
+        do {
+            let again = prompt.asked(againAfter: faults.missing, madeUp: faults.madeUp, bendsMarks: faults.bendsMarks)
+            guard let second = tidied(try await ask(again, textForAnother(after: first))) else { return (first, faults) }
+            let left = self.faults(in: second)
+            return left.count < faults.count ? (second, left) : (first, faults)
+        } catch {
+            try Task.checkCancellation()
+            return (first, faults)
+        }
     }
 
     /// A translator that gets a number wrong in words copies it from digits.
@@ -58,6 +71,9 @@ struct ReplyCheck: Sendable {
             let written = StatedFacts(in: words, language: language)
             faults.missing = facts.lost(in: written).map(\.text) + names.filter { !Self.holds(words, $0, caseSensitive: false) }
             faults.madeUp = facts.added(by: written).map(\.text) + Self.placeholders(in: words, notIn: said)
+        case .nothingNew:
+            let written = StatedFacts(in: words, language: StatedFacts.language(of: words, expecting: language))
+            faults.madeUp = facts.phrasesAdded(by: written) + Self.placeholders(in: words, notIn: said)
         case .numbers(let target):
             (faults.missing, faults.madeUp) = Self.numbers(of: facts, in: StatedFacts(in: words, language: target))
         case .nothing:
@@ -86,7 +102,8 @@ struct ReplyCheck: Sendable {
 
     private func tidied(_ reply: String?) -> String? {
         guard let reply = reply?.trimmingCharacters(in: .whitespacesAndNewlines), !reply.isEmpty else { return nil }
-        return promise == .everyFact ? Self.withoutMadeUpLines(reply, said: said) : reply
+        if case .numbers = promise { return reply }
+        return Self.withoutMadeUpLines(reply, said: said)
     }
 
     /// The reply without the lines a model puts around what was said: a subject, a greeting, "I hope this helps", a signature to fill in. Such a
@@ -132,26 +149,4 @@ struct ReplyCheck: Sendable {
         "bonjour", "bonsoir", "salut", "cher", "chere", "madame", "monsieur", "merci", "cordialement", "remercie", "salutations",
         "hallo", "guten", "liebe", "lieber", "geehrte", "geehrter", "danke", "dank", "grussen", "grusse", "gruss",
     ]
-}
-
-extension Prompt {
-    /// The same prompt after a reply that got something wrong.
-    func asked(againAfter faults: ReplyCheck.Faults) -> Prompt {
-        func list(_ words: [String]) -> String { words.map { "\"\($0)\"" }.joined(separator: ", ") }
-        var lines = ["An earlier reply was wrong."]
-        if !faults.missing.isEmpty { lines.append("It changed or left out \(list(faults.missing)): write each of these exactly like that.") }
-        if !faults.madeUp.isEmpty { lines.append("It wrote \(list(faults.madeUp)), which the text doesn't say: don't write that.") }
-        if faults.bendsMarks { lines.append("It didn't keep every mark: copy each one once, exactly as it is.") }
-        var copy = self
-        copy.instructions += "\n\n" + lines.joined(separator: " ")
-        return copy
-    }
-
-    /// The same prompt with the language of the text named, for one that only rewords it: a small model told so in English answers in English.
-    public func naming(language: String?) -> Prompt {
-        guard promise == .everyFact, let language, let name = Locale(identifier: "en").localizedString(forLanguageCode: language) else { return self }
-        var copy = self
-        copy.instructions += "\n\nThe text is in \(name). Write in \(name)."
-        return copy
-    }
 }
