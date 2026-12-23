@@ -146,7 +146,7 @@ public struct ObsidianVaultFolderDestination: DeliveryDestination, Codable, Send
         }
 
         let directory = Self.folder(in: vault, subfolder: subfolder)
-        let base = ObsidianNoteRenderer.filename(template: filenameTemplate, payload: payload)
+        let base = ObsidianNoteRenderer.filename(template: filenameTemplate, payload: payload, replacesNotes: collision == .overwrite)
         let note = ObsidianNoteRenderer.render(
             payload, options: noteOptions, title: titleFormat.title(for: payload)
         )

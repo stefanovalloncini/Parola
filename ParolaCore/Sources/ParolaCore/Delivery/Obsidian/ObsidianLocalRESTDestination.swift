@@ -146,7 +146,7 @@ public struct ObsidianLocalRESTDestination: DeliveryDestinationSettings, Codable
     public func deliver(_ payload: DeliveryPayload) async throws -> DeliveryReceipt {
         let base = try baseURL()
         let key = try await environment.secret(secretRef, destination: name)
-        let stem = ObsidianNoteRenderer.filename(template: filenameTemplate, payload: payload)
+        let stem = ObsidianNoteRenderer.filename(template: filenameTemplate, payload: payload, replacesNotes: collision == .overwrite)
         let note = ObsidianNoteRenderer.render(payload, options: noteOptions, title: titleFormat.title(for: payload))
         let filename = try await freeFilename(stem: stem, base: base, key: key)
         var request = try makeRequest("PUT", path: Self.vaultPath(folder: folder, filename: filename), base: base, key: key)

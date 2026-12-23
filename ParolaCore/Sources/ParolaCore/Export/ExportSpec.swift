@@ -380,14 +380,15 @@ public struct ExportSpec: Sendable, Codable, Hashable {
         return out
     }
 
-    /// The hidden copy of what this export writes, with its own title and notes, and what was found in it.
+    /// The hidden copy of what this export writes, with its own title and notes, and what was found in it. `whole` is what a search of the
+    /// whole transcript found, for an export of part of it.
     public func hidingPersonalData(
-        in transcript: Transcript, with finder: PersonalDataFinder
+        in transcript: Transcript, with finder: PersonalDataFinder, after whole: PersonalDataMask? = nil
     ) async -> (spec: ExportSpec, transcript: Transcript, search: PersonalDataSearch) {
         let written = carried(transcript)
         let search = await finder.search(PersonalDataContent(
             transcript: written, title: options.documentTitle, takeNotes: format == .md && !options.favoritesOnly ? options.takeNotes : []
-        ))
+        ), after: whole)
         let (spec, hidden) = hiding(written, with: search.mask(leaving: options.leavesFindings))
         return (spec, hidden, search)
     }

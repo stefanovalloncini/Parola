@@ -232,10 +232,25 @@ final class PersonalDataLeakTests {
         #expect(await recorder.recorded().count == 1)
     }
 
+    @Test("two recordings whose hidden titles read the same never replace each other's note, and one sent again replaces its own")
+    func hiddenTitlesStayApart() async throws {
+        func name(_ title: String, _ id: String) async throws -> String {
+            var payload = try Self.payload
+            (payload.title, payload.entryID) = (title, id)
+            let hidden = try await payload.hidingPersonalData(with: Self.finder).payload
+            #expect(ObsidianNoteRenderer.filename(template: "{title}", payload: hidden) == "Call with [NAME 3]")
+            return ObsidianNoteRenderer.filename(template: "{title}", payload: hidden, replacesNotes: true)
+        }
+        let first = try await name("Call with Laura Bennett", "one")
+        #expect(try await name("Call with Marco Bianchi", "two") != first)
+        #expect(try await name("Call with Laura Bennett", "one") == first)
+        #expect(ObsidianNoteRenderer.filename(template: "{title}", payload: try Self.payload, replacesNotes: true) == Self.title)
+    }
+
     @Test("a library CSV hides every column, and a person keeps one number from row to row")
     func csv() async throws {
         let record = MeetingRecord(
-            id: "row-1", title: Self.title, createdAt: Date(timeIntervalSince1970: 0), summary: Self.transcript.summary?.page(),
+            id: "Giulia Ferri 1", title: Self.title, createdAt: Date(timeIntervalSince1970: 0), summary: Self.transcript.summary?.page(),
             transcript: Self.transcript, notes: ["0": "Giulia sembra stanca"], labels: ["Studio Aurora"], takeNotes: Self.notes
         )
         let first = await record.hidingPersonalData(with: Self.finder, after: nil)

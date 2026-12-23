@@ -97,6 +97,37 @@ struct PersonalDataHidingModelTests {
         #expect(!question.contains("45501928") && !question.contains("Kovac"), "\(question)")
     }
 
+    @Test("a transcript that goes out in parts is hidden with what its other parts say")
+    func laterParts() async {
+        let transcript = Transcript(
+            segments: ["Parla sempre Kovacic.", "Chiamala al 347 55", "50 123.", "Mi chiamo Zorana Kovacic."].enumerated().map {
+                TranscriptSegment(id: $0.offset, start: Double($0.offset), end: Double($0.offset) + 1, text: $0.element)
+            },
+            language: "it", modelName: ""
+        )
+        let finder = PersonalDataFinderTests.finder()
+        let whole = await finder.search(PersonalDataContent(transcript: transcript)).mask()
+        let exchange = PersonalDataExchange(finder: finder, rules: whole.rules, after: whole)
+        let window = await exchange.hiding(["00:01  Voce: Parla sempre Kovacic.\n00:02  Voce: Chiamala al 347 55\n00:03  Voce: 50 123.\n"])[0]
+        #expect(!window.contains("Kovacic") && !window.contains("347 55") && !window.contains("50 123"), "\(window)")
+    }
+
+    @Test("names in lower case are hidden in a question, in a title Ask Library quotes and in a transcript without capitals")
+    func lowercase() async {
+        let exchange = Self.exchange(people: ["Giulia Ferretti", "Adaeze Okonkwo"])
+        let passages = LibraryPassages.header + "[1] chiamata con ferretti — 2026-12-20, 00:12\n" + (0..<9).map { "ne parla okonkwo nel punto \($0)" }.joined(separator: "\n")
+        let texts = await exchange.hiding([passages, "what did okonkwo say to Marco?", "Cosa ha detto ferretti?"])
+        for text in texts { #expect(!text.contains("ferretti") && !text.contains("okonkwo"), "\(text)") }
+        #expect(exchange.restoring(texts[2]) == "Cosa ha detto ferretti?")
+    }
+
+    @Test("a model that translates the label or puts two numbers in one pair of brackets still gets the words back")
+    func translatedLabels() async throws {
+        let model = PersonalDataHidingModel(base: Echo { _ in "[NOME 1] e [NAME 1/2]." }, exchange: Self.exchange())
+        let reply = try await model.respond(history: [ChatTurn(role: .user, text: Self.said)])
+        #expect(reply == "Giulia Ferri e Giulia Ferri/Tunde.")
+    }
+
     @Test("the instructions are hidden too, since chat puts the transcript in them")
     func instructions() async {
         let instructions = await Self.exchange().instructions("Answer from this transcript.\nGiulia Ferri: il numero è 347 555 0123.")

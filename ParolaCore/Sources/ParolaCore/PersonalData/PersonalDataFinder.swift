@@ -32,7 +32,7 @@ public struct PersonalDataFinder: Sendable {
     @concurrent
     public func search(_ content: PersonalDataContent, after earlier: PersonalDataMask? = nil) async -> PersonalDataSearch {
         let fields = Self.fields(of: content)
-        let chains = fields.map { PersonalDataChain($0.texts, isName: $0.isName) }
+        let chains = fields.map { PersonalDataChain($0.texts, isName: $0.isName, isTyped: $0.isTyped, isPrompt: $0.isPrompt) }
         var names = earlier?.names ?? PersonalDataNames()
         var looksUpNames = true
         if rules.kinds.contains(.name) {
@@ -41,6 +41,7 @@ public struct PersonalDataFinder: Sendable {
             var heard: [HeardName] = []
             for (field, chain) in zip(fields, chains) where !field.isName {
                 heard += PersonalDataWriting.introducedNames(in: chain.text).map { HeardName(name: chain.text.substring($0)) }
+                if chain.ignoresCase { heard += PersonalDataWriting.introducedNamesWithoutCapitals(in: chain.text).map { HeardName(name: $0) } }
                 heard += Self.turnNames(in: chain.text)
             }
             let (tagged, unanswered) = await taggedNames(in: fields, chains: chains)
@@ -49,20 +50,21 @@ public struct PersonalDataFinder: Sendable {
             for name in heard.sorted(by: { $0.name.utf16.count > $1.name.utf16.count }) { names.add(name.name, from: .heard) }
             for (index, (field, chain)) in zip(fields, chains).enumerated() where !field.isSpeaker {
                 let isGerman = Self.language(of: field, chain) == "de"
+                let nouns = isGerman ? PersonalDataFirstNames.germanNouns(in: chain.words) : []
                 let found = Set(PersonalDataFirstNames.people(in: chain.text, words: chain.words, ignoresCase: field.isName))
                 for name in found.sorted(by: { ($1.utf16.count, $0) < ($0.utf16.count, $1) }) {
                     // German writes every noun with a capital, so the word after a first name may be no surname.
-                    let after = isGerman ? PersonalDataNames.words(of: PersonalDataText(name)).dropFirst().map(\.folded) : []
+                    let after = isGerman ? PersonalDataNames.words(of: PersonalDataText(name)).dropFirst().map(\.folded).filter(nouns.contains) : []
                     names.add(name, from: .heard, tied: Set(after))
                 }
-                guard unanswered.contains(index), !isGerman, !field.isName, !chain.isLowercase else { continue }
+                guard unanswered.contains(index), !isGerman, !field.isName, !chain.ignoresCase else { continue }
                 names.addCapitalized(in: chain.text, words: chain.words)
             }
             let starts = heard.filter(\.opensSentence).flatMap { PersonalDataNames.words(of: PersonalDataText($0.name)).prefix(1).map(\.folded) }
-            names.settle(with: chains.filter { !$0.isName }.map(\.words), namedAtStart: Set(starts))
+            names.settle(with: chains.filter { !$0.isName }, namedAtStart: Set(starts))
         }
         var mask = PersonalDataMask(rules: rules, names: names, after: earlier)
-        for chain in chains { mask.learn(from: chain) }
+        for (field, chain) in zip(fields, chains) { mask.learn(from: chain, isTranscript: field.isTranscript) }
         if rules.kinds.contains(.address) { mask.learn(addresses: await detectedAddresses(in: chains)) }
         return PersonalDataSearch(mask: mask, fields: fields, chains: chains, looksUpNames: looksUpNames)
     }
@@ -150,16 +152,22 @@ public struct PersonalDataFinder: Sendable {
         var language: String?
         /// A title or a file name, where a name is often in lower case and no sentence tells it from a word.
         var isName = false
+        /// A note someone typed, where a name is often in lower case too.
+        var isTyped = false
+        var isPrompt = false
 
         var isSpeaker: Bool { places == [.speaker] }
+        var isTranscript: Bool { if case .line = places.first { true } else { false } }
     }
 
     static func fields(of content: PersonalDataContent) -> [Field] {
         let transcript = content.transcript
         let segments = transcript.segments
         var fields: [Field] = []
-        func add(_ texts: [String], _ place: PersonalDataPlace, language: String? = nil, isName: Bool = false) {
-            for text in texts where !text.isEmpty { fields.append(Field(texts: [text], places: [place], language: language, isName: isName)) }
+        func add(_ texts: [String], _ place: PersonalDataPlace, language: String? = nil, isName: Bool = false, isTyped: Bool = false) {
+            for text in texts where !text.isEmpty {
+                fields.append(Field(texts: [text], places: [place], language: language, isName: isName, isTyped: isTyped))
+            }
         }
         // First, so the people speaking are the first numbers.
         add(transcript.uniqueSpeakers, .speaker, isName: true)
@@ -180,11 +188,11 @@ public struct PersonalDataFinder: Sendable {
         add((transcript.chapterList + (transcript.summary?.chapters ?? [])).map(\.title), .chapter)
         add(transcript.summary?.actionItems ?? [], .actionItem)
         add((transcript.actionItems ?? []).flatMap { [$0.task, $0.dueDate, $0.assignee].compactMap { $0 } }, .actionItem)
-        add(content.takeNotes.map(\.text), .note)
-        add(content.segmentNotes.sorted { $0.key < $1.key }.map(\.value), .note)
+        add(content.takeNotes.map(\.text), .note, isTyped: true)
+        add(content.segmentNotes.sorted { $0.key < $1.key }.map(\.value), .note, isTyped: true)
         add(content.labels, .label, language: language, isName: true)
         add((transcript.chatHistory ?? []).map(\.text), .chat)
-        add(content.texts, .text)
+        for text in content.texts where !text.isEmpty { fields.append(Field(texts: [text], places: [.text], isPrompt: content.isPrompt)) }
         return fields
     }
 
@@ -196,17 +204,33 @@ public struct PersonalDataFinder: Sendable {
 /// Texts read as one, a line break between each two, with the way back to each.
 struct PersonalDataChain: Sendable {
     let texts: [String]
+    /// A title, a label or a file's name.
     let isName: Bool
+    /// A note someone wrote by hand.
+    let isTyped: Bool
+    /// What goes to a language model, whose answer gets the words back: taking a word for a name costs little there.
+    let isPrompt: Bool
     let text: PersonalDataText
     let words: [PersonalDataNames.Word]
+    /// Whether a known name counts in lower case too: in a title or a file's name, in a few words someone typed, and in a text written
+    /// without capitals, as some engines write it.
+    let ignoresCase: Bool
+    /// The two-letter code of the language, read only for a text that ignores case.
+    let language: String?
     /// Where each text starts in the whole.
     let starts: [Int]
 
-    init(_ texts: [String], isName: Bool = false) {
+    init(_ texts: [String], isName: Bool = false, isTyped: Bool = false, isPrompt: Bool = false) {
         self.texts = texts
         self.isName = isName
+        self.isTyped = isTyped
+        self.isPrompt = isPrompt
         text = PersonalDataText(texts.joined(separator: "\n"))
         words = PersonalDataNames.words(of: text, splitsCamelCase: isName)
+        let isLowercase = words.count >= 20
+            ? words.count(where: \.isCapitalized) * 100 < words.count : !words.contains(where: \.isCapitalized)
+        ignoresCase = isName || isLowercase || ((isTyped || isPrompt) && words.count < 40)
+        language = ignoresCase && !isName ? TextLanguageGuess.dominantLanguage(of: text.string) : nil
         var start = 0
         starts = texts.map { piece in
             defer { start += piece.utf16.count + 1 }
@@ -223,11 +247,6 @@ struct PersonalDataChain: Sendable {
             if starts[middle] <= offset { low = middle } else { high = middle }
         }
         return low
-    }
-
-    /// Whether the text is written without capitals, as some engines write it.
-    var isLowercase: Bool {
-        words.count >= 20 && words.count(where: \.isCapitalized) * 100 < words.count
     }
 
     /// The texts with every match replaced. A number that runs over two of them leaves one placeholder where it starts, and another only
@@ -277,8 +296,14 @@ public struct PersonalDataSearch: Sendable {
         var places: [String: [PersonalDataPlace]] = [:]
         var first: [String: (kind: PersonalDataKind, text: String)] = [:]
         var order: [String] = []
+        var unfinished: String?
         for (field, chain) in zip(fields, chains) {
             for match in field.isSpeaker ? mask.speakerMatches(chain) : mask.matches(in: chain) {
+                if match.continues {
+                    if unfinished == match.id { first[match.id]?.text += " " + chain.text.substring(match.range) }
+                    continue
+                }
+                unfinished = first[match.id] == nil ? match.id : nil
                 if first[match.id] == nil {
                     order.append(match.id)
                     first[match.id] = (match.kind, chain.text.substring(match.range))

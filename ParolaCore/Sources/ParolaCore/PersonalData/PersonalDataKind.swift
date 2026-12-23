@@ -159,7 +159,7 @@ public struct PersonalDataCount: Sendable, Equatable {
 }
 
 /// All the text an export, a copy or a delivery can carry. The hidden copy of it is what goes out.
-public struct PersonalDataContent: Sendable {
+public struct PersonalDataContent: Sendable, Equatable {
     public var transcript: Transcript
     public var title: String?
     public var aiTitle: String?
@@ -170,6 +170,8 @@ public struct PersonalDataContent: Sendable {
     public var segmentNotes: [String: String]
     /// Text that belongs to no field, such as an AI answer.
     public var texts: [String]
+    /// The texts go to a language model: questions someone typed, and instructions that quote a transcript.
+    var isPrompt = false
 
     public init(
         transcript: Transcript = Transcript(segments: [], language: "", modelName: ""), title: String? = nil, aiTitle: String? = nil,
