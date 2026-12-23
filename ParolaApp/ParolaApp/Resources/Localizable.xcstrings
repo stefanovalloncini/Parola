@@ -97438,6 +97438,122 @@
         }
       }
     },
+    "The transcript takes the event's title.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkript übernimmt den Titel des Ereignisses."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción toma el título del evento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription prend le titre de l'événement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione prende il titolo dell'evento."
+          }
+        }
+      }
+    },
+    "No events around the time this was added.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Ereignisse um die Zeit, zu der diese Datei hinzugefügt wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay eventos cerca de la hora en que se añadió este archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun événement autour de l'heure où ce fichier a été ajouté."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun evento intorno all'ora in cui è stato aggiunto questo file."
+          }
+        }
+      }
+    },
+    "Each transcript is saved to the Library. Files also get %@ next to the original.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes Transkript wird in der Mediathek gesichert. Bei Dateien kommt %@ neben das Original."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada transcripción se guarda en la biblioteca. Los archivos también reciben %@ junto al original."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque transcription est enregistrée dans la bibliothèque. Les fichiers reçoivent aussi %@ à côté de l'original."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni trascrizione viene salvata nella Libreria. Per i file c'è anche %@ accanto all'originale."
+          }
+        }
+      }
+    },
+    "Each transcript is saved to %@. Files also get %@ next to the original.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes Transkript wird in %1$@ gesichert. Bei Dateien kommt %2$@ neben das Original."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada transcripción se guarda en %1$@. Los archivos también reciben %2$@ junto al original."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque transcription est enregistrée dans %1$@. Les fichiers reçoivent aussi %2$@ à côté de l'original."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni trascrizione viene salvata in %1$@. Per i file c'è anche %2$@ accanto all'originale."
+          }
+        }
+      }
+    },
     "Event": {
       "extractionState": "manual",
       "localizations": {

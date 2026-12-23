@@ -118,6 +118,21 @@ final class LinkQueue {
         }
     }
 
+    /// A failed download says what yt-dlp is installed, and may need a newer one.
+    func noteFailure(_ error: (any Error)?) {
+        guard case ParolaError.linkDownloadFailed(let failure)? = error else { return }
+        host?.linkTools.noteYtDlp(from: failure)
+    }
+
+    /// A failure every link behind this one would meet too, so the Queue waits for Resume. A site that can't be reached is only that link's.
+    nonisolated static func stopsQueue(_ error: any Error) -> Bool {
+        guard case ParolaError.linkDownloadFailed(let failure) = error else { return false }
+        switch failure.reason {
+        case .diskFull, .toolMissing, .toolFailedToStart, .botCheck: return true
+        default: return false
+        }
+    }
+
     // MARK: - Its landing
 
     /// The page a finished job's transcript came from: the one its download resolved to, else the link.

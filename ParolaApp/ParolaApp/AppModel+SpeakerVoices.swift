@@ -477,7 +477,7 @@ extension AppModel {
     // MARK: - Naming speakers by voice
 
     private static let voiceNamingKinds: Set<RunLanding.Kind> = [
-        .file, .link, .recording, .batchJob, .rerun, .retriedTake, .arrival, .backgroundArrival, .backgroundTake,
+        .file, .link, .recording, .batchJob, .queuedLink, .rerun, .retriedTake, .arrival, .backgroundArrival, .backgroundTake,
         .backgroundRun, .livePass,
     ]
 
