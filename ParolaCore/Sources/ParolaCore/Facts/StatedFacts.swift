@@ -684,6 +684,7 @@ struct FactReader {
         case "halb": return hourAfter(index + 1).map { Clock(hour: $0.value - 1, minute: 30, count: 1 + $0.count) }
         case "viertel":
             return side(index + 1, 15, parts: false) ?? hourAfter(index + 1).map { Clock(hour: $0.value - 1, minute: 15, count: 1 + $0.count) }
+        case "viertelstunde": return side(index + 1, 15, parts: false)
         case "dreiviertel": return hourAfter(index + 1).map { Clock(hour: $0.value - 1, minute: 45, count: 1 + $0.count) }
         case "drei" where isWord(index + 1, "viertel"):
             return hourAfter(index + 2).map { Clock(hour: $0.value - 1, minute: 45, count: 2 + $0.count) }
