@@ -124,9 +124,21 @@ struct ChatPane: View {
             .filter { $0.isLetter || $0.isNumber || $0 == "_" }
     }
 
+    /// Who answers, in Ask Library's words.
+    private var answeredBy: String {
+        let choice = model.resolvedLanguageModelChoice(for: .chat)
+        guard choice != .onDevice else { return String(localized: "Answers come from Apple Intelligence, on this Mac.") }
+        return String(localized: "Answers come from \(model.languageModelServiceName(for: choice) ?? model.languageModelLabel(for: choice)).")
+    }
+
     private var toolRow: some View {
         HStack(spacing: DS.Spacing.tight) {
-            Spacer(minLength: 0)
+            Text(verbatim: answeredBy)
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+                .lineLimit(1)
+                .axLeaf("Header.Label.Model")
+            Spacer(minLength: DS.Spacing.small)
             Button(action: toggleSearch) {
                 Image(systemName: "magnifyingglass")
                     .font(DS.Font.bodyStrong)
@@ -277,6 +289,7 @@ struct ChatPane: View {
             }
             .readingColumnFrame(textStep)
             ChatEmptyState(presets: presetRows, isDisabled: presetsDisabled, onSend: sendPreset)
+                .readingColumnFrame(textStep)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
