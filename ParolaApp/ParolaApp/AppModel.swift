@@ -5808,10 +5808,9 @@ final class AppModel {
         _ cut: CaptureInterrupted, title: String, source: EntrySource, category: EntryCategory, recovery: Int?, take: Int?,
         annotations: TakeAnnotations
     ) async {
-        let message = String(localized: "Parola couldn't keep writing the recording to disk.")
-            + " " + String(localized: "The recording up to this point was saved to your library.")
+        let stopped = String(localized: "Parola couldn't keep writing the recording to disk.")
         updateSession(of: take) { session in
-            session.fail(message)
+            session.fail(stopped)
             session.recovery = recovery
         }
         _ = try? await OffMain.io { WAVHeaderRepair.makeReadable(cut.url) }
@@ -5830,6 +5829,11 @@ final class AppModel {
             url: cut.url, title: title, source: source, category: category, save: saving, recovery: recovery,
             annotations: annotations
         )
+        // A disk too full for the recording is often too full for its entry; the take's file and checkpoint then wait for the next launch.
+        let kept = (try? await saving.value) != nil
+            ? String(localized: "The recording up to this point was saved to your library.")
+            : String(localized: "The recording up to this point is kept, and Parola offers it again the next time it opens.")
+        let message = stopped + " " + kept
         reportTakeFailure(message, take: take, retry: retry)
         resolveRecordingOutcome(.failure(IntentActionError.failed(message)), take: take)
     }
