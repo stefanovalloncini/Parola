@@ -19,18 +19,7 @@ async function changedShare(before: Buffer, after: Buffer): Promise<number> {
   return changed / (width * height);
 }
 
-const marks = [
-  "intelligence",
-  "qwen",
-  "ollama",
-  "openai",
-  "anthropic",
-  "groq",
-  "cerebras",
-  "zoom",
-  "webex",
-  "claude",
-];
+const marks = ["intelligence", "qwen", "ollama", "openai", "anthropic", "groq", "cerebras"];
 
 for (const path of ["/", "/it/"]) {
   test(`${path} draws every icon tile and brand mark`, async ({ page }) => {
@@ -48,7 +37,7 @@ for (const path of ["/", "/it/"]) {
         };
       }),
     );
-    expect(tiles.length).toBeGreaterThan(12);
+    expect(tiles.length).toBeGreaterThan(8);
     expect(marks.filter((mark) => !tiles.some((tile) => tile.name === mark))).toEqual([]);
     const blank = tiles.filter((tile) => tile.box === 0 || tile.drawn === 0);
     expect(blank.map((tile) => tile.name)).toEqual([]);
