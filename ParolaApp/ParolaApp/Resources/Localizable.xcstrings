@@ -63746,31 +63746,31 @@
         }
       }
     },
-    "Decisions, open points, and who does what by when.": {
+    "Decisions, open points, and who does what by when. This style sets the dimmed options itself.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entscheidungen, offene Punkte und wer was bis wann erledigt."
+            "value": "Entscheidungen, offene Punkte und wer was bis wann erledigt. Die ausgegrauten Optionen legt dieser Stil selbst fest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decisiones, puntos pendientes y quién hace qué y para cuándo."
+            "value": "Decisiones, puntos pendientes y quién hace qué y para cuándo. Este estilo fija las opciones atenuadas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Décisions, points en suspens et qui fait quoi pour quand."
+            "value": "Décisions, points en suspens et qui fait quoi pour quand. Ce style règle lui-même les options grisées."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decisioni, punti aperti e chi fa cosa entro quando."
+            "value": "Decisioni, punti aperti e chi fa cosa entro quando. Le opzioni in grigio le decide questo stile."
           }
         }
       }
@@ -73703,25 +73703,25 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sprache des Transkripts"
+            "value": "Wie Transkript"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Idioma de la transcripción"
+            "value": "Como el original"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Langue de la transcription"
+            "value": "Comme l'original"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lingua della trascrizione"
+            "value": "Come l'originale"
           }
         }
       }
