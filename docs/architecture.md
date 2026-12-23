@@ -24,7 +24,7 @@ WhisperKit (with SpeakerKit) and FluidAudio are pinned to exact versions. The ot
 
 The Mac app also depends on Sparkle, which installs updates and so is pinned to an exact version in `ParolaApp/project.yml` (`exactVersion`). A build never picks up a newer release by itself: to move it, change that version and run `xcodegen generate` in `ParolaApp/`.
 
-`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `LinkTools/`, `Programs/` (adding the MCP server to Claude Code, Codex and Cursor), `Intents/`, `Diagnostics/`, `Project/`, `Helper/` and `Types/`.
+`Sources/ParolaCore/` is split by area: `Engine/`, `Transcription/`, `Models/`, `Audio/`, `Library/`, `Transcript/`, `Export/`, `LLM/`, `Translation/`, `Conversation/`, `Delivery/`, `ReadAloud/`, `People/`, `Vocabulary/`, `Facts/` (the numbers, times and names a rewrite has to keep), `PersonalData/` (finding names and numbers to hide, and putting them back), `LinkTools/`, `Programs/` (adding the MCP server to Claude Code, Codex and Cursor), `Intents/`, `Diagnostics/`, `Project/`, `Helper/` and `Types/`.
 
 ### Engines
 
@@ -51,6 +51,7 @@ The package declares macOS 14 and iOS 17 as its minimums and puts newer APIs beh
 
 - `ParolaApp`, the app itself (product name Parola), for macOS 26 on arm64, with `SWIFT_STRICT_CONCURRENCY: complete`.
 - `ParolaQuickLook`, the Quick Look extension that previews `.parola` documents.
+- `ParolaShare`, the share extension that hands audio and video files to the app.
 - `ParolaHelper`, an XPC service in `Contents/XPCServices` that runs file transcription and the downloaded language model, so their memory goes back to the system after a job and a crash in them leaves the app running. `main.swift` hands the connection to `EngineHelperListener` in the core.
 - `ParolaWidgets`, the desktop widgets. The app writes a snapshot for them (`DesktopWidgetSnapshot` in the core) into the App Group container `<Team ID>.app.parola.shared`. A build signed to run locally has no Team ID, so neither side opens the container and the widgets only offer to open Parola.
 - `ParolaAppTests`, the app's tests, hosted inside `Parola.app`.
@@ -82,8 +83,10 @@ Inside `ParolaApp/ParolaApp/`:
 | `Reminders/` | `TaskReminders`, which adds a transcript's action items to Apple Reminders and finds the ones it added before, `ReminderStore`, its way to EventKit, and `DueDay`, which reads "Friday" or "2 March" as a day only when it can be one |
 | `Rules/` | `RuleListsController`, which holds the word list, the ignored phrases and the snippets, term pack import and export, and the words learned from a fix |
 | `People/` | `PeopleController`, which holds the people directory and who is "me", assigns the open transcript's speakers to people, renames, merges and deletes a person with undo, keeps their photos, and opens the People sheet |
+| `PersonalData/` | `PersonalDataHider`, which hides personal data in what is exported, copied, shared or sent, and the sheet that reviews what was found |
+| `Downloads/` | `ModelDownload`, the model Parola suggests and the downloads of speech models |
 | `Links/` | Link tools: `LinkToolsController` (finding, setting up and updating yt-dlp and Deno) and the Homebrew updater |
-| `Introduction/` | The first-run introduction |
+| `Introduction/`, `WhatsNew/` | The first-run introduction, and the page that says once after an update what is new |
 | `Windows/`, `Notifications/`, `AutoUpdate/` | Window management, system notifications, Sparkle |
 | `Resources/` | The asset catalog, the string catalogs (English, Italian, Spanish, French and German), `Acknowledgements.txt`, the introduction's demo clips |
 

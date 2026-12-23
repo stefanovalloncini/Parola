@@ -58,6 +58,6 @@ body:
     attributes:
       label: Diagnostics file
       description: |
-        In the app, choose Help → Export Diagnostics…, or run `/Applications/Parola.app/Contents/Helpers/parola diagnostics`. Drag the file into this box. It holds no transcript text, file names or paths, so you can read it first.
+        In the app, choose Help → Export Diagnostics…, or run `/Applications/Parola.app/Contents/Helpers/parola diagnostics`. Drag the file into this box. It holds no transcript text or file names. After a crash, the one from the app also has macOS's crash reports, which hold file paths and your Mac's model, so read it first.
     validations:
       required: false

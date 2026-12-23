@@ -50,7 +50,7 @@ With Hide personal data on in Settings, every field below is written from the hi
 | `parola` | number | Schema version, `1`. |
 | `id` | string | The library entry's id. |
 | `title` | string | The entry's title. |
-| `aiTitle` | string | Left out when the on-device title pass never ran. |
+| `aiTitle` | string | Left out when no AI has written one. |
 | `createdAt` | string | ISO 8601, UTC. |
 | `duration` | number | Seconds. Left out when unknown. |
 | `language` | string | Language code of the transcript. |
