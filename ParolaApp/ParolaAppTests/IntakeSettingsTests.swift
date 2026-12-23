@@ -53,7 +53,7 @@ struct IntakeSettingsTests {
                 == ["Whisper Turbo", "Auto", "Traduzione", "Speaker"]
         )
         #expect(String(localized: "Translate", bundle: italian) == "Traduci")
-        #expect(String(localized: "Speakers", bundle: italian) == "Persone")
+        #expect(String(localized: "Speakers", bundle: italian) == "Speaker")
     }
 
     @Test("the speaker-count picker says what it counts, in words of its own in Italian")
@@ -62,7 +62,7 @@ struct IntakeSettingsTests {
         model.settings.diarize = true
         let cases = [
             (locale: Locale(identifier: "en_US"), title: "Number of speakers", shared: "Speakers"),
-            (locale: Locale(identifier: "it_IT"), title: "Numero di speaker", shared: "Persone"),
+            (locale: Locale(identifier: "it_IT"), title: "Numero di speaker", shared: "Speaker"),
         ]
         for language in cases {
             let hosted = HostedWindow(

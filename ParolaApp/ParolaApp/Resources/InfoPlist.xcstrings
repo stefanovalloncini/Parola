@@ -31,7 +31,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parola legge l'indirizzo della scheda in primo piano del browser per applicare le tue regole di dettatura per quel sito e per dare un nome a una chiamata in quella scheda. Aggiunge anche una nota in Apple Notes quando ci invii una trascrizione. Nulla esce dal Mac."
+            "value" : "Parola legge l'indirizzo della scheda in primo piano del browser per applicare le tue regole di dettatura per quel sito e per dare un nome a una chiamata in quella scheda. Aggiunge anche una nota in Note di Apple quando ci invii una trascrizione. Nulla esce dal Mac."
           }
         }
       }

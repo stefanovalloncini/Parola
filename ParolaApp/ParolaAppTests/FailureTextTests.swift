@@ -173,7 +173,7 @@ struct FailureTextTests {
             == "Questa trascrizione è in Eliminati di recente. Ripristinala per aprirla.")
         #expect(FailureText.message(for: LibraryStore.LibraryError.notFound("x"), bundle: it) == "Questa trascrizione non è nella libreria.")
         #expect(FailureText.message(for: CardMetadataService.Failure.tooShort, bundle: it)
-            == "La trascrizione è troppo corta per un titolo e un riepilogo.")
+            == "La trascrizione è troppo corta per un titolo e un riassunto.")
     }
 
     @Test("an error Parola words itself keeps its words, and a system one gets a plain sentence")
