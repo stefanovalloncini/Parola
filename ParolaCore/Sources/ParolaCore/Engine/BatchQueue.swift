@@ -28,6 +28,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
     public var tracks: [ConversationTrack]?
     /// The model this job runs on in place of the run's; nil runs the run's.
     public var model: String?
+    /// What the page behind a link is called, once it has said; a file goes by its own name.
+    public var title: String?
 
     public init(
         id: UUID = UUID(),
@@ -41,7 +43,8 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         sourceDigest: String? = nil,
         folderID: UUID? = nil,
         tracks: [ConversationTrack]? = nil,
-        model: String? = nil
+        model: String? = nil,
+        title: String? = nil
     ) {
         self.id = id
         self.url = url
@@ -55,9 +58,16 @@ public struct BatchJob: Identifiable, Sendable, Hashable, Codable {
         self.folderID = folderID
         self.tracks = tracks
         self.model = model
+        self.title = title
     }
 
-    public var displayName: String { url.deletingPathExtension().lastPathComponent }
+    /// The title, else a file's name without its extension or a link's address without its scheme.
+    public var displayName: String {
+        if let title { return title }
+        guard url.isWebLink else { return url.deletingPathExtension().lastPathComponent }
+        let address = url.absoluteString.drop { $0 != "/" }.drop { $0 == "/" }
+        return String(address.hasPrefix("www.") ? address.dropFirst(4) : address)
+    }
 }
 
 /// What one job reads and runs with, when it differs from the file it was queued as and the queue's own options.
@@ -191,8 +201,10 @@ public actor BatchQueue {
                     continue
                 }
                 let source = FileAudioSource(url: input.source)
+                // A link's job is queued by its address, and only its download has a length.
+                let probed = job.url.isFileURL ? job.url : input.source
                 // AVFoundation's asset queue can park on a file that never opens, and one parked load stalls the rest.
-                let duration = await AsyncTimeout.run(durationProbeDeadline, clock: clock) { [durationProbe, url = job.url] in
+                let duration = await AsyncTimeout.run(durationProbeDeadline, clock: clock) { [durationProbe, url = probed] in
                     await durationProbe(url)
                 } ?? nil
                 let forwarder = Self.progressForwarder(

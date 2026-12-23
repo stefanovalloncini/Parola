@@ -88,12 +88,15 @@ enum YtDlpLine: Equatable {
     case downloaded(bytes: Double, total: Double?)
     case processing
     case file(String)
+    /// One video of a playlist being listed.
+    case item(LinkPlaylist.Item)
 
     static let metadataTemplate = "before_dl:[PAROLA_META] %(.{title,webpage_url,id,duration})j"
     static let progressTemplate =
         "download:[PAROLA_P] %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s"
     static let processingTemplate = "postprocess:[PAROLA_PP] %(progress.status)s %(progress.postprocessor)s"
     static let fileTemplate = "after_move:[PAROLA_FILE] %(filepath)s"
+    static let itemTemplate = "[PAROLA_ITEM] %(.{url,title,playlist_title})j"
 
     init?(_ raw: String) {
         let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -108,6 +111,8 @@ enum YtDlpLine: Equatable {
             self = .processing
         } else if let rest = Self.payload(of: line, marker: "[PAROLA_FILE]"), !rest.isEmpty {
             self = .file(rest)
+        } else if let item = Self.payload(of: line, marker: "[PAROLA_ITEM]").flatMap(LinkPlaylist.Item.init(json:)) {
+            self = .item(item)
         } else {
             return nil
         }
@@ -118,7 +123,7 @@ enum YtDlpLine: Equatable {
         case .metadata(let metadata): return .metadata(metadata)
         case .downloaded(let bytes, let total): return .downloading(fraction: total.map { min(1, max(0, bytes / $0)) })
         case .processing: return .processing
-        case .file: return nil
+        case .file, .item: return nil
         }
     }
 

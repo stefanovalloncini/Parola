@@ -6,6 +6,7 @@ import os
 enum YtDlpRun: String, LogSafe {
     case download
     case captions
+    case playlist
     case versionCheck
 
     var logToken: String { rawValue }

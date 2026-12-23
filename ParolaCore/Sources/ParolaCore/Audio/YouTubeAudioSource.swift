@@ -101,8 +101,12 @@ public actor YouTubeAudioSource {
         ffmpegPath: String?
     ) throws {
         try features.require(.youtube)
-        guard url.isWebLink else {
-            ParolaLog.notice(.youtube, "URL is not an http(s) link")
+        guard url.isWebLink, !url.isYouTubeChannel else {
+            if url.isWebLink {
+                ParolaLog.notice(.youtube, "URL is a channel, not one page")
+            } else {
+                ParolaLog.notice(.youtube, "URL is not an http(s) link")
+            }
             throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .unsupportedLink))
         }
         self.url = url
@@ -177,6 +181,8 @@ public actor YouTubeAudioSource {
             // An external downloader from the user's yt-dlp config reports no progress for the watchdog to see.
             "--downloader", "native",
             "--no-playlist",
+            // `--no-playlist` only picks the video out of an address that names both; a page that is only a list gives its first.
+            "--playlist-items", "1",
             "--socket-timeout", "30",
             "--progress",
             "--newline",
