@@ -16,10 +16,12 @@ struct TargetedTextInserter: TextInserter {
         await FocusedFieldLocator.focusedElementRefusesText(bundleID: $0.bundleID)
     }
     var send = DictationSend()
+    /// Set for a translated take, whose send word is read in the words as spoken.
+    var spokenSend: SpokenSendWord?
     var pressReturn: @Sendable () async -> Void = { await MainActor.run { KeystrokeTextInserter.pressReturn() } }
 
     func insert(_ text: String) async throws {
-        let (body, sends) = send.split(text)
+        let (body, sends) = split(text)
         if pasteDelayMs > 0 { await sleep(.milliseconds(pasteDelayMs)) }
         if body.isEmpty {
             try await verifyTarget(copying: nil)
@@ -36,7 +38,11 @@ struct TargetedTextInserter: TextInserter {
     }
 
     func textAsInserted(_ text: String) -> String {
-        send.split(text).text
+        split(text).text
+    }
+
+    private func split(_ text: String) -> (text: String, sends: Bool) {
+        spokenSend?.split(text, with: send) ?? send.split(text)
     }
 
     private func verifyTarget(copying text: String?) async throws {

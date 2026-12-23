@@ -41,7 +41,7 @@ struct SettingsTableTests {
         "pauseHotkeyEnabled", "pauseHotkeyKeyCode", "pauseHotkeyModifiers",
         "markerHotkeyEnabled", "markerHotkeyKeyCode", "markerHotkeyModifiers",
         "muteHotkeyEnabled", "muteHotkeyKeyCode", "muteHotkeyModifiers",
-        "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers", "dictationIndicatorStyleRaw",
+        "dictationEnabled", "dictationModeRaw", "dictationModel", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers", "dictationTranslateKeyCode", "dictationTranslateKeyModifiers", "dictationTranslateTarget", "dictationIndicatorStyleRaw",
         "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationHudOpacity", "dictationStripSelfCorrections", "dictationSpokenPunctuation",
         "dictationPasteDelayMs", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationPressesReturn", "dictationEndWordSends", "dictationContextSelection", "dictationContextClipboard", "dictationContextScreen", "dictationContextField", "dictationContextFieldOnline",
         "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio",
@@ -113,7 +113,7 @@ struct SettingsTableTests {
         "pauseHotkeyEnabled", "pauseHotkeyKeyCode", "pauseHotkeyModifiers",
         "markerHotkeyEnabled", "markerHotkeyKeyCode", "markerHotkeyModifiers",
         "muteHotkeyEnabled", "muteHotkeyKeyCode", "muteHotkeyModifiers",
-            "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers",
+            "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers", "dictationTranslateKeyCode", "dictationTranslateKeyModifiers", "dictationTranslateTarget",
             "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps",
         ],
         .microphone: [
@@ -189,7 +189,7 @@ struct SettingsTableTests {
         "diarize", "removeHesitations", "joinSentences", "removeRepeatedLines", "removeLeadingDashes", "maximumSegmentLength", "dictationMatchesKeyboardLanguage", "dictationSounds", "dictationHistoryEnabled", "dictationHistoryRetentionRaw", "dictationHistoryKeepsAudio", "selectedModel", "selectedLanguageRaw",
         "translate", "dictationEnabled", "appTheme", "monospacedTimestamps", "serifTranscript",
         "showTranscriptTimestamps", "showTimestampMilliseconds", "videoCaptionSize", "videoCaptionSpeakerNames",
-        "dictationCleanupPromptID", "dictationPerAppOverridesJSON",
+        "dictationCleanupPromptID", "dictationPerAppOverridesJSON", "dictationTranslateTarget",
         "meetingDetectorEnabled", "meetingAutoRecord", "meetingAutoStop", "dictationModeRaw", "dictationModel", "dictationKeyCode",
         "dictationIndicatorStyleRaw",
         "transcriptDisplayMode", "transcriptTextSizeStep", "generateCardMetadata", "showAITitles", "showAISummaries",
@@ -227,8 +227,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 203)
-        #expect(expected.count == 190)
+        #expect(Self.tableKeys.count == 206)
+        #expect(expected.count == 193)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -335,6 +335,7 @@ struct SettingsTableTests {
             "translationSideBySide": .bool(true),
             "autoTranslate": .bool(false),
             "autoTranslateTarget": .string("en"),
+            "dictationTranslateTarget": .string("en"),
             "autoTranslateTakes": .string("files,meetings,recordings,watchedFolders,batch"),
             "autoTranslateEngine": .string("apple"),
             "autoTranslateRules": .string("{}"),
@@ -406,7 +407,7 @@ struct SettingsTableTests {
     ]
 
     private static let launchLeavesUnstored = [
-        "correctionRules", "learnedWordsRejected", "findReplaceRules", "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers",
+        "correctionRules", "learnedWordsRejected", "findReplaceRules", "watchedFolders", "meetingDetectorEnabled", "dictationKeyCode", "dictationKeyModifiers", "dictationMouseButton", "dictationCancelKeyCode", "dictationCancelKeyModifiers", "dictationEditKeyCode", "dictationEditKeyModifiers", "dictationQuestionKeyCode", "dictationQuestionKeyModifiers", "dictationTranslateKeyCode", "dictationTranslateKeyModifiers",
         "libraryShortcuts", "shortcutsInSidebar", "shortcutsOnLibraryPage", "hiddenRecordApps", "readAloudVoices",
         "batchExportFormats", "batchExportToSourceFolder", "batchExportIncludeTimestamps", "batchExportFormatOptions",
         "autoExportFolder", "remoteAIAcknowledged", "playbackRate",
@@ -427,6 +428,8 @@ struct SettingsTableTests {
         "dictationEditKeyModifiers": .int(0),
         "dictationQuestionKeyCode": .int(-1),
         "dictationQuestionKeyModifiers": .int(0),
+        "dictationTranslateKeyCode": .int(-1),
+        "dictationTranslateKeyModifiers": .int(0),
         "shortcutsInSidebar": .bool(true),
         "shortcutsOnLibraryPage": .string("whenSidebarHidden"),
         "hiddenRecordApps": .string(""),

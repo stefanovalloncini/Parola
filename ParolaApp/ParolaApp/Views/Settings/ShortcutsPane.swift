@@ -9,6 +9,7 @@ struct ShortcutsPane: View {
         let dictation = health.refusal(keyCode: model.settings.dictationKeyCode, modifiers: model.settings.dictationModifierFlags)
             ?? health.refusal(keyCode: model.settings.dictationEditKeyCode, modifiers: model.settings.dictationEditModifierFlags)
             ?? health.refusal(keyCode: model.settings.dictationQuestionKeyCode, modifiers: model.settings.dictationQuestionModifierFlags)
+            ?? health.refusal(keyCode: model.settings.dictationTranslateKeyCode, modifiers: model.settings.dictationTranslateModifierFlags)
         let system = SystemShortcut.allCases.contains { shortcut in
             let setting = shortcut.setting(in: model)
             return setting.enabled && health.refusal(keyCode: setting.keyCode, modifiers: setting.modifiers)?.needsAccessibility == true
@@ -49,6 +50,7 @@ struct ShortcutsPane: View {
                     }
                     EditByVoiceRow()
                     if model.features.isEnabled(.ai) { AskByVoiceRow() }
+                    DictateAndTranslateRow()
                     SettingRow("Cancel dictation key",
                                description: "Stops a dictation and drops what it heard, in any app. Escape until you record another key.") {
                         HotkeyRecorder(
@@ -148,6 +150,68 @@ private struct AskByVoiceRow: View {
                 removeTitle: "Remove the ask shortcut", removeLeaf: "Shortcuts.Button.ClearQuestionKey"
             )
         }
+    }
+}
+
+private struct DictateAndTranslateRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        let translation = model.dictationController.translation
+        VStack(alignment: .leading, spacing: DS.Spacing.snug) {
+            SettingRow(
+                "Dictate and translate",
+                description: "Works like the dictation shortcut, but your words go in translated into this language. History keeps both texts."
+            ) {
+                HStack(spacing: DS.Spacing.small) {
+                    Picker("Translate into", selection: $settings.dictationTranslateTarget) {
+                        ForEach(targets, id: \.code) { target in
+                            Text(verbatim: target.name).tag(target.code)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .axLeaf("Shortcuts.Picker.TranslateTarget")
+                    OwnKeyRecorder(
+                        name: String(localized: "Dictate and translate"), keyCode: $settings.dictationTranslateKeyCode,
+                        modifiers: $settings.dictationTranslateKeyModifiers,
+                        removeTitle: "Remove the translate shortcut", removeLeaf: "Shortcuts.Button.ClearTranslateKey"
+                    )
+                }
+            }
+            if let pair = translation.missing, model.settings.dictationTranslateKeyCode != DictationEditTrigger.noKey {
+                languages(missing: pair, translation)
+            }
+        }
+        .task { _ = await model.translationCoordinator.supportedTargets() }
+        .task(id: [model.settings.selectedLanguage, model.settings.dictationTranslateTarget]) {
+            await translation.check(from: model.dictationBaseLanguage(), into: model.settings.dictationTranslateTarget)
+        }
+    }
+
+    private func languages(missing pair: DictationTranslationController.Pair, _ translation: DictationTranslationController) -> some View {
+        let name = AppModel.pairName(pair)
+        return HStack(spacing: DS.Spacing.small) {
+            Text(verbatim: translation.isDownloading ? String(localized: "Downloading \(name)…")
+                : translation.downloadFailed ? String(localized: "Couldn't download \(name).")
+                : String(localized: "\(name) isn't on this Mac yet."))
+                .foregroundStyle(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Download") { translation.download() }
+                .buttonStyle(.link)
+                .disabled(translation.isDownloading)
+                .axLeaf("Shortcuts.Button.DownloadTranslation")
+        }
+        .font(DS.Font.secondary)
+    }
+
+    /// The languages a transcript can be translated into, with the saved one while the list still loads.
+    private var targets: [(code: String, name: String)] {
+        let codes = model.translationCoordinator.knownTargets ?? SupportedLanguages.codes
+        let saved = model.settings.dictationTranslateTarget
+        return TranslationTargets.named(from: codes.contains(saved) ? codes : codes + [saved], excluding: nil)
     }
 }
 

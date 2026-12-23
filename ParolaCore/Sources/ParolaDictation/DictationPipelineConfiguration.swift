@@ -23,11 +23,16 @@ public struct DictationTakeBinding: Sendable {
     public var postProcessor: any TextPostProcessor
     public var inserter: any TextInserter
     public var target: DictationTarget?
+    /// The language the take's words are meant to go in in, as a code, when it isn't the one spoken.
+    public var translatesInto: String?
 
-    public init(postProcessor: any TextPostProcessor, inserter: any TextInserter, target: DictationTarget? = nil) {
+    public init(
+        postProcessor: any TextPostProcessor, inserter: any TextInserter, target: DictationTarget? = nil, translatesInto: String? = nil
+    ) {
         self.postProcessor = postProcessor
         self.inserter = inserter
         self.target = target
+        self.translatesInto = translatesInto
     }
 }
 

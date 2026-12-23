@@ -4,9 +4,9 @@ import ParolaCore
 import ParolaDictation
 
 extension RuleListsController {
-    /// Watches the field a typed take went into, so a word the user fixes there joins the word list.
+    /// Watches the field a typed take went into, so a word the user fixes there joins the word list. A translated take's words are not the ones heard.
     func watchForFix(after report: DictationTakeReport) {
-        guard settings.learnsFromFixes, report.outcome == .inserted, report.edit == nil, !report.finalText.isEmpty,
+        guard settings.learnsFromFixes, report.outcome == .inserted, report.edit == nil, report.translatesInto == nil, !report.finalText.isEmpty,
               let target = report.target, !target.isSecure, target.processID != ProcessInfo.processInfo.processIdentifier,
               let makeField = fixWatchField else { return }
         stopFixWatch()

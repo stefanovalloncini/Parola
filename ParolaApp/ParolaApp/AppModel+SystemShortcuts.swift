@@ -23,6 +23,12 @@ extension AppModel {
                 name: String(localized: "Ask by voice"), keyCode: settings.dictationQuestionKeyCode, modifiers: settings.dictationQuestionModifierFlags
             ))
         }
+        if settings.dictationTranslateKeyCode != DictationEditTrigger.noKey {
+            stored.append(StoredShortcut(
+                name: String(localized: "Dictate and translate"), keyCode: settings.dictationTranslateKeyCode,
+                modifiers: settings.dictationTranslateModifierFlags
+            ))
+        }
         for shortcut in SystemShortcut.allCases where shortcut != own {
             let setting = shortcut.setting(in: self)
             guard setting.keyCode != SystemShortcut.noKey else { continue }
@@ -40,7 +46,8 @@ extension AppModel {
                 cancelKeyCode: settings.dictationCancelKeyCode, cancelModifiers: settings.dictationCancelModifierFlags,
                 editKeyCode: settings.dictationEditKeyCode, editModifiers: settings.dictationEditModifierFlags,
                 questionKeyCode: DictationEditTrigger.questionKey(settings.dictationQuestionKeyCode, features: features),
-                questionModifiers: settings.dictationQuestionModifierFlags, bundle: bundle
+                questionModifiers: settings.dictationQuestionModifierFlags,
+                translateKeyCode: settings.dictationTranslateKeyCode, translateModifiers: settings.dictationTranslateModifierFlags, bundle: bundle
             )
         }
         for shortcut in SystemShortcut.allCases where shortcut.isAvailable(in: features) {
@@ -54,11 +61,12 @@ extension AppModel {
         return entries
     }
 
-    /// The dictation key, then the mouse button and the cancel key when the user set them, then the ways to edit and to ask by voice.
+    /// The dictation key, then the mouse button and the cancel key when the user set them, then the ways to edit and to ask by voice and to translate.
     static func dictationShortcutEntries(
         keyCode: Int, modifiers: NSEvent.ModifierFlags, mouseButton: Int, cancelKeyCode: Int, cancelModifiers: NSEvent.ModifierFlags,
         editKeyCode: Int = DictationEditTrigger.noKey, editModifiers: NSEvent.ModifierFlags = [],
-        questionKeyCode: Int = DictationEditTrigger.noKey, questionModifiers: NSEvent.ModifierFlags = [], bundle: Bundle = .main
+        questionKeyCode: Int = DictationEditTrigger.noKey, questionModifiers: NSEvent.ModifierFlags = [],
+        translateKeyCode: Int = DictationEditTrigger.noKey, translateModifiers: NSEvent.ModifierFlags = [], bundle: Bundle = .main
     ) -> [ShortcutCatalog.Entry] {
         let start = String(localized: "Start Dictation", bundle: bundle)
         var entries = [ShortcutCatalog.Entry(label: start, keys: HotkeyDisplay.description(keyCode: keyCode, modifiers: modifiers))]
@@ -82,6 +90,12 @@ extension AppModel {
             entries.append(ShortcutCatalog.Entry(
                 label: String(localized: "Ask by Voice", bundle: bundle),
                 keys: HotkeyDisplay.description(keyCode: questionKeyCode, modifiers: questionModifiers)
+            ))
+        }
+        if translateKeyCode != DictationEditTrigger.noKey {
+            entries.append(ShortcutCatalog.Entry(
+                label: String(localized: "Dictate and Translate", bundle: bundle),
+                keys: HotkeyDisplay.description(keyCode: translateKeyCode, modifiers: translateModifiers)
             ))
         }
         return entries

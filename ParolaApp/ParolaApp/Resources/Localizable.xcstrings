@@ -8612,6 +8612,209 @@
         }
       }
     },
+    "Not translated: %@ isn't on this Mac. Download it in Settings ▸ Shortcuts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: %@ ist nicht auf diesem Mac. Lade es unter Einstellungen ▸ Schnellzugriffe."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: %@ no está en este Mac. Descárgalo en Ajustes ▸ Atajos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : %@ n'est pas sur ce Mac. Téléchargez-le dans Réglages ▸ Raccourcis."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: %@ non è su questo Mac. Scaricalo in Impostazioni ▸ Scorciatoie."
+          }
+        }
+      }
+    },
+    "Not translated: this Mac can't translate %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: Dieser Mac kann %@ nicht übersetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: este Mac no puede traducir %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : ce Mac ne peut pas traduire %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: questo Mac non può tradurre %@"
+          }
+        }
+      }
+    },
+    "Not translated: it took too long": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: Es hat zu lange gedauert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: ha tardado demasiado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : cela a pris trop de temps"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: ci è voluto troppo tempo"
+          }
+        }
+      }
+    },
+    "Not translated: the translation didn't finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: Die Übersetzung wurde nicht abgeschlossen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: la traducción no ha terminado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : la traduction ne s'est pas terminée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: la traduzione non è stata completata"
+          }
+        }
+      }
+    },
+    "Not translated: the reply was cut off": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: Die Antwort wurde abgeschnitten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: la respuesta se ha cortado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : la réponse a été coupée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: la risposta è stata troncata"
+          }
+        }
+      }
+    },
+    "Not translated: %@ refused or didn't answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: %@ hat abgelehnt oder nicht geantwortet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: %@ se ha negado o no ha respondido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : %@ a refusé ou n'a pas répondu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: %@ ha rifiutato o non ha risposto"
+          }
+        }
+      }
+    },
+    "Not translated: the AI service refused or didn't answer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht übersetzt: Der KI-Dienst hat abgelehnt oder nicht geantwortet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin traducir: el servicio de IA se ha negado o no ha respondido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non traduit : le service d'IA a refusé ou n'a pas répondu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non tradotto: il servizio AI ha rifiutato o non ha risposto"
+          }
+        }
+      }
+    },
     "Not cleaned up: the reply was empty": {
       "extractionState": "manual",
       "localizations": {
@@ -8666,6 +8869,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pulisci di nuovo"
+          }
+        }
+      }
+    },
+    "Translate Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut übersetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traducir otra vez"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduire à nouveau"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduci di nuovo"
           }
         }
       }
@@ -107930,6 +108162,151 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rimuovi la scorciatoia per chiedere"
+          }
+        }
+      }
+    },
+    "Dictate and translate": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diktieren und übersetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictar y traducir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicter et traduire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detta e traduci"
+          }
+        }
+      }
+    },
+    "Dictate and Translate": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diktieren und übersetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictar y traducir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicter et traduire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detta e traduci"
+          }
+        }
+      }
+    },
+    "Works like the dictation shortcut, but your words go in translated into this language. History keeps both texts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funktioniert wie der Kurzbefehl für Diktat, aber deine Worte werden in diese Sprache übersetzt eingefügt. Der Verlauf behält beide Texte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciona como el atajo de dictado, pero tus palabras se insertan traducidas a este idioma. El historial guarda los dos textos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fonctionne comme le raccourci de dictée, mais vos mots sont insérés traduits dans cette langue. L'historique garde les deux textes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funziona come la scorciatoia per la dettatura, ma le tue parole vengono inserite tradotte in questa lingua. La cronologia conserva entrambi i testi."
+          }
+        }
+      }
+    },
+    "Remove the translate shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzbefehl zum Übersetzen entfernen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar el atajo para traducir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le raccourci pour traduire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi la scorciatoia per tradurre"
+          }
+        }
+      }
+    },
+    "%@ isn't on this Mac yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist noch nicht auf diesem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ aún no está en este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'est pas encore sur ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è ancora su questo Mac."
           }
         }
       }

@@ -43,11 +43,12 @@ public struct DictationTakeReport: Sendable, Equatable {
     public var details: DictationTakeDetails
     public var cleanupFailure: DictationCleanupFailure?
     public var edit: DictationEdit?
+    public var translatesInto: String?
 
     public init(
         endedAt: Date, duration: TimeInterval, target: DictationTarget?, rawText: String, finalText: String,
         outcome: DictationOutcome, details: DictationTakeDetails, cleanupFailure: DictationCleanupFailure? = nil,
-        edit: DictationEdit? = nil
+        edit: DictationEdit? = nil, translatesInto: String? = nil
     ) {
         self.endedAt = endedAt
         self.duration = duration
@@ -58,6 +59,7 @@ public struct DictationTakeReport: Sendable, Equatable {
         self.details = details
         self.cleanupFailure = cleanupFailure
         self.edit = edit
+        self.translatesInto = translatesInto
     }
 }
 
@@ -112,12 +114,15 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
     public var interrupted: Bool?
     /// Set on an edit by voice: `rawText` is the instruction as heard and `finalText` the edited text.
     public var edit: DictationEdit?
+    /// The language a translated take was meant for; `finalText` is in it unless `cleanupFailure` says it went in as spoken.
+    public var translatesInto: String?
 
     public init(
         id: UUID = UUID(), date: Date, duration: TimeInterval, bundleID: String? = nil, appName: String? = nil,
         host: String? = nil, rawText: String, finalText: String, outcome: DictationOutcome, model: String? = nil,
         language: String? = nil, audioFileName: String? = nil, libraryEntryID: String? = nil,
-        cleanupFailure: DictationCleanupFailure? = nil, interrupted: Bool? = nil, edit: DictationEdit? = nil
+        cleanupFailure: DictationCleanupFailure? = nil, interrupted: Bool? = nil, edit: DictationEdit? = nil,
+        translatesInto: String? = nil
     ) {
         self.version = Self.currentVersion
         self.id = id
@@ -136,9 +141,16 @@ public struct DictationRecord: Codable, Sendable, Equatable, Identifiable {
         self.cleanupFailure = cleanupFailure
         self.interrupted = interrupted
         self.edit = edit
+        self.translatesInto = translatesInto
     }
 
     public var isInterrupted: Bool { interrupted == true }
+
+    /// The language the text was put into; nil for a take that wasn't meant for another one or that went in as spoken.
+    public var translatedInto: String? {
+        if case .notTranslated? = cleanupFailure { return nil }
+        return hasText ? translatesInto : nil
+    }
 
     /// The first line of the text, cut near 48 characters on a word boundary.
     public var headline: String { Self.headline(of: finalText.isEmpty ? rawText : finalText) }
@@ -179,7 +191,7 @@ public enum DictationHistoryPolicy {
             bundleID: report.target?.bundleID, appName: report.target?.appName, host: report.target?.url?.host,
             rawText: report.rawText, finalText: report.finalText, outcome: report.outcome,
             model: report.details.model, language: report.details.language, cleanupFailure: report.cleanupFailure,
-            edit: report.edit
+            edit: report.edit, translatesInto: report.translatesInto
         )
     }
 }

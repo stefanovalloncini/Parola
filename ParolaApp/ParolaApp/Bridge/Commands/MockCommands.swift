@@ -152,6 +152,7 @@ extension ParolaAutomationServer {
                     let pairsNeedDownload = (try args.optionalBool("pairsNeedDownload")) ?? false
                     MockTranslatorRegistry.shared.install(MockTranslator(mode: mode, map: map, delayMs: delayMs))
                     ctx.model.autoTranslation.pretendsPairsNeedDownload(pairsNeedDownload)
+                    ctx.model.dictationController.translation.pairStatus = pairsNeedDownload ? { _ in .needsDownload } : nil
                     return .object([
                         "installed": .bool(true),
                         "mode": .string(modeRaw),
@@ -255,6 +256,7 @@ extension ParolaAutomationServer {
                     if scope == "translator" || scope == "all" {
                         MockTranslatorRegistry.shared.clear()
                         ctx.model.autoTranslation.pretendsPairsNeedDownload(false)
+                        ctx.model.dictationController.translation.pairStatus = nil
                     }
                     if scope == "all" {
                         ctx.model.speakerRelabelerOverride = nil

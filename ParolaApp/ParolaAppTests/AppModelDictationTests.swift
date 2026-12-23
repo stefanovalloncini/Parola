@@ -756,6 +756,11 @@ struct AppModelDictationTests {
         #expect(bases(configuration) == ["GlobalHotkeyMonitor", "GlobalHotkeyMonitor"], "the Ask by Voice key")
         configuration.questionKeyCode = DictationEditTrigger.noKey
 
+        configuration.translateKeyCode = kVK_ANSI_T
+        configuration.translateKeyModifiers = [.control, .option]
+        #expect(bases(configuration) == ["GlobalHotkeyMonitor", "GlobalHotkeyMonitor"], "the Dictate and Translate key")
+        configuration.translateKeyCode = DictationEditTrigger.noKey
+
         configuration.hotkeyModifiers = []
         configuration.hotkeyKeyCode = 54
         #expect(bases(configuration) == ["LoneModifierMonitor"])

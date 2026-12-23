@@ -54,6 +54,7 @@ struct DictationHistoryRow: View {
     private var subline: String {
         var parts = [time]
         if let host = record.host { parts.append(host) }
+        if let language = record.translatedInto { parts.append("→ " + SupportedLanguages.displayName(for: language)) }
         if record.libraryEntryID != nil { parts.append(String(localized: "In Library")) }
         return "· " + parts.joined(separator: " · ")
     }
@@ -278,7 +279,8 @@ struct DictationHistoryRow: View {
         }
         if record.cleanupFailure != nil, !record.rawText.isEmpty {
             let idle = !isTranscribing
-            items.append(MenuActionItem(id: "cleanUpAgain", title: Text("Clean Up Again"), isEnabled: { idle }, perform: actions.cleanUpAgain))
+            let title = if case .notTranslated? = record.cleanupFailure { Text("Translate Again") } else { Text("Clean Up Again") }
+            items.append(MenuActionItem(id: "cleanUpAgain", title: title, isEnabled: { idle }, perform: actions.cleanUpAgain))
         }
         if hasAudio {
             let idle = !isTranscribing
@@ -310,6 +312,9 @@ struct DictationHistoryRow: View {
     private var accessibilityLabel: String {
         var parts = [appName, time, lineTwo.text]
         if let note = record.cleanupFailure?.note() { parts.append(note) }
+        if let language = record.translatedInto {
+            parts.append(String(localized: "Translates into \(SupportedLanguages.displayName(for: language))"))
+        }
         if let notice { parts.append(notice) }
         if let edit = record.edit {
             parts.append(String(localized: "Edited"))

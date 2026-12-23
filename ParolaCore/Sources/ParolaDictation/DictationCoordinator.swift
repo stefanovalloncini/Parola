@@ -791,7 +791,8 @@ public actor DictationCoordinator {
                 target: bound.target, rawText: rawText, finalText: bound.inserter.textAsInserted(finalText), outcome: outcome,
                 details: details,
                 cleanupFailure: cleanupFailure,
-                edit: edit
+                edit: edit,
+                translatesInto: bound.translatesInto
             )
             await onTakeFinished(report)
         }

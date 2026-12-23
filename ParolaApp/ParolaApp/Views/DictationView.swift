@@ -23,6 +23,7 @@ struct DictationView: View {
             note: controller.hudNote,
             modeName: controller.takeAsks ? nil : controller.styleName ?? model.dictationStyleName(id: model.dictationStyleID(for: nil)),
             asks: controller.takeAsks,
+            translatesInto: controller.takeTranslatesInto,
             answer: DictationAnswerCard(question: controller.question),
             meter: controller.levelMeter,
             clock: .running(since: startedAt),

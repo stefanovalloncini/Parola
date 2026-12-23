@@ -281,7 +281,7 @@ extension AppModel {
         let audio = dictationHistory.hasAudio(record) ? await dictationHistory.audioURL(for: record) : nil
         let transcript = Transcript(
             segments: [TranscriptSegment(id: 0, start: 0, end: record.duration, text: record.finalText)],
-            language: record.language ?? "auto", modelName: record.model ?? "", durationSeconds: record.duration
+            language: record.translatedInto ?? record.language ?? "auto", modelName: record.model ?? "", durationSeconds: record.duration
         )
         do {
             let entry = try await library.add(
@@ -387,11 +387,19 @@ extension AppModel {
         }
     }
 
-    /// The take's own app and site, with no context read now: the frontmost app has moved on since.
+    /// The take's own app, site and language to translate into, with no context read now: the frontmost app has moved on since.
     private func historyProcessor(for record: DictationRecord) -> any TextPostProcessor {
         let url = record.host.flatMap { URL(string: "https://\($0)") }
         let target = DictationTarget(processID: 0, bundleID: record.bundleID, appName: record.appName, url: url)
-        return Self.dictationProcessor(for: target, pieces: dictationProcessorPieces(withContext: false))
+        var pieces = dictationProcessorPieces(
+            withContext: false,
+            translation: record.translatesInto.map { dictationController.translation.translation(into: $0, spokenIn: record.language) }
+        )
+        let sends = DictationWorkflowMap.resolve(in: dictationWorkflows(), bundleID: record.bundleID, url: url).sends
+        if DictationSend(endWordSends: settings.dictationEndWordSends).overridden(by: sends).endWordSends {
+            pieces.prompt.translation?.withoutOrders = { SpokenSendWord().taking(from: $0) }
+        }
+        return Self.dictationProcessor(for: target, pieces: pieces)
     }
 
     /// Runs the clean-up again on the text as spoken and updates the row: never copied, never inserted. A row changed or deleted meanwhile is left alone.
@@ -410,7 +418,7 @@ extension AppModel {
             return false
         }
         let cleaned = processed.textToInsert
-        guard processed.cleanedUp, !cleaned.isEmpty else {
+        guard processed.cleanedUp || record.translatesInto != nil, !cleaned.isEmpty else {
             let notice = String(localized: "No cleanup style for this app now")
             dictationHistory.setNotice(id, notice)
             announce(notice, priority: .medium)

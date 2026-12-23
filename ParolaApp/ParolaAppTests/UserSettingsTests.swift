@@ -117,6 +117,10 @@ struct UserSettingsTests {
             Row(key: .dictationQuestionKeyCode, write: { $0.dictationQuestionKeyCode = SettingKey.dictationQuestionKeyCode.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
         case .dictationQuestionKeyModifiers:
             Row(key: .dictationQuestionKeyModifiers, write: { $0.dictationQuestionKeyModifiers = SettingKey.dictationQuestionKeyModifiers.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationTranslateKeyCode:
+            Row(key: .dictationTranslateKeyCode, write: { $0.dictationTranslateKeyCode = SettingKey.dictationTranslateKeyCode.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
+        case .dictationTranslateKeyModifiers:
+            Row(key: .dictationTranslateKeyModifiers, write: { $0.dictationTranslateKeyModifiers = SettingKey.dictationTranslateKeyModifiers.defaultInt + 1 }, storedWhenReported: true, reportsARepeat: false)
         case .useStreaming:
             Row(key: .useStreaming, write: { $0.useStreaming = !SettingKey.useStreaming.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .scratchpadKeepOnTop:

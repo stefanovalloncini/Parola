@@ -27,6 +27,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public let spokenPunctuation: Bool?
     /// Expanded around the clean-up, which gets a mark in place of each: what a snippet inserts is never rewritten.
     public var snippets: SnippetExpander?
+    /// Set for a take that goes in in another language. It runs after the style and before the snippets go in.
+    public var translation: DictationTranslation?
     public var target: DictationTarget?
     public private(set) var isBound = false
     public var scopedContext: (@Sendable (Int32) -> DictationContextProvider)?
@@ -108,7 +110,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
         await processReporting(text).text
     }
 
-    /// Runs the style's clean-up, if it has one. On failure the rewritten text comes back as spoken, with the reason.
+    /// Runs the style's clean-up, if it has one, then the translation. On failure the words come back as spoken, with the reason.
     public func processReporting(_ text: String) async -> ProcessedText {
         let frontmost: DictationTarget?
         if isBound {
@@ -117,57 +119,148 @@ public struct PromptDictationProcessor: TextPostProcessor {
             frontmost = await targetReader.currentTarget(workflows: workflows)
         }
         let resolved = resolvedWorkflow(for: frontmost)
-        let basePrompt = stylePrompt(for: resolved)
-        let language = resolved.language ?? language
         let marked = await snippets?.marking(text) ?? MarkedSnippets(text: text)
+        let take = Take(marked: marked, app: frontmost, stylePrompt: stylePrompt(for: resolved), rule: resolved.language, language: resolved.language ?? language)
+        if let translation { return await translated(take, with: translation) }
+        return await styled(take).filled(take.marked)
+    }
 
-        let detector = TriggerWordDetector()
-        let triggered = detector.detect(marked.text, against: triggerPrompts)
-        let triggerMatch = triggered.flatMap { match in
-            triggerPrompts.first(where: { $0.id == match.promptID }).map { (prompt: $0, cleaned: match.cleanedText) }
+    /// The words of one take and what decides how they are written.
+    private struct Take {
+        var marked: MarkedSnippets
+        let app: DictationTarget?
+        let stylePrompt: Prompt?
+        /// The language a rule for the app or the site sets.
+        let rule: String?
+        let language: String?
+    }
+
+    /// What a take's words came to, with a mark for each snippet unless an assistant read them.
+    private struct Written {
+        var text: String
+        /// What goes in when a later step fails.
+        var spoken: String
+        var cleanedUp = false
+        var failure: DictationCleanupFailure?
+        var holdsMarks = true
+
+        init(spoken: String, failure: DictationCleanupFailure? = nil) {
+            self.text = spoken
+            self.spoken = spoken
+            self.failure = failure
         }
 
-        func filled(_ text: String, cleanedUp: Bool = false, failure: DictationCleanupFailure? = nil) -> ProcessedText {
-            guard !marked.isEmpty else { return ProcessedText(text: text, cleanedUp: cleanedUp, cleanupFailure: failure) }
+        func cleaned(_ text: String, holdsMarks: Bool = true) -> Written {
+            var copy = self
+            copy.text = text
+            copy.cleanedUp = true
+            copy.holdsMarks = holdsMarks
+            return copy
+        }
+
+        func leftAsSpoken(_ reason: DictationTranslationFailure) -> Written {
+            Written(spoken: spoken, failure: .notTranslated(reason))
+        }
+
+        /// The same words in the other language, or as spoken unless every one of them came back.
+        func translated(
+            by translate: @escaping DictationTranslation.Translate, for translation: DictationTranslation, from source: String,
+            within limit: Duration, clock: any Clock<Duration>
+        ) async -> Written {
+            let text = text
+            guard MarkedSnippets.holdsLetters(text),
+                  !translation.isInTarget(MarkedSnippets.withoutMarks(text), ratherThan: source) else { return self }
+            let result = await AsyncTimeout.run(limit, clock: clock) { () async -> Result<String?, any Error> in
+                do { return .success(try await DictationTranslation.whole(text, with: translate)) } catch { return .failure(error) }
+            }
+            if Task.isCancelled { return self }
+            switch result {
+            case .success(let whole?)?:
+                var copy = self
+                copy.text = whole
+                return copy
+            case .success(nil)?, .failure?: return leftAsSpoken(.incomplete)
+            case nil: return leftAsSpoken(.timedOut)
+            }
+        }
+
+        func filled(_ marked: MarkedSnippets) -> ProcessedText {
+            guard holdsMarks, !marked.isEmpty else { return ProcessedText(text: text, cleanedUp: cleanedUp, cleanupFailure: failure) }
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             return ProcessedText(text: marked.filled(trimmed), cleanedUp: cleanedUp, cleanupFailure: failure, holdsSnippets: true)
         }
+    }
 
-        let prompt: Prompt? = triggerMatch?.prompt ?? basePrompt
-        guard let prompt else {
-            return filled(spokenPunctuation == true ? VoiceCommands.applyTo(marked.text, language: language) : marked.text)
+    /// The prompt a trigger word named, with the words after it, else the style's own prompt.
+    private func prompt(for take: Take) -> (prompt: Prompt, spoken: String, isTriggered: Bool)? {
+        if let match = TriggerWordDetector().detect(take.marked.text, against: triggerPrompts),
+           let prompt = triggerPrompts.first(where: { $0.id == match.promptID }) {
+            return (prompt, match.cleanedText, true)
+        }
+        return take.stylePrompt.map { ($0, take.marked.text, false) }
+    }
+
+    /// The take's words after its prompt, when one runs; `otherLanguage` has that prompt's model write in it.
+    private func styled(_ take: Take, writingIn otherLanguage: String? = nil) async -> Written {
+        let marked = take.marked, language = take.language
+        guard let (chosen, said, isTriggered) = prompt(for: take) else {
+            return Written(spoken: spokenPunctuation == true ? VoiceCommands.applyTo(marked.text, language: language) : marked.text)
         }
         // Just the trigger word and nothing else: there is no content to clean up, and
         // an LLM handed empty input replies with chatter that would get inserted.
-        if let match = triggerMatch,
-           match.cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return ProcessedText(text: "")
+        if isTriggered, said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            var nothing = Written(spoken: "")
+            nothing.holdsMarks = false
+            return nothing
         }
         // An assistant is asked about a snippet's text, so it reads it; a clean-up only gets the marks.
-        let answers = !prompt.useSystemInstructions
-        let spoken = triggerMatch?.cleaned ?? marked.text
-        let words = answers ? spoken : MarkedSnippets.droppingStops(in: spoken)
+        let answers = !chosen.useSystemInstructions
+        let words = answers ? said : MarkedSnippets.droppingStops(in: said)
         let input = Self.rewritten(words, language: language, spokenPunctuation: spokenPunctuation ?? true)
-        if !answers, !marked.isEmpty, !MarkedSnippets.holdsWords(input) { return filled(input) }
+        if !answers, !marked.isEmpty, !MarkedSnippets.holdsWords(input) { return Written(spoken: input) }
         let (sent, end) = answers ? (marked.filled(input), "") : MarkedSnippets.splittingEnd(of: input)
+        let prompt = otherLanguage.map { chosen.writing(in: $0) } ?? chosen
         let context = await gatheredContext(leavingOut: answers ? MarkedSnippets(text: "") : marked)
-        let situated = contextualizing(answers ? prompt : MarkedSnippets.prompt(prompt, for: sent), with: frontmost?.appName, context: context, input: sent)
+        let situated = contextualizing(answers ? prompt : MarkedSnippets.prompt(prompt, for: sent), with: take.app?.appName, context: context, input: sent)
         let runner = cleanupRunner
         let result = await AsyncTimeout.run(cleanupTimeout, clock: cleanupClock) { () async -> Result<String?, any Error> in
             do { return .success(try await runner(situated, sent)) } catch { return .failure(error) }
         }
         switch result {
         case nil:
-            return filled(input, failure: Task.isCancelled ? nil : .timedOut)
+            return Written(spoken: input, failure: Task.isCancelled ? nil : .timedOut)
         case .success(let cleaned)?:
             let trimmed = cleaned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if trimmed.isEmpty { return filled(input, failure: .emptyReply) }
-            if answers { return ProcessedText(text: trimmed, cleanedUp: true) }
-            if !marked.isEmpty, !MarkedSnippets.areKept(from: sent, in: trimmed) { return filled(input, failure: .snippetNotKept) }
-            return filled(MarkedSnippets.joining(trimmed, end: end), cleanedUp: true)
+            if trimmed.isEmpty { return Written(spoken: input, failure: .emptyReply) }
+            if answers { return Written(spoken: input).cleaned(trimmed, holdsMarks: false) }
+            if !marked.isEmpty, !MarkedSnippets.areKept(from: sent, in: trimmed) { return Written(spoken: input, failure: .snippetNotKept) }
+            return Written(spoken: input).cleaned(MarkedSnippets.joining(trimmed, end: end))
         case .failure(let error)?:
-            return filled(input, failure: Task.isCancelled ? nil : Self.failure(for: error))
+            return Written(spoken: input, failure: Task.isCancelled ? nil : Self.failure(for: error))
         }
+    }
+
+    /// The take in the language of `translation`. Whatever part of that fails, the words go in as spoken and whole.
+    private func translated(_ take: Take, with translation: DictationTranslation) async -> ProcessedText {
+        var take = take
+        guard let words = translation.withoutOrders(take.marked.text) else { return Written(spoken: take.marked.text).filled(take.marked) }
+        take.marked = take.marked.around(words)
+        let said = MarkedSnippets.withoutMarks(prompt(for: take)?.spoken ?? words)
+        guard let source = translation.source(of: said, ruled: take.rule) else { return await styled(take).filled(take.marked) }
+        let missing: DictationTranslationFailure
+        switch await translation.pair(source) {
+        case .ready(let translate):
+            return await styled(take).translated(by: translate, for: translation, from: source, within: cleanupTimeout, clock: cleanupClock)
+                .filled(take.marked)
+        case .notInstalled: missing = .languagesMissing(source: source, target: translation.target)
+        case .unsupported: missing = .unsupported(source: source, target: translation.target)
+        }
+        guard prompt(for: take) != nil else { return await styled(take).leftAsSpoken(missing).filled(take.marked) }
+        let written = await styled(take, writingIn: translation.targetName)
+        if Task.isCancelled { return written.filled(take.marked) }
+        if let failure = written.failure { return written.leftAsSpoken(.init(failure, pair: missing)).filled(take.marked) }
+        let isWhole = translation.isWhollyTranslated(MarkedSnippets.withoutMarks(written.text), from: source)
+        return (isWhole ? written : written.leftAsSpoken(.incomplete)).filled(take.marked)
     }
 
     private static func failure(for error: any Error) -> DictationCleanupFailure {
@@ -206,6 +299,15 @@ public struct PromptDictationProcessor: TextPostProcessor {
         guard let situated = instructions(with: kept) else { return prompt }
         var copy = prompt
         copy.instructions = situated
+        return copy
+    }
+}
+
+private extension Prompt {
+    /// The same prompt with its answer in another language.
+    func writing(in language: String) -> Prompt {
+        var copy = self
+        copy.instructions += "\n\nWrite the result in \(language), all of it, whatever language the input is in."
         return copy
     }
 }
