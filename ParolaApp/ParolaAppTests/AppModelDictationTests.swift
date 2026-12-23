@@ -672,10 +672,10 @@ struct AppModelDictationTests {
             reads.withLock { $0 += 1 }
             return .text("A long sentence.")
         }
-        model.dictationController.pressLatch.mark(edit: true)
+        model.dictationController.pressLatch.mark(.edit)
         let configuration = model.pressedPipelineConfiguration()
         #expect(!configuration.keepsAudio)
-        #expect(!model.dictationController.pressLatch.take(), "the mark is taken once")
+        #expect(model.dictationController.pressLatch.take() == .dictation, "the mark is taken once")
         let bind = try #require(configuration.bind)
         let binding = bind(DictationTarget(processID: 1, bundleID: "com.apple.TextEdit", isSecure: true))
         let processor = try #require(binding.postProcessor as? DictationEditProcessor)
@@ -735,7 +735,7 @@ struct AppModelDictationTests {
         func bases(_ configuration: DictationController.Configuration) -> [String] {
             let combined = DictationController.hotkeyMonitor(for: configuration) as? CombinedHotkeyMonitor
             return (combined?.monitors ?? []).map { monitor in
-                let base = (monitor as? EditMarkingHotkeyMonitor)?.base
+                let base = (monitor as? PressMarkingHotkeyMonitor)?.base
                 return base.map { String(describing: type(of: $0)) } ?? "unmarked"
             }
         }
@@ -750,6 +750,11 @@ struct AppModelDictationTests {
         configuration.editKeyModifiers = [.control, .option]
         #expect(bases(configuration) == ["GlobalHotkeyMonitor", "GlobalHotkeyMonitor"], "the Edit by Voice key")
         configuration.editKeyCode = DictationEditTrigger.noKey
+
+        configuration.questionKeyCode = kVK_ANSI_A
+        configuration.questionKeyModifiers = [.control, .option]
+        #expect(bases(configuration) == ["GlobalHotkeyMonitor", "GlobalHotkeyMonitor"], "the Ask by Voice key")
+        configuration.questionKeyCode = DictationEditTrigger.noKey
 
         configuration.hotkeyModifiers = []
         configuration.hotkeyKeyCode = 54

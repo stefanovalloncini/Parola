@@ -21,6 +21,8 @@ enum DictationHUDPhase: Equatable {
     case edited
     /// A word the user fixed by hand joined the word list; the line names it.
     case learned(String)
+    /// A question asked by voice, with its answer.
+    case answer
 
     /// What the capsule says, and VoiceOver once, while a press waits for its model to load.
     static func preparingLine(bundle: Bundle = .main) -> String {
@@ -41,6 +43,10 @@ struct DictationHUDFace: View {
     /// Shown in the words' place while a take listens and has no words yet.
     var note: String?
     var modeName: String?
+    /// The take listening is a question.
+    var asks = false
+    /// What `.answer` draws.
+    var answer: DictationAnswerCard?
     var meter: LevelMeter?
     var samples: [Float]?
     var clock = DictationHUDClock.fixed("0:00")
@@ -71,7 +77,7 @@ struct DictationHUDFace: View {
 
     private var isOutcome: Bool {
         switch phase {
-        case .failed, .copied, .notice, .insertedUncleaned, .edited, .learned: true
+        case .failed, .copied, .notice, .insertedUncleaned, .edited, .learned, .answer: true
         default: false
         }
     }
@@ -122,7 +128,14 @@ struct DictationHUDFace: View {
         case .dot: dot.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .nearField, .overlay:
             Group {
-                if isOutcome { outcome.transition(.appearing) } else { take.transition(.appearing) }
+                if phase == .answer {
+                    // From the top, so the lines hold still while the panel grows for the next one.
+                    outcomeCard(Alignment(horizontal: outcomeEdge.horizontal, vertical: .top)) { answer }.transition(.appearing)
+                } else if isOutcome {
+                    outcomeCard(outcomeEdge) { outcome }.transition(.appearing)
+                } else {
+                    take.transition(.appearing)
+                }
             }
             .animation(fade, value: isOutcome)
         }
@@ -268,13 +281,18 @@ struct DictationHUDFace: View {
             }
             control
         }
-        .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
-        .padding(.vertical, DS.Spacing.regular)
-        .frame(width: cardWidth)
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onOutcomeHeight?($0) }
-        .onDisappear { onOutcomeHeight?(0) }
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: outcomeEdge)
+    }
+
+    /// Fixed at the card's width and as tall as it needs, which the panel follows.
+    private func outcomeCard(_ edge: Alignment, @ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .padding(.horizontal, isOverlay ? DS.Spacing.medium : DS.Spacing.regular)
+            .padding(.vertical, DS.Spacing.regular)
+            .frame(width: cardWidth)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onOutcomeHeight?($0) }
+            .onDisappear { onOutcomeHeight?(0) }
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: edge)
     }
 
     private var outcomeText: some View {
@@ -324,7 +342,7 @@ struct DictationHUDFace: View {
             DSSpinner(fraction: fraction, size: .small)
         case .inserted:
             checkmark(size: 13)
-        case .failed, .copied, .notice, .nothingHeard, .insertedUncleaned, .edited, .learned:
+        case .failed, .copied, .notice, .nothingHeard, .insertedUncleaned, .edited, .learned, .answer:
             EmptyView()
         }
     }
@@ -355,7 +373,7 @@ struct DictationHUDFace: View {
     private var label: String {
         switch phase {
         case .ready: String(localized: "Ready")
-        case .listening: String(localized: "Listening")
+        case .listening: asks ? String(localized: "Question") : String(localized: "Listening")
         case .transcribing: String(localized: "Transcribing")
         case .downloading(let fraction): String(localized: "Downloading model \(Int((fraction * 100).rounded())) %")
         case .preparing: DictationHUDPhase.preparingLine()
@@ -365,6 +383,7 @@ struct DictationHUDFace: View {
         case .nothingHeard: String(localized: "Nothing heard")
         case .editing: String(localized: "Editing…")
         case .edited: String(localized: "Edited")
+        case .answer: ""
         }
     }
 
@@ -408,7 +427,7 @@ struct DictationHUDFace: View {
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel download", id: "HUD.Button.CancelDownload", action: onCancel) }
         case .preparing:
             if let onCancel { circle("xmark", size: 11, weight: .semibold, label: "Cancel dictation", id: "HUD.Button.CancelPreparing", action: onCancel) }
-        case .ready, .inserted, .nothingHeard, .insertedUncleaned, .edited, .learned:
+        case .ready, .inserted, .nothingHeard, .insertedUncleaned, .edited, .learned, .answer:
             EmptyView()
         }
     }
@@ -453,7 +472,7 @@ struct DictationHUDFace: View {
                 checkmark(size: 13)
             default:
                 ring
-                Image(systemName: stops ? "stop.fill" : "mic.fill")
+                Image(systemName: stops ? "stop.fill" : asks ? "questionmark" : "mic.fill")
                     .font(.system(size: stops ? 11 : 13, weight: stops ? .bold : .semibold))
                     .foregroundStyle(.primary)
                     .contentTransition(.symbolEffect(.replace))

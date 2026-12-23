@@ -12,6 +12,8 @@ final class AskLibraryModel {
         var scope = ScopeChoice.all
         /// What the scope was called when the question was asked.
         var scopeName: String?
+        /// Asked by voice about text selected in another app: no recording was read.
+        var isAboutSelection = false
         var answer: LibraryAnswer?
         var failure: AIFailure?
     }
@@ -42,15 +44,22 @@ final class AskLibraryModel {
         fileprivate(set) var passages: [LibraryPassage] = []
         @ObservationIgnored fileprivate var readPartsOf: Int?
         @ObservationIgnored fileprivate let question: Question
-        @ObservationIgnored fileprivate let session: LibraryQuestionSession
+        /// The conversation the answer is remembered in; nil keeps it out of the questions after it.
+        @ObservationIgnored fileprivate let session: LibraryQuestionSession?
         @ObservationIgnored fileprivate let key: ChatSessionKey?
+        /// The key as it would be now, when the answer doesn't run on the model of library questions.
+        @ObservationIgnored fileprivate let keyNow: (@MainActor () -> ChatSessionKey)?
         @ObservationIgnored fileprivate var work: Task<Void, Never>?
 
-        fileprivate init(turnID: Turn.ID, question: Question, session: LibraryQuestionSession, key: ChatSessionKey?) {
+        fileprivate init(
+            turnID: Turn.ID, question: Question, session: LibraryQuestionSession?, key: ChatSessionKey?,
+            keyNow: (@MainActor () -> ChatSessionKey)?
+        ) {
             self.turnID = turnID
             self.question = question
             self.session = session
             self.key = key
+            self.keyNow = keyNow
         }
 
         fileprivate func end() {
@@ -113,12 +122,13 @@ final class AskLibraryModel {
             question: arriving.question.text, text: said, passages: arriving.passages, readPartsOf: arriving.readPartsOf
         )
         update(arriving.turnID) { $0.answer = answer }
-        keepingStopped = Task { await arriving.session.keepStopped(answer) }
+        if let session = arriving.session { keepingStopped = Task { await session.keepStopped(answer) } }
     }
 
     /// Ends an answer that would go on with a service or key the user has since replaced or switched off, by the rule for a chat reply.
     func endOutdated(by key: @autoclosure () -> ChatSessionKey) {
-        guard let arriving, let asked = arriving.key, !asked.mayGoOn(under: key(), sameEntry: true) else { return }
+        guard let arriving, let asked = arriving.key,
+              !asked.mayGoOn(under: arriving.keyNow?() ?? key(), sameEntry: true) else { return }
         arriving.end()
         land(arriving, .failure(CancellationError()))
     }
@@ -137,6 +147,45 @@ final class AskLibraryModel {
         send(Question(shown: prompt.displayName(), text: prompt.instructions, reading: .everyRecording, isTyped: false))
     }
 
+    /// A question on its way: its turn, and the work that ends once its answer has landed.
+    typealias Begun = (turn: Turn.ID, work: Task<Void, Never>)
+
+    /// A question asked by voice, over the whole library. The window's scope and field stay as they are.
+    func askAloud(_ text: String) -> Begun? {
+        guard let app else { return nil }
+        let turn = Turn(question: text, scopeName: app.askScopeName(.all))
+        let question = Question(shown: text, text: text, isTyped: false)
+        return start(question, as: turn, in: currentSession(app), scope: .all, under: app.askLibrarySessionKey).map { (turn.id, $0) }
+    }
+
+    /// A question asked by voice about text selected in another app, answered by `events` on the model `key` names.
+    func askAboutSelection(
+        _ text: String, under key: @escaping @MainActor () -> ChatSessionKey,
+        events: @escaping @MainActor () -> AsyncThrowingStream<LibraryAnswerEvent, any Error>
+    ) -> Begun? {
+        let turn = Turn(question: text, scopeName: String(localized: "Selected Text"), isAboutSelection: true)
+        let asked = key()
+        var session: LibraryQuestionSession?
+        if let app, Self.remembers(answerOf: asked.model, askedNext: app.resolvedLanguageModelChoice(for: .libraryQuestions)) {
+            session = currentSession(app)
+        }
+        let question = Question(shown: text, text: text, isTyped: false)
+        return begin(question, as: turn, keptIn: session, under: asked, keyNow: key, events: events).map { (turn.id, $0) }
+    }
+
+    /// The next question sends the answers before it along, so one about selected text stays out unless the model asked next is on this Mac or wrote it.
+    static func remembers(answerOf model: LanguageModelProviderChoice, askedNext next: LanguageModelProviderChoice) -> Bool {
+        !next.isRemote || next == model
+    }
+
+    /// Returns once no answer is on its way, so a question asked by voice cuts none off.
+    func settled() async {
+        while let arriving {
+            await arriving.work?.value
+            if self.arriving === arriving { return }
+        }
+    }
+
     private func send(_ question: Question) {
         guard let app else { return }
         let turn = Turn(question: question.shown, scope: scope, scopeName: app.askScopeName(scope))
@@ -149,16 +198,25 @@ final class AskLibraryModel {
         _ question: Question, as turn: Turn? = nil, in session: LibraryQuestionSession, scope: LibraryQuestionScope,
         under key: ChatSessionKey? = nil
     ) -> Task<Void, Never>? {
+        begin(question, as: turn ?? Turn(question: question.shown), keptIn: session, under: key) {
+            session.stream(question.text, reading: question.reading, in: scope)
+        }
+    }
+
+    private func begin(
+        _ question: Question, as turn: Turn, keptIn session: LibraryQuestionSession?, under key: ChatSessionKey?,
+        keyNow: (@MainActor () -> ChatSessionKey)? = nil,
+        events: @escaping @MainActor () -> AsyncThrowingStream<LibraryAnswerEvent, any Error>
+    ) -> Task<Void, Never>? {
         guard arriving == nil else { return nil }
-        if let last = turns.last, last.failure != nil, last.question == question.shown { turns.removeLast() }
-        let turn = turn ?? Turn(question: question.shown)
+        if let last = turns.last, last.failure != nil, last.question == turn.question { turns.removeLast() }
         turns.append(turn)
-        let arriving = Arriving(turnID: turn.id, question: question, session: session, key: key)
+        let arriving = Arriving(turnID: turn.id, question: question, session: session, key: key, keyNow: keyNow)
         self.arriving = arriving
         let work = Task { [weak self, keepingStopped] in
             await keepingStopped?.value
             do {
-                for try await event in session.stream(question.text, reading: question.reading, in: scope) {
+                for try await event in events() {
                     guard !Task.isCancelled else { return }
                     switch event {
                     case .began(let passages, let readPartsOf):
@@ -169,6 +227,7 @@ final class AskLibraryModel {
                         arriving.live.append(delta, replyID: turn.id)
                     case .completed(let answer):
                         self?.land(arriving, .success(answer))
+                        if turn.isAboutSelection, !answer.text.isEmpty { await session?.keepStopped(answer) }
                     }
                 }
             } catch {

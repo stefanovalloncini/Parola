@@ -2,7 +2,7 @@ import Foundation
 import ParolaCore
 import ParolaDictation
 
-/// Gets the clean-up's model ready while the person speaks, so a take waits for the answer and not for a load.
+/// Gets the model a take is for ready while the person speaks, so a take waits for the answer and not for a load.
 @MainActor
 enum DictationCleanupWarmUp {
     /// For a take in `styleID`, once its app is known.
@@ -12,8 +12,10 @@ enum DictationCleanupWarmUp {
     }
 
     /// Only for a model on this Mac that fits in memory beside the speech model.
-    static func start(_ instructions: String = LanguageModelFactory.defaultInstructions, on model: AppModel) {
-        let choice = model.resolvedLanguageModelChoice(for: .dictationCleanup)
+    static func start(
+        _ instructions: String = LanguageModelFactory.defaultInstructions, for task: LanguageModelTask = .dictationCleanup, on model: AppModel
+    ) {
+        let choice = model.resolvedLanguageModelChoice(for: task)
         guard !choice.isRemote, model.activeSideEffects.contains(.dictationHotkey) else { return }
         let speechModel = ModelCatalog.dictationModel(picked: model.dictationPickedModel, language: model.dictationBaseLanguage()).model
         let residency = model.modelResidency

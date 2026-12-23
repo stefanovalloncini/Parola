@@ -16,6 +16,7 @@ extension ParolaAutomationServer {
                             "dictation.start",
                             "dictation.stop",
                             "dictation.toggle",
+                            "question.start",
                             "mic.start",
                             "mic.stop",
                             "mic.toggle",
@@ -40,6 +41,9 @@ extension ParolaAutomationServer {
                         } else {
                             ctx.model.startDictationFromIntent()
                         }
+                    case "question.start":
+                        try ctx.require(.ai)
+                        ctx.model.startDictationFromIntent(.question)
                     case "mic.start":
                         if !micTakeRunning { ctx.model.toggleMicRecording() }
                     case "mic.toggle":
