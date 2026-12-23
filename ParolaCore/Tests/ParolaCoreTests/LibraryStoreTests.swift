@@ -1447,6 +1447,49 @@ struct LibraryStoreTests {
             let start = text.index(text.startIndex, offsetBy: boundary.textOffset)
             #expect(text[start...].hasPrefix(trimmed))
         }
+
+        let mixed = chinese(["今天天气很好。", "我们走吧", "OK", "明天见"])
+        #expect(LibraryStore.segmentBoundaries(for: mixed).map(\.textOffset) == [0, 7, 12, 15])
+        #expect(mixed.text == "今天天气很好。我们走吧 OK 明天见")
+    }
+
+    private func chinese(_ lines: [String]) -> Transcript {
+        Transcript(
+            segments: lines.enumerated().map { TranscriptSegment(id: $0.offset, start: Double($0.offset) * 10, end: Double($0.offset) * 10 + 9, text: $0.element) },
+            language: "zh", modelName: "tiny"
+        )
+    }
+
+    /// An entry indexed before the lines joined without a space keeps its text and its places until it changes.
+    @Test("a hit in Chinese opens its own line and keeps the words around it, in an entry indexed with a space between lines too")
+    func chineseHitsKeepTheirLine() async throws {
+        let indexDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("parola-chinese-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: indexDirectory) }
+        let index = LibrarySearchIndex(indexDirectory: indexDirectory)
+        let lines = Array(repeating: "今天我们讨论了新的预算和计划。", count: 8) + ["大家都同意下个月开始实施这个项目", "会议到此结束，谢谢大家参加。"]
+        let transcript = chinese(lines)
+        await index.index(
+            id: "now", title: "A", text: transcript.text, boundaries: LibraryStore.segmentBoundaries(for: transcript), createdAt: Date()
+        )
+        var offset = 0
+        let spaced = lines.enumerated().map { position, line in
+            defer { offset += line.count + 1 }
+            return LibrarySearchIndex.SegmentBoundary(textOffset: offset, seconds: Double(position) * 10)
+        }
+        await index.index(id: "before", title: "B", text: lines.joined(separator: " "), boundaries: spaced, createdAt: Date())
+
+        let hits = await index.hits(for: ["now", "before"], query: LibrarySearchQuery("项目"), limit: nil)
+        for id in ["now", "before"] {
+            let hit = try #require(hits[id]?.hits.first)
+            #expect(hit.segmentIndex == 8)
+            #expect(hit.seconds == 80)
+            #expect(hit.snippet == "大家都同意下个月开始实施这个项目")
+        }
+        for match in await index.search("项目") {
+            #expect(match.firstHit?.segmentIndex == 8)
+            #expect(match.snippet.count > 50, "\(match.snippet)")
+        }
     }
 
     /// The silent segment never reaches the app, so the hit after it is index 1, not 2.

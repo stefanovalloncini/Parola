@@ -52,10 +52,7 @@ public enum StreamingText {
         guard maxChars > 0 else { return "" }
         guard let cutStart = text.index(text.endIndex, offsetBy: -maxChars, limitedBy: text.startIndex),
               cutStart > text.startIndex else { return text }
-        var start = cutStart
-        while start < text.endIndex, isInsideWord(start, of: text) {
-            start = text.index(after: start)
-        }
+        var start = ScriptSpacing.firstCut(in: text, from: cutStart, before: text.endIndex) ?? cutStart
         while start < text.endIndex, text[start].isWhitespace {
             start = text.index(after: start)
         }
@@ -63,8 +60,15 @@ public enum StreamingText {
         return String(text[start...])
     }
 
-    private static func isInsideWord(_ index: String.Index, of text: String) -> Bool {
-        let before = text[text.index(before: index)], after = text[index]
-        return !before.isWhitespace && !after.isWhitespace && !ScriptSpacing.separator(between: String(before), and: String(after)).isEmpty
+    /// The opening `maxChars` of `text`, drawn back to the last whole word that fits, with no space after it.
+    public static func head(of text: String, maxChars: Int) -> String {
+        guard maxChars > 0 else { return "" }
+        guard let cutEnd = text.index(text.startIndex, offsetBy: maxChars, limitedBy: text.endIndex),
+              cutEnd < text.endIndex else { return text }
+        var end = ScriptSpacing.lastCut(in: text, from: cutEnd, after: text.startIndex) ?? cutEnd
+        while end > text.startIndex, text[text.index(before: end)].isWhitespace {
+            end = text.index(before: end)
+        }
+        return String(text[..<end])
     }
 }

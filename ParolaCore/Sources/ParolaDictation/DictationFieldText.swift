@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 /// The text on either side of the cursor in the field a dictation goes into. A selection sits between the two and is left out, since the dictation replaces it.
 public struct DictationFieldText: Sendable, Hashable {
@@ -36,26 +37,10 @@ public struct DictationFieldText: Sendable, Hashable {
             if composed.location != end { end = composed.location + composed.length }
         }
         let field = DictationFieldText(
-            before: tail(of: text.substring(to: start), limit: beforeLimit),
-            after: head(of: text.substring(from: end), limit: afterLimit)
+            before: StreamingText.tail(of: text.substring(to: start), maxChars: beforeLimit),
+            after: StreamingText.head(of: text.substring(from: end), maxChars: afterLimit)
         )
         return field.isBlank ? nil : field
-    }
-
-    private static func tail(of text: String, limit: Int) -> String {
-        guard text.count > limit else { return text }
-        let kept = text.suffix(limit)
-        if text.dropLast(limit).last?.isWhitespace == true { return String(kept) }
-        guard let space = kept.firstIndex(where: \.isWhitespace) else { return String(kept) }
-        return String(kept[kept.index(after: space)...])
-    }
-
-    private static func head(of text: String, limit: Int) -> String {
-        guard text.count > limit else { return text }
-        let kept = text.prefix(limit)
-        if text.dropFirst(limit).first?.isWhitespace == true { return String(kept) }
-        guard let space = kept.lastIndex(where: \.isWhitespace) else { return String(kept) }
-        return String(kept[..<space])
     }
 
     /// Names and rare words for the speech model's prompt: capitalised words that don't open a sentence, and words with a digit or an inner capital. Nearest the cursor first, each once.

@@ -332,8 +332,8 @@ public enum SpeakerNameCheck {
         let side = longestQuote / 2
         let start = text.index(name.lowerBound, offsetBy: -side, limitedBy: lower) ?? lower
         let end = text.index(name.upperBound, offsetBy: side, limitedBy: upper) ?? upper
-        let wordStart = start == lower ? start : (text[start..<name.lowerBound].firstIndex(where: \.isWhitespace) ?? start)
-        let wordEnd = end == upper ? end : (text[name.upperBound..<end].lastIndex(where: \.isWhitespace) ?? end)
+        let wordStart = start == lower ? start : (ScriptSpacing.firstCut(in: text, from: start, before: name.lowerBound) ?? start)
+        let wordEnd = end == upper ? end : (ScriptSpacing.lastCut(in: text, from: end, after: name.upperBound) ?? end)
         let middle = text[wordStart..<wordEnd].trimmingCharacters(in: .whitespacesAndNewlines)
         return (wordStart > lower ? "… " : "") + middle + (wordEnd < upper ? " …" : "")
     }

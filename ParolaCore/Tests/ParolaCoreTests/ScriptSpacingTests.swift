@@ -11,14 +11,11 @@ struct ScriptSpacingTests {
         )
     }
 
-    @Test("scripts without spaces join without one, and any other neighbour keeps it")
+    @Test("Chinese and Japanese join without a space, and any other neighbour keeps it")
     func joinsByScript() {
         #expect(ScriptSpacing.joined(["今天天气很好。", "", "我们走吧"]) == "今天天气很好。我们走吧")
         #expect(ScriptSpacing.joined(["今日は", "「いい」", "天気!", "です"]) == "今日は「いい」天気!です")
-        #expect(ScriptSpacing.joined(["สวัสดี", "ครับ"]) == "สวัสดีครับ")
-        #expect(ScriptSpacing.joined(["ສະບາຍດີ", "ຂອບໃຈ"]) == "ສະບາຍດີຂອບໃຈ")
-        #expect(ScriptSpacing.joined(["សួស្តី", "អរគុណ"]) == "សួស្តីអរគុណ")
-        #expect(ScriptSpacing.joined(["မင်္ဂလာပါ", "ကျေးဇူး"]) == "မင်္ဂလာပါကျေးဇူး")
+        #expect(ScriptSpacing.joined(["สวัสดีครับ", "ขอบคุณ"]) == "สวัสดีครับ ขอบคุณ")
         #expect(ScriptSpacing.joined(["我们用", "Swift", "写代码"]) == "我们用 Swift 写代码")
         #expect(ScriptSpacing.joined(["Hello.", "\"World\""]) == "Hello. \"World\"")
         #expect(ScriptSpacing.joined(["안녕하세요", "반갑습니다"]) == "안녕하세요 반갑습니다")
@@ -33,6 +30,16 @@ struct ScriptSpacingTests {
         #expect(!chinese.textHasAtLeast(characters: chinese.text.count + 1))
         #expect(try TranscriptTextStats.compute(segments: chinese.segments).charCount == chinese.text.count)
         #expect(ExportPieces.split(chinese.segments, translation: [:], byWord: false).segments.map(\.text) == ["今天 天气很好。", "OK 我们走吧"])
+    }
+
+    @Test("one stray space doesn't shorten a cut through Chinese, and a mark stays with its word")
+    func cutsThroughChinese() {
+        let text = String(repeating: "我们", count: 20) + " " + String(repeating: "天气", count: 20)
+        #expect(StreamingText.tail(of: text, maxChars: 60).count == 60)
+        #expect(StreamingText.head(of: text, maxChars: 60).count == 60)
+        #expect(LibrarySearchIndex.excerpt(from: text, maxLength: 60)?.count == 61)
+        #expect(StreamingText.head(of: "今天天气很好。我们", maxChars: 6) == "今天天气很")
+        #expect(StreamingText.head(of: "say hello world", maxChars: 11) == "say hello")
     }
 
     @Test("the live tail of a script without spaces is as long as asked")
