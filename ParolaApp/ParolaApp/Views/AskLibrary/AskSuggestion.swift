@@ -13,15 +13,17 @@ struct AskSuggestion: Identifiable, Equatable {
 
     /// With the whole library in scope: the last meeting, someone heard more than once, the folder filed into last. General questions fill up to three.
     static func make(
-        entries: [LibraryEntry], people: [Person], folders: LibraryFolderTree, scope: AskLibraryModel.ScopeChoice, bundle: Bundle = .main
+        entries: [LibraryEntry], people: [Person], folders: LibraryFolderTree, scope: AskLibraryModel.ScopeChoice,
+        showsAITitle: Bool, bundle: Bundle = .main
     ) -> [AskSuggestion] {
         let spoken = entries.filter { !AppModel.hasNoWords($0) }.sorted { $0.createdAt > $1.createdAt }
         guard !spoken.isEmpty else { return [] }
         var found: [AskSuggestion] = []
         if scope == .all {
             if let meeting = spoken.first(where: { $0.category == .meeting }) {
+                let title = LibraryEntryDisplay.listTitle(for: meeting, showsAITitle: showsAITitle)
                 found.append(AskSuggestion(
-                    question: String(localized: "What was decided in “\(meeting.title)”?", bundle: bundle),
+                    question: String(localized: "What was decided in “\(title)”?", bundle: bundle),
                     scope: .entries([meeting.id]), symbol: "person.2.wave.2"
                 ))
             }

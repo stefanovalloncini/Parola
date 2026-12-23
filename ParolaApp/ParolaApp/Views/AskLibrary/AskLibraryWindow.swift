@@ -47,6 +47,8 @@ struct AskLibraryWindow: View {
             fieldFocused = true
         }
         .onChange(of: model.libraryVersion) { _, _ in ask.refreshSuggestions() }
+        .onChange(of: model.libraryFolders) { _, _ in ask.refreshSuggestions() }
+        .onChange(of: model.peopleController.people) { _, _ in ask.refreshSuggestions() }
         .onChange(of: fieldHasKeyboard, initial: true) { _, has in ask.composerHasKeyboard = has }
         .onDisappear { ask.composerHasKeyboard = false }
         .focusedSceneValue(\.focusChatComposer, focusAction)
@@ -101,7 +103,11 @@ struct AskLibraryWindow: View {
                     .foregroundStyle(DS.Color.secondaryText)
                     .accessibilityHidden(true)
                 if model.libraryLoaded, ask.suggestions.isEmpty {
-                    heading("No recordings yet", Text("Record something or open a file. Then ask about it here."))
+                    if model.libraryEntries.isEmpty {
+                        heading("No recordings yet", Text("Record something or open a file. Then ask about it here."))
+                    } else {
+                        heading("Nothing to ask about yet", Text("None of your recordings has a transcript with words. Transcribe one or open a file."))
+                    }
                     Button("Open Files…") { model.presentOpenPanel() }
                         .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
                         .axLeaf("Button.OpenFiles")
@@ -226,7 +232,7 @@ struct AskLibraryWindow: View {
         }
         let name = model.aiService(for: choice)?.name ?? model.languageModelLabel(for: choice)
         guard choice.isRemote else { return String(localized: "Answers come from \(name).") }
-        return String(localized: "Answers come from \(name). The passages each question finds are sent to it.")
+        return String(localized: "Answers come from \(name). Passages from the recordings each question reads are sent to it.")
     }
 
     // MARK: - No model to ask
@@ -239,7 +245,7 @@ struct AskLibraryWindow: View {
                 .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
                 .axLeaf("Button.UseService")
             if service.choice.isRemote {
-                Text("The passages each question finds are sent to \(service.name).")
+                Text("Passages from the recordings each question reads are sent to \(service.name).")
             } else {
                 Text("\(service.name) answers instead of Apple Intelligence.")
             }

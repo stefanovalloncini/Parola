@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import ParolaCore
 
@@ -72,6 +73,9 @@ struct LibraryQuestionTests {
         #expect(answer.citations[0].segmentID == 10)
         #expect(answer.citations[0].start == 0)
         #expect(answer.citations[1].start == 0)
+        let retranscribed = [TranscriptSegment(id: 8, start: 0, end: 9, text: "x"), TranscriptSegment(id: 10, start: 40, end: 50, text: "y")]
+        #expect(answer.citations[0].line(in: retranscribed)?.id == 8)
+        #expect(answer.citations[0].line(in: documents[0].segments)?.id == 10)
         #expect(LibraryPassages.citedNumbers(in: "x [3] y [1; 4] z [a] [12]") == [3, 1, 4, 12])
     }
 
@@ -208,7 +212,7 @@ struct LibraryQuestionTests {
         var completed: LibraryAnswer?
         for try await event in again.stream("What is the budget?") {
             switch event {
-            case .began(let from):
+            case .began(let from, _):
                 passages.append(from)
                 words = ""
             case .delta(let delta): words += delta
@@ -220,6 +224,54 @@ struct LibraryQuestionTests {
         #expect(completed?.text == "Ten [1].")
         #expect(completed?.passages == passages.last)
         #expect(await again.answers.map(\.text) == ["Ten [1]."])
+    }
+
+    @Test("a folder question reads the folders as they are when it is asked")
+    func foldersAreReadPerQuestion() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("parola-ask-folders-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = LibraryStore(libraryURL: url, extraIndexer: nil)
+        let clients = LibraryFolder(name: "Clients")
+        let inside = LibraryFolder(name: "Acme", parentID: clients.id)
+        let outside = LibraryFolder(id: inside.id, name: "Acme")
+        let transcript = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 5, text: "the budget is ten")], language: "en", modelName: "stub")
+        let entry = try await store.add(transcript: transcript, audioSource: nil, title: "Planning", folderID: inside.id)
+        let tree = OSAllocatedUnfairLock(initialState: LibraryFolderTree(folders: [clients, inside]))
+        let model = MockLanguageModel(scriptedResponses: ["Ten [1].", "Ten [1]."])
+        let session = LibraryQuestionSession(
+            scope: .folder(clients.id), source: LibraryStoreQuestionSource(store: store) { tree.withLock { $0 } }, budget: budget,
+            makeModel: { _ in model }
+        )
+
+        #expect(try await session.ask("What is the budget?").citations.map(\.entryID) == [entry.id])
+        tree.withLock { $0 = LibraryFolderTree(folders: [clients, outside]) }
+        #expect(try await session.ask("What is the budget?").foundNothing)
+        #expect(await model.receivedHistories.count == 1)
+        await store.flush()
+    }
+
+    @Test("a long recording read in parts is read from start to end, and the answer says so")
+    func longRecordingIsReadThroughout() async throws {
+        let long = Self.document("a", (0..<600).map { "line \($0) of a long meeting about many things" })
+        let model = MockLanguageModel(scriptedResponses: ["It went on [1].", "Short [1]."])
+        let session = LibraryQuestionSession(
+            scope: .entries(["a"]), source: FakeSource(documents: [long], scoped: ["a"]), budget: budget, makeModel: { _ in model }
+        )
+        let answer = try await session.run(Prompt(name: "Bullets", instructions: "Write bullet points."))
+        let numbers = answer.passages.map { ($0.segmentID - 10) / 6 }
+        #expect(numbers.first == 0)
+        #expect(numbers.last == 99)
+        #expect(numbers.contains { (40..<60).contains($0) })
+        #expect(numbers == numbers.sorted())
+        #expect(answer.readPartsOf == 1)
+        #expect(LibraryPassages.spread(9).sorted() == Array(0..<9))
+
+        let short = LibraryQuestionSession(
+            scope: .entries(["b"]), source: FakeSource(documents: [Self.document("b", ["one line"])], scoped: ["b"]), budget: budget,
+            makeModel: { _ in model }
+        )
+        #expect(try await short.run(Prompt(name: "Bullets", instructions: "Write bullet points.")).readPartsOf == nil)
     }
 
     @Test("Catch Me Up keeps the newest lines that fit and says the start was left out")
