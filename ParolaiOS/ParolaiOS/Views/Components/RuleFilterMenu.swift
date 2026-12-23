@@ -58,4 +58,24 @@ enum RuleList {
             }
         )
     }
+
+    /// For an entry being added: it joins the list with its first content and leaves it when emptied again.
+    static func binding<Rule: Identifiable & Sendable>(
+        adding draft: Binding<Rule>, to rules: Binding<[Rule]>, isBlank: @escaping @Sendable (Rule) -> Bool
+    ) -> Binding<Rule> {
+        Binding(
+            get: { rules.wrappedValue.first { $0.id == draft.wrappedValue.id } ?? draft.wrappedValue },
+            set: { changed in
+                draft.wrappedValue = changed
+                let index = rules.wrappedValue.firstIndex { $0.id == changed.id }
+                if isBlank(changed) {
+                    if let index { rules.wrappedValue.remove(at: index) }
+                } else if let index {
+                    rules.wrappedValue[index] = changed
+                } else {
+                    rules.wrappedValue.append(changed)
+                }
+            }
+        )
+    }
 }

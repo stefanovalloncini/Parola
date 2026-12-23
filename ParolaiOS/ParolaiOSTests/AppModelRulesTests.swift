@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Parola
 import ParolaCore
@@ -379,6 +380,38 @@ struct AppModelRulesTests {
         try await Task.sleep(for: .milliseconds(200))
         let exportsDir = model.exportsURL
         #expect(FileManager.default.fileExists(atPath: exportsDir.path) == false)
+    }
+}
+
+@Suite("Adding to a list of rules")
+@MainActor
+struct RuleListAddingTests {
+    @Test("an entry being added joins the list with its first content, once, and leaves it when emptied")
+    func joinsAndLeaves() {
+        let kept = IgnoredSegmentRule(pattern: "uh")
+        let page = Page(rules: [kept])
+        let entry = RuleList.binding(
+            adding: Bindable(page).draft, to: Bindable(page).rules, isBlank: { $0.pattern.isEmpty }
+        )
+
+        entry.wrappedValue.enabled = false
+        #expect(page.rules == [kept])
+
+        entry.wrappedValue.pattern = "h"
+        entry.wrappedValue.pattern = "hm"
+        #expect(page.rules.map(\.pattern) == ["uh", "hm"])
+
+        entry.wrappedValue.pattern = ""
+        #expect(page.rules == [kept])
+    }
+
+    @MainActor
+    @Observable
+    final class Page {
+        var rules: [IgnoredSegmentRule]
+        var draft = IgnoredSegmentRule(pattern: "")
+
+        init(rules: [IgnoredSegmentRule]) { self.rules = rules }
     }
 }
 
