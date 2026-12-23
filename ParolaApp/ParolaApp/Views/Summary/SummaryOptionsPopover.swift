@@ -9,15 +9,24 @@ struct SummaryOptionsPopover: View {
         @Bindable var settings = model.settings
         Form {
             Section {
+                stylePicker(selection: $settings.summaryOptions.style)
+            } footer: {
+                if let note = styleNote(settings.summaryOptions.style) { Text(note) }
+            }
+            Section {
                 toggle("Include timestamps", isOn: $settings.summaryOptions.includeTimestamps, leaf: "Summary.Toggle.IncludeTimestamps")
-                toggle("Include speakers", isOn: $settings.summaryOptions.includeSpeakers, leaf: "Summary.Toggle.IncludeSpeakers")
+                toggle("Include speakers", isOn: hasOwnLayout ? .constant(true) : $settings.summaryOptions.includeSpeakers, leaf: "Summary.Toggle.IncludeSpeakers")
+                    .disabled(hasOwnLayout)
                 toggle("Summarize automatically", isOn: $settings.autostartSummary, leaf: "Summary.Toggle.Autostart")
             }
             Section {
                 toggle("Organize into sections", isOn: $settings.summaryOptions.sections, leaf: "Summary.Toggle.Sections")
+                    .disabled(hasOwnLayout)
                 toggle("Bullet points", isOn: $settings.summaryOptions.bulletPoints, leaf: "Summary.Toggle.BulletPoints")
+                    .disabled(hasOwnLayout)
                 toggle("Action items", isOn: $settings.summaryOptions.actionItems, leaf: "Summary.Toggle.ActionItems")
                 toggle("Key points only", isOn: $settings.summaryOptions.keyPointsOnly, leaf: "Summary.Toggle.KeyPointsOnly")
+                    .disabled(hasOwnLayout)
             }
             Section {
                 languagePicker(selection: $settings.summaryOptions.outputLanguage)
@@ -32,6 +41,27 @@ struct SummaryOptionsPopover: View {
         .fixedSize(horizontal: false, vertical: true)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .modifier(PopoverEscape())
+    }
+
+    /// Meeting always reads who speaks and writes the same sections, so the switches for those say nothing about it.
+    private var hasOwnLayout: Bool { model.settings.summaryOptions.style == .meeting }
+
+    private func stylePicker(selection: Binding<SummaryOptions.Style>) -> some View {
+        Picker("Style", selection: selection) {
+            Text("Standard").tag(SummaryOptions.Style.standard)
+            Text("Meeting").tag(SummaryOptions.Style.meeting)
+            Text("Automatic").tag(SummaryOptions.Style.automatic)
+        }
+        .pickerStyle(.menu)
+        .axLeaf("Summary.Picker.Style")
+    }
+
+    private func styleNote(_ style: SummaryOptions.Style) -> LocalizedStringKey? {
+        switch style {
+        case .standard: nil
+        case .meeting: "Decisions, open points, and who does what by when."
+        case .automatic: "Meeting for recorded meetings with two or more people, Standard for the rest."
+        }
     }
 
     private func toggle(_ title: LocalizedStringKey, isOn: Binding<Bool>, leaf: String) -> some View {

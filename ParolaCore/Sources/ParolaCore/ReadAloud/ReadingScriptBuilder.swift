@@ -142,7 +142,7 @@ public enum ReadingScriptBuilder {
         return steps
     }
 
-    private static func hasSeveralSpeakers(_ segments: [TranscriptSegment]) -> Bool {
+    static func hasSeveralSpeakers(_ segments: [TranscriptSegment]) -> Bool {
         var first: String?
         for segment in segments where hasText(segment) {
             guard let label = speakerLabel(segment) else { continue }

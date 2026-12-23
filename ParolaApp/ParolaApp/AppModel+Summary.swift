@@ -27,7 +27,11 @@ extension AppModel {
         return aiJobs.start(
             .summary,
             for: entryID,
-            work: { try await summarise(transcript, options) },
+            work: { [library] in
+                // Asked of the library itself: a take that just landed isn't in the shown list yet.
+                let category = options.style == .automatic ? await library.list().first { $0.id == entryID }?.category : nil
+                return try await summarise(transcript, options.settled(for: transcript, recordedAs: category))
+            },
             land: { [weak self] summary, entryID in
                 await self?.landSummary(summary, for: entryID, askedAt: artifacts)
             },

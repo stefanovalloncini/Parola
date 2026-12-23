@@ -54,12 +54,12 @@ public actor SummaryService {
             return try await summariseStructured(transcript, options: options)
         }
         #endif
-        return try await summariseText(transcript, options: SummaryService.namingLanguage(options, of: transcript))
+        return try await summariseText(transcript, options: options)
     }
 
     public func summarise(_ transcript: Transcript, model: any LanguageModel) async throws -> Summary {
         try features.require(.ai)
-        return try await summarise(transcript, model: model, options: SummaryService.namingLanguage(.default, of: transcript))
+        return try await summariseText(transcript, options: .default) { _ in model }
     }
 
     /// The text path names the language the transcript is written in when no output language was picked: a small
@@ -72,54 +72,51 @@ public actor SummaryService {
         return named
     }
 
-    private func summarise(_ transcript: Transcript, model: any LanguageModel, options: SummaryOptions) async throws -> Summary {
-        try await summarise(transcript, options: options, instructions: SummaryService.textInstructions(for: options)) { prompt in
-            do {
-                return SummaryService.parse(try await model.respond(to: prompt))
-            } catch {
-                ParolaLog.error(.ai, "summary model failed", [.error: .error(error)])
-                throw FailureReason.modelError(error)
-            }
-        }
+    /// How a path puts its two questions: about a stretch of the transcript, and about the notes of a meeting's parts.
+    private struct Asks: Sendable {
+        let instructions: String
+        let part: @Sendable (String) async throws -> SummaryDraft
+        let outcome: @Sendable (String) async throws -> MeetingOutcome
     }
 
-    private func summarise(
-        _ transcript: Transcript,
-        options: SummaryOptions,
-        instructions: String,
-        respond: @Sendable (String) async throws -> Summary
-    ) async throws -> Summary {
-        var summary = try await summariseInWindows(transcript, options: options, instructions: instructions, respond: respond)
+    private func summarise(_ transcript: Transcript, options: SummaryOptions, asks: Asks) async throws -> Summary {
+        var (draft, leftOut) = try await draftInWindows(transcript, options: options, asks: asks)
         // A model can write action items it was told to leave out, so the option decides on every path.
-        if !options.actionItems { summary.actionItems = [] }
+        if !options.actionItems { draft.actionItems = [] }
+        if SummaryService.isBrief(transcript) { draft.chapters = [] }
+        draft.chapters.sort { $0.start < $1.start }
         if let end = transcript.segments.map(\.end).max() {
-            summary.chapters.removeAll { $0.start > end }
+            draft.chapters.removeAll { $0.start > end }
         }
-        return summary
+        return Summary(
+            text: options.style == .meeting ? MeetingSummary.text(of: draft, language: options.outputLanguage) : draft.text,
+            chapters: draft.chapters,
+            actionItems: draft.actionItems,
+            leftOut: leftOut
+        )
     }
 
-    private func summariseInWindows(
+    private func draftInWindows(
         _ transcript: Transcript,
         options: SummaryOptions,
-        instructions: String,
-        respond: @Sendable (String) async throws -> Summary
-    ) async throws -> Summary {
-        let windows = await SummaryService.windows(for: transcript, budget: budget, instructions: instructions, options: options)
+        asks: Asks
+    ) async throws -> (draft: SummaryDraft, leftOut: [Range<Double>]) {
+        let windows = await SummaryService.windows(for: transcript, budget: budget, instructions: asks.instructions, options: options)
         let pieces = windows.count > 1 ? windows.map(\.transcript) : [transcript]
         let parts = TranscriptWindows.parts(of: windows, in: transcript)
-        var summaries: [Summary] = []
+        var drafts: [SummaryDraft] = []
         var leftOut: [Range<Double>] = []
         var refusal: (any Error)?
         for (index, piece) in pieces.enumerated() {
             let part = pieces.count > 1 ? parts[index] : nil
             do {
-                summaries.append(try await SummaryService.asking(respond, SummaryService.buildPrompt(for: piece, options: options, part: part)))
+                drafts.append(try await SummaryService.asking(asks.part, SummaryService.buildPrompt(for: piece, options: options, part: part)))
             } catch where SummaryService.isRefusal(error) {
                 refusal = error
                 // Half of a refused part usually holds nothing the model minds.
                 for half in SummaryService.halves(of: piece) {
                     do {
-                        summaries.append(try await SummaryService.asking(respond, SummaryService.buildPrompt(for: half, options: options, part: part)))
+                        drafts.append(try await SummaryService.asking(asks.part, SummaryService.buildPrompt(for: half, options: options, part: part)))
                     } catch where SummaryService.isRefusal(error) {
                         if let start = half.segments.first?.start, let end = half.segments.map(\.end).max(), end > start {
                             leftOut.append(start..<end)
@@ -128,32 +125,28 @@ public actor SummaryService {
                 }
             }
         }
-        if let refusal, summaries.isEmpty { throw refusal }
-        if summaries.count == 1 {
-            summaries[0].leftOut = leftOut
-            return summaries[0]
-        }
-        let reduced: Summary
+        if let refusal, drafts.isEmpty { throw refusal }
+        if drafts.count == 1 { return (drafts[0], leftOut) }
+        var whole: SummaryDraft
         do {
-            reduced = try await reduce(summaries.map(\.text), instructions: instructions) { try await SummaryService.asking(respond, $0) }
+            whole = options.style == .meeting ? try await joinNotes(drafts, asks: asks) : try await reduce(drafts, asks: asks)
         } catch where SummaryService.isRefusal(error) {
-            reduced = Summary(text: summaries.map(\.text).joined(separator: "\n\n"))
+            whole = SummaryDraft(text: drafts.map(\.text).joined(separator: "\n\n"))
         }
-        return Summary(
-            text: reduced.text,
-            chapters: SummaryService.thinChapters(
-                SummaryService.mergeChapters(summaries.flatMap(\.chapters)),
-                end: transcript.segments.map(\.end).max() ?? 0
-            ),
-            actionItems: SummaryService.mergeActionItems(summaries.flatMap(\.actionItems) + reduced.actionItems),
-            leftOut: leftOut
+        whole.chapters = SummaryService.thinChapters(
+            SummaryService.mergeChapters(drafts.flatMap(\.chapters)),
+            end: transcript.segments.map(\.end).max() ?? 0
         )
+        if options.style != .meeting {
+            whole.actionItems = SummaryService.mergeActionItems(drafts.flatMap(\.actionItems) + whole.actionItems)
+        }
+        return (whole, leftOut)
     }
 
     /// Apple's model can refuse a part and answer the same one a moment later, so a refusal counts once it is given this often.
     static let refusalsTaken = 2
 
-    private static func asking(_ respond: @Sendable (String) async throws -> Summary, _ prompt: String) async throws -> Summary {
+    private static func asking<Reply>(_ respond: @Sendable (String) async throws -> Reply, _ prompt: String) async throws -> Reply {
         for attempt in 1..<refusalsTaken {
             do {
                 return try await respond(prompt)
@@ -181,61 +174,161 @@ public actor SummaryService {
     }
 
     /// One reduce call when the parts fit together, otherwise each half is reduced first.
-    private func reduce(
-        _ texts: [String],
-        instructions: String,
-        respond: @Sendable (String) async throws -> Summary
-    ) async throws -> Summary {
-        let prompt = SummaryService.buildReducePrompt(texts)
-        let limit = await TranscriptWindows.inputLimit(budget: budget, instructions: instructions, answer: .brief)
-        guard texts.count > 2, !(await budget.fits(prompt, within: limit)) else {
-            return try await respond(prompt)
+    private func reduce(_ drafts: [SummaryDraft], asks: Asks) async throws -> SummaryDraft {
+        let prompt = SummaryService.buildReducePrompt(drafts.map(\.text))
+        let limit = await TranscriptWindows.inputLimit(budget: budget, instructions: asks.instructions, answer: .brief)
+        guard drafts.count > 2, !(await budget.fits(prompt, within: limit)) else {
+            return try await SummaryService.asking(asks.part, prompt)
         }
-        let middle = texts.count / 2
-        let head = try await reduce(Array(texts[..<middle]), instructions: instructions, respond: respond)
-        let tail = try await reduce(Array(texts[middle...]), instructions: instructions, respond: respond)
-        let joined = try await respond(SummaryService.buildReducePrompt([head.text, tail.text]))
-        return Summary(
+        let middle = drafts.count / 2
+        let head = try await reduce(Array(drafts[..<middle]), asks: asks)
+        let tail = try await reduce(Array(drafts[middle...]), asks: asks)
+        let joined = try await SummaryService.asking(asks.part, SummaryService.buildReducePrompt([head.text, tail.text]))
+        return SummaryDraft(
             text: joined.text,
             actionItems: SummaryService.mergeActionItems(head.actionItems + tail.actionItems + joined.actionItems)
         )
     }
 
-    private func summariseText(_ transcript: Transcript, options: SummaryOptions) async throws -> Summary {
-        let instructions = SummaryService.textInstructions(for: options)
-        let model: any LanguageModel
-        if let makeModel {
-            model = try await makeModel(instructions)
-        } else {
-            model = try await LanguageModelFactory.makeOnDevice(instructions: instructions)
+    /// A meeting's parts put together. The model writes the opening lines and names the notes a later one overtakes; every other
+    /// decision, open point and action item stays as it was taken, with its owner and date.
+    private func joinNotes(_ drafts: [SummaryDraft], asks: Asks) async throws -> SummaryDraft {
+        let limit = await TranscriptWindows.inputLimit(budget: budget, instructions: asks.instructions, answer: .brief)
+        var prompt = MeetingSummary.outcomePrompt(drafts)
+        let fits = await budget.fits(prompt, within: limit)
+        if !fits, drafts.count > 2 {
+            let middle = drafts.count / 2
+            let head = try await joinNotes(Array(drafts[..<middle]), asks: asks)
+            let tail = try await joinNotes(Array(drafts[middle...]), asks: asks)
+            return try await joinNotes([head, tail], asks: asks)
         }
-        return try await summarise(transcript, model: model, options: options)
+        if !fits { prompt = MeetingSummary.outcomePrompt(drafts.map { SummaryDraft(text: $0.text) }) }
+        var outcome = MeetingOutcome(text: "")
+        do {
+            outcome = try await SummaryService.asking(asks.outcome, prompt)
+        } catch where SummaryService.isRefusal(error) {
+            ParolaLog.notice(.ai, "the notes of the meeting's parts were refused together, keeping them all", [.count: .int(drafts.count)])
+        }
+        if !fits { outcome.overtaken = [:] }
+        return MeetingSummary.joined(drafts, outcome: outcome)
+    }
+
+    private func summariseText(_ transcript: Transcript, options: SummaryOptions) async throws -> Summary {
+        try await summariseText(transcript, options: options) { [makeModel] instructions in
+            if let makeModel { return try await makeModel(instructions) }
+            return try await LanguageModelFactory.makeOnDevice(instructions: instructions)
+        }
+    }
+
+    private func summariseText(
+        _ transcript: Transcript,
+        options: SummaryOptions,
+        makeModel: @escaping @Sendable (String) async throws -> any LanguageModel
+    ) async throws -> Summary {
+        let options = SummaryService.namingLanguage(options, of: transcript).laidOut
+        let heard = options.style == .meeting ? MeetingSummary.Heard(transcript, notesIn: options.outputLanguage) : nil
+        let instructions = SummaryService.isBrief(transcript)
+            ? SummaryService.briefInstructions(for: options)
+            : SummaryService.textInstructions(for: options)
+        let outcomeInstructions = MeetingSummary.outcomeTextInstructions + SummaryService.optionSentences(for: options)
+            + SummaryService.headingReminder(for: options, headings: ["SUMMARY:", "OVERTAKEN:"])
+        let model = try await makeModel(instructions)
+        return try await summarise(transcript, options: options, asks: Asks(
+            instructions: instructions,
+            part: { SummaryService.parse(try await SummaryService.reply(of: model, to: $0), heard: heard) },
+            outcome: {
+                let model = try await makeModel(outcomeInstructions)
+                return MeetingSummary.parseOutcome(try await SummaryService.reply(of: model, to: $0))
+            }
+        ))
+    }
+
+    private static func reply(of model: any LanguageModel, to prompt: String) async throws -> String {
+        do {
+            return try await model.respond(to: prompt)
+        } catch {
+            ParolaLog.error(.ai, "summary model failed", [.error: .error(error)])
+            throw FailureReason.modelError(error)
+        }
     }
 
     #if canImport(FoundationModels)
     @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
     private func summariseStructured(_ transcript: Transcript, options: SummaryOptions) async throws -> Summary {
         try LanguageModelFactory.requireOnDevice()
-        let instructions = SummaryService.structuredInstructions(for: options)
-        return try await summarise(transcript, options: options, instructions: instructions) { prompt in
-            let session = LanguageModelSession(instructions: instructions)
-            do {
-                let response = try await session.respond(to: prompt, generating: GenerableSummary.self)
-                return response.content.toSummary()
-            } catch where LanguageModelFactory.isDeclined(error) {
-                ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
-                // It minds filling in a form more than writing: the same part asked for as plain text is often answered.
-                let plain = try? await LanguageModelSession(instructions: SummaryService.textInstructions(for: options)).respond(to: prompt).content
-                try Task.checkCancellation()
-                guard let plain, !CardMetadata.looksLikeRefusal(plain) else { throw FailureReason.modelError(error) }
-                return SummaryService.parse(plain)
-            } catch {
-                ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
-                throw FailureReason.modelError(error)
+        let brief = SummaryService.isBrief(transcript)
+        let meeting = options.style == .meeting
+        let options = brief || meeting ? SummaryService.namingLanguage(options, of: transcript).laidOut : options
+        let heard = meeting ? MeetingSummary.Heard(transcript, notesIn: options.outputLanguage) : nil
+        let inWords = brief ? SummaryService.briefInstructions(for: options) : SummaryService.textInstructions(for: options)
+        let instructions = SummaryService.structuredInstructions(for: options, brief: brief)
+        let outcomeInstructions = MeetingSummary.outcomeStructuredInstructions + SummaryService.optionSentences(for: options)
+        return try await summarise(transcript, options: options, asks: Asks(
+            instructions: instructions,
+            part: { prompt in
+                let session = LanguageModelSession(instructions: instructions)
+                do {
+                    if brief { return try await session.respond(to: prompt, generating: GenerableBriefSummary.self).content.draft }
+                    guard let heard else { return try await session.respond(to: prompt, generating: GenerableSummary.self).content.draft }
+                    return try await session.respond(to: prompt, generating: GenerableMeetingSummary.self).content.draft(heard: heard)
+                } catch where LanguageModelFactory.isDeclined(error) {
+                    ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
+                    // It minds filling in a form more than writing: the same part asked for as plain text is often answered.
+                    let plain = try? await LanguageModelSession(instructions: inWords).respond(to: prompt).content
+                    try Task.checkCancellation()
+                    guard let plain, !CardMetadata.looksLikeRefusal(plain) else { throw FailureReason.modelError(error) }
+                    return SummaryService.parse(plain, heard: heard)
+                } catch {
+                    ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
+                    throw FailureReason.modelError(error)
+                }
+            },
+            outcome: { prompt in
+                do {
+                    return try await LanguageModelSession(instructions: outcomeInstructions)
+                        .respond(to: prompt, generating: GenerableMeetingOutcome.self).content.outcome
+                } catch {
+                    ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
+                    throw FailureReason.modelError(error)
+                }
             }
-        }
+        ))
     }
     #endif
+
+    /// About twenty seconds of speech: a greeting, a sound check or one remark. It gets one sentence and no chapters.
+    static let briefTextBytes = 300
+
+    static func isBrief(_ transcript: Transcript) -> Bool {
+        var bytes = 0
+        for segment in transcript.segments {
+            bytes += segment.text.utf8.count
+            if bytes > briefTextBytes { return false }
+        }
+        return true
+    }
+
+    static func briefInstructions(for options: SummaryOptions) -> String {
+        var out = """
+        You summarise a very short recording. Respond with one factual sentence on what is said in it, in this form:
+
+        SUMMARY:
+        The sentence.
+        """
+        if options.actionItems {
+            out += """
+
+
+            Only when somebody in it says that something has to be done, add:
+
+            ACTION ITEMS:
+            One action per line starting with '- '.
+
+            A greeting or a sound check has no action items.
+            """
+        }
+        return out + optionSentences(for: options.withoutLayout) + headingReminder(for: options, headings: options.actionItems ? ["SUMMARY:", "ACTION ITEMS:"] : ["SUMMARY:"])
+    }
 
     static func line(for segment: TranscriptSegment, options: SummaryOptions) -> String? {
         let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -255,20 +348,33 @@ public actor SummaryService {
     }
 
     static func textInstructions(for options: SummaryOptions) -> String {
+        if options.style == .meeting {
+            let headings = ["SUMMARY:", "DECISIONS:", "OPEN POINTS:"] + (options.actionItems ? ["ACTION ITEMS:"] : []) + ["CHAPTERS:"]
+            return MeetingSummary.textInstructions(for: options) + optionSentences(for: options) + headingReminder(for: options, headings: headings)
+        }
         var out = textInstructionsBase
         if options.actionItems {
             out += "\n\nACTION ITEMS:\nOne action per line starting with '- '."
         }
         out += optionSentences(for: options)
-        if options.outputLanguage != nil {
-            // Told the language alone, a small model translates the headings too, and the parser then finds no chapters.
-            let headings = options.actionItems ? "SUMMARY:, CHAPTERS: and ACTION ITEMS:" : "SUMMARY: and CHAPTERS:"
-            out += " Keep the headings \(headings) in English, exactly as written above."
-        }
-        return out
+        return out + headingReminder(for: options, headings: ["SUMMARY:", "CHAPTERS:"] + (options.actionItems ? ["ACTION ITEMS:"] : []))
     }
 
-    static func structuredInstructions(for options: SummaryOptions) -> String {
+    /// Told the language alone, a small model translates the headings too, and the parser then finds no chapters.
+    private static func headingReminder(for options: SummaryOptions, headings: [String]) -> String {
+        guard options.outputLanguage != nil else { return "" }
+        guard headings.count > 1, let last = headings.last else { return " Keep the heading \(headings.joined()) in English, exactly as written above." }
+        return " Keep the headings \(headings.dropLast().joined(separator: ", ")) and \(last) in English, exactly as written above."
+    }
+
+    static func structuredInstructions(for options: SummaryOptions, brief: Bool = false) -> String {
+        if brief {
+            return "You summarise a very short recording. Produce one factual sentence on what is said in it. A greeting or a sound check has no action items."
+                + optionSentences(for: options.withoutLayout)
+        }
+        if options.style == .meeting {
+            return MeetingSummary.structuredInstructions(for: options) + optionSentences(for: options)
+        }
         var out = structuredInstructionsBase
         if !options.actionItems {
             out += "\n\nLeave actionItems empty."
@@ -388,17 +494,18 @@ public actor SummaryService {
         return out
     }
 
-    static func parse(_ raw: String) -> Summary {
+    /// Reads a reply by its headings. `heard` is a meeting's transcript: its reply has two sections more, and owners and dates to check.
+    static func parse(_ raw: String, heard: MeetingSummary.Heard? = nil) -> SummaryDraft {
         let lines = raw.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        let headers = ["SUMMARY", "CHAPTERS", "ACTION ITEMS"] + (heard == nil ? [] : ["DECISIONS", "OPEN POINTS"])
         var summaryParagraphs: [[String]] = []
         var currentParagraph: [String] = []
-        var chapters: [Chapter] = []
-        var actionItems: [String] = []
+        var draft = SummaryDraft(text: "")
+        var noteLines: [String: [String]] = [:]
 
-        enum Section { case summary, chapters, actionItems }
         // A reply that never says SUMMARY: is all summary — small local models drop the header under
         // extra instructions. An explicit SUMMARY: section replaces whatever came before it.
-        var section: Section = .summary
+        var section = "SUMMARY"
         var sawSummaryHeader = false
 
         func flushParagraph() {
@@ -410,51 +517,56 @@ public actor SummaryService {
 
         for rawLine in lines {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
-            switch sectionHeader(line) {
-            case ("SUMMARY", let remainder)?:
-                if !sawSummaryHeader {
-                    sawSummaryHeader = true
-                    summaryParagraphs.removeAll()
-                    currentParagraph.removeAll()
+            if let header = sectionHeader(line, among: headers) {
+                section = header.name
+                if section == "SUMMARY" {
+                    if !sawSummaryHeader {
+                        sawSummaryHeader = true
+                        summaryParagraphs.removeAll()
+                        currentParagraph.removeAll()
+                    }
+                    if !header.remainder.isEmpty { currentParagraph.append(header.remainder) }
+                } else {
+                    flushParagraph()
+                    if heard != nil, !header.remainder.isEmpty { noteLines[section, default: []].append(header.remainder) }
                 }
-                section = .summary
-                if !remainder.isEmpty { currentParagraph.append(remainder) }
                 continue
-            case ("CHAPTERS", _)?:
-                flushParagraph()
-                section = .chapters
-                continue
-            case ("ACTION ITEMS", _)?:
-                flushParagraph()
-                section = .actionItems
-                continue
-            default:
-                break
             }
 
-            switch section {
-            case .summary:
+            if section == "SUMMARY" {
                 if line.isEmpty {
                     flushParagraph()
                 } else {
                     currentParagraph.append(rawLine)
                 }
-            case .chapters:
-                guard let chapter = SummaryService.parseChapter(line) else { continue }
-                chapters.append(chapter)
-            case .actionItems:
-                let item = line.drop(while: { "-•* ".contains($0) }).trimmingCharacters(in: .whitespaces)
-                guard !item.isEmpty else { continue }
-                actionItems.append(item)
+                continue
             }
+            if section == "CHAPTERS" {
+                if let chapter = SummaryService.parseChapter(line) { draft.chapters.append(chapter) }
+                continue
+            }
+            if heard != nil {
+                noteLines[section, default: []].append(line)
+                continue
+            }
+            let item = line.drop(while: { "-•* ".contains($0) }).trimmingCharacters(in: .whitespaces)
+            guard !item.isEmpty else { continue }
+            draft.actionItems.append(item)
         }
         flushParagraph()
+        if let heard {
+            draft.decisions = MeetingSummary.stated(MeetingSummary.notes(in: noteLines["DECISIONS"] ?? []), in: .decisions)
+            draft.openPoints = MeetingSummary.stated(MeetingSummary.notes(in: noteLines["OPEN POINTS"] ?? []), in: .openPoints)
+            draft.actionItems = MeetingSummary.notes(in: noteLines["ACTION ITEMS"] ?? [])
+                .compactMap { MeetingSummary.actionItem(from: $0, heard: heard) }
+        }
+        draft.actionItems = MeetingSummary.stated(draft.actionItems, in: .actionItems)
 
-        let summaryText = summaryParagraphs
+        draft.text = summaryParagraphs
             .map(SummaryService.paragraph)
             .joined(separator: "\n\n")
             .trimmingCharacters(in: .whitespaces)
-        return Summary(text: summaryText, chapters: chapters, actionItems: actionItems)
+        return draft
     }
 
     /// Lines a model wrapped become one again; a heading, a list item, a quote and a table row stay on lines of their own.
@@ -482,10 +594,10 @@ public actor SummaryService {
 
     /// The section a header line opens and the text after the header on that line. Models wrap the header in
     /// markdown ("**Summary**", "## CHAPTERS:") and small ones drop the colon, so a bare header line counts too.
-    static func sectionHeader(_ line: String) -> (name: String, remainder: String)? {
+    static func sectionHeader(_ line: String, among names: [String]) -> (name: String, remainder: String)? {
         let header = line.drop(while: { "#*_ ".contains($0) })
         let upper = header.uppercased()
-        for name in ["SUMMARY", "CHAPTERS", "ACTION ITEMS"] where upper.hasPrefix(name) {
+        for name in names where upper.hasPrefix(name) {
             let rest = header.dropFirst(name.count)
             guard let next = rest.first else { return (name, "") }
             guard ":*_#".contains(next) else { continue }
@@ -523,13 +635,31 @@ struct GenerableSummary: Sendable {
     @Guide(description: "Concrete action items, one per entry; empty when none.")
     var actionItems: [String]
 
-    func toSummary() -> Summary {
-        Summary(
+    var draft: SummaryDraft {
+        SummaryDraft(
             text: summary.trimmingCharacters(in: .whitespacesAndNewlines),
-            chapters: chapters.compactMap { chapter in
-                SummaryService.parseClock(chapter.start).flatMap { Chapter.cleaned(title: chapter.title, start: $0) }
-            },
+            chapters: chapters.compactMap(\.chapter),
             actionItems: actionItems.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        )
+    }
+}
+
+@available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
+@Generable
+struct GenerableBriefSummary: Sendable {
+    @Guide(description: "One factual sentence.")
+    var summary: String
+
+    @Guide(description: "True only when somebody says that a thing has to be done later.")
+    var hasTasks: Bool
+
+    @Guide(description: "What somebody says has to be done, one per entry; empty when none.", .maximumCount(5))
+    var actionItems: [String]
+
+    var draft: SummaryDraft {
+        SummaryDraft(
+            text: summary.trimmingCharacters(in: .whitespacesAndNewlines),
+            actionItems: hasTasks ? MeetingSummary.stated(actionItems.compactMap(MeetingSummary.said), in: .actionItems) : []
         )
     }
 }
@@ -542,5 +672,9 @@ struct GenerableChapter: Sendable {
 
     @Guide(description: "Three to six words.")
     var title: String
+
+    var chapter: Chapter? {
+        SummaryService.parseClock(start).flatMap { Chapter.cleaned(title: title, start: $0) }
+    }
 }
 #endif

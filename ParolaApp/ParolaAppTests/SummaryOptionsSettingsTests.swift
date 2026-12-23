@@ -174,6 +174,32 @@ struct SummaryOptionsSettingsTests {
 
         #expect(received.value == options)
     }
+
+    @Test("Automatic goes by what the summarized entry was recorded as, not by the entry on screen")
+    func automaticUsesTheEntrysOwnCategory() async throws {
+        let model = makeModel()
+        model.settings.summaryOptions.style = .automatic
+        let talk = Transcript(
+            segments: [
+                TranscriptSegment(id: 0, start: 0, end: 1, text: "Shall we ship it?", speaker: "Anna"),
+                TranscriptSegment(id: 1, start: 1, end: 2, text: "Yes, on Friday.", speaker: "Luca"),
+            ],
+            language: "en",
+            modelName: "stub"
+        )
+        let meeting = try await model.library.add(transcript: talk, audioSource: nil, category: .meeting)
+        let file = try await model.library.add(transcript: talk, audioSource: nil, category: .transcription)
+        let received = ReceivedOptions()
+        model.summariseOperation = { _, options in
+            await received.set(options)
+            return Summary(text: "ok")
+        }
+
+        _ = try await model.summarise(entry: meeting.id, transcript: talk)?.value
+        #expect(received.value?.style == .meeting)
+        _ = try await model.summarise(entry: file.id, transcript: talk)?.value
+        #expect(received.value?.style == .standard)
+    }
 }
 
 @MainActor

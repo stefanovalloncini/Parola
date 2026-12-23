@@ -4,12 +4,15 @@ import Testing
 
 @Suite("Summary parser")
 struct SummaryServiceTests {
+    /// Long enough to have chapters.
+    private let talk = String(repeating: "We ship the patch on Friday. ", count: 12)
+
     @Test("the injected model maker answers instead of the on-device model")
     func injectedModelMaker() async throws {
         let model = MockLanguageModel(scriptedResponses: ["SUMMARY:\nA short recap.\n\nCHAPTERS:\n00:00  Opening lines\n"])
         let service = SummaryService(budget: TokenBudget(tokens: 3500), makeModel: { _ in model })
         let transcript = Transcript(
-            segments: [TranscriptSegment(id: 0, start: 0, end: 4, text: "We ship the patch on Friday.")],
+            segments: [TranscriptSegment(id: 0, start: 0, end: 4, text: talk)],
             language: "en",
             modelName: "stub"
         )
@@ -27,7 +30,7 @@ struct SummaryServiceTests {
         let model = MockLanguageModel(scriptedResponses: ["SUMMARY:\nA short recap.\n\nCHAPTERS:\n00:01  Opening\n04:11  Invented\n"])
         let service = SummaryService(budget: TokenBudget(tokens: 3500), makeModel: { _ in model })
         let transcript = Transcript(
-            segments: [TranscriptSegment(id: 0, start: 0, end: 4, text: "We ship the patch on Friday.")],
+            segments: [TranscriptSegment(id: 0, start: 0, end: 4, text: talk)],
             language: "en",
             modelName: "stub"
         )
@@ -435,7 +438,7 @@ struct SummaryServiceTests {
         """])
         let service = SummaryService()
         let transcript = Transcript(
-            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "Hi")],
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: talk)],
             language: "en",
             modelName: "tiny"
         )
@@ -491,7 +494,7 @@ struct GenerableSummaryTests {
             actionItems: []
         )
 
-        let summary = generated.toSummary()
+        let summary = generated.draft
 
         #expect(summary.chapters.map(\.start) == [1170, 3723])
         #expect(summary.chapters.map(\.title) == ["Budget", "Wrap up"])
