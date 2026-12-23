@@ -25,7 +25,7 @@ struct DictationModelRow: View {
             .axLeaf("Dictation.Picker.Model")
         } label: {
             Text("Model")
-            Text("Use a faster model for dictation and keep the most accurate one for files. “Same as transcription” follows the default model.")
+            Text("Use a faster model for dictation and keep the most accurate one for files.")
             ForEach(model.dictationModelWarnings, id: \.self) { warning in
                 SettingsWarning(warning)
                     .font(.subheadline)
