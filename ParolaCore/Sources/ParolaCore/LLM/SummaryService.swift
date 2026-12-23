@@ -21,12 +21,16 @@ public actor SummaryService {
     private let features: FeatureSet
     /// nil means Apple's on-device model, the only path that can answer in Generable form.
     private let makeModel: (@Sendable (String?) async throws -> any LanguageModel)?
+    private let makeTagger: @Sendable (_ language: String) -> WordTagger?
+    private let lookupLimit: Duration
 
     /// A transcript over the budget is summarised per time-window and reduced.
     public init(budget: TokenBudget = .onDevice, features: FeatureSet = .resolve()) {
         self.budget = budget
         self.features = features
         self.makeModel = nil
+        makeTagger = WordTagger.system
+        lookupLimit = WordLookup.limit
     }
 
     /// Summarises through the model `makeModel` builds for the instructions it is handed, instead
@@ -36,9 +40,21 @@ public actor SummaryService {
         features: FeatureSet = .resolve(),
         makeModel: @escaping @Sendable (String?) async throws -> any LanguageModel
     ) {
+        self.init(budget: budget, features: features, makeTagger: WordTagger.system, makeModel: makeModel)
+    }
+
+    init(
+        budget: TokenBudget,
+        features: FeatureSet,
+        makeTagger: @escaping @Sendable (_ language: String) -> WordTagger?,
+        lookupLimit: Duration = WordLookup.limit,
+        makeModel: @escaping @Sendable (String?) async throws -> any LanguageModel
+    ) {
         self.budget = budget
         self.features = features
         self.makeModel = makeModel
+        self.makeTagger = makeTagger
+        self.lookupLimit = lookupLimit
     }
 
     public func summarise(_ transcript: Transcript) async throws -> Summary {
@@ -78,6 +94,7 @@ public actor SummaryService {
         let overhead: String
         let part: @Sendable (String) async throws -> SummaryDraft
         let outcome: @Sendable (String) async throws -> MeetingOutcome
+        let lookup: WordLookup
     }
 
     private func summarise(_ transcript: Transcript, options: SummaryOptions, asks: Asks) async throws -> Summary {
@@ -228,7 +245,9 @@ public actor SummaryService {
             ParolaLog.notice(.ai, "the notes of the meeting's parts were refused together, keeping them all", [.count: .int(drafts.count)])
         }
         if !fits { outcome.overtaken = [:] }
-        return MeetingSummary.joined(drafts, outcome: outcome, topics: topics)
+        guard !outcome.overtaken.isEmpty else { return MeetingSummary.joined(drafts, outcome: outcome, topics: topics) }
+        return await asks.lookup.reading { [outcome] in MeetingSummary.joined(drafts, outcome: outcome, topics: topics.asking($0)) }
+            ?? MeetingSummary.joined(drafts, outcome: outcome, topics: topics)
     }
 
     private func summariseText(_ transcript: Transcript, options: SummaryOptions) async throws -> Summary {
@@ -251,14 +270,22 @@ public actor SummaryService {
         let outcomeInstructions = MeetingSummary.outcomeTextInstructions + SummaryService.optionSentences(for: options)
             + SummaryService.headingReminder(for: options, headings: ["SUMMARY:", "OVERTAKEN:"])
         let model = try await makeModel(instructions)
+        let lookup = WordLookup(language: options.outputLanguage, limit: lookupLimit, makeTagger: makeTagger)
         return try await summarise(transcript, options: options, asks: Asks(
             overhead: instructions,
-            part: { SummaryService.parse(try await SummaryService.reply(of: model, to: $0), heard: heard) },
+            part: { await SummaryService.parse(try await SummaryService.reply(of: model, to: $0), heard: heard, lookup: lookup) },
             outcome: {
                 let model = try await makeModel(outcomeInstructions)
                 return MeetingSummary.parseOutcome(try await SummaryService.reply(of: model, to: $0))
-            }
+            },
+            lookup: lookup
         ))
+    }
+
+    /// A meeting's task can open with a name that only the system knows for one.
+    private static func parse(_ raw: String, heard: MeetingSummary.Heard?, lookup: WordLookup) async -> SummaryDraft {
+        guard let heard else { return parse(raw) }
+        return await lookup.reading { parse(raw, heard: heard.asking($0)) } ?? parse(raw, heard: heard)
     }
 
     private static func reply(of model: any LanguageModel, to prompt: String) async throws -> String {
@@ -283,6 +310,7 @@ public actor SummaryService {
         let outcomeInstructions = MeetingSummary.outcomeStructuredInstructions + SummaryService.optionSentences(for: options)
         let form = brief ? GenerableBriefSummary.generationSchema
             : meeting ? GenerableMeetingSummary.generationSchema : GenerableSummary.generationSchema
+        let lookup = WordLookup(language: options.outputLanguage, limit: lookupLimit, makeTagger: makeTagger)
         return try await summarise(transcript, options: options, asks: Asks(
             overhead: instructions + SummaryService.written(form),
             part: { prompt in
@@ -297,7 +325,7 @@ public actor SummaryService {
                     let plain = try? await LanguageModelSession(instructions: inWords).respond(to: prompt).content
                     try Task.checkCancellation()
                     guard let plain, !CardMetadata.looksLikeRefusal(plain) else { throw FailureReason.modelError(error) }
-                    return SummaryService.parse(plain, heard: heard)
+                    return await SummaryService.parse(plain, heard: heard, lookup: lookup)
                 } catch {
                     ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
                     throw FailureReason.modelError(error)
@@ -311,7 +339,8 @@ public actor SummaryService {
                     ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
                     throw FailureReason.modelError(error)
                 }
-            }
+            },
+            lookup: lookup
         ))
     }
 

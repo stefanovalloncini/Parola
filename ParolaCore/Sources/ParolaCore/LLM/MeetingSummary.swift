@@ -1,5 +1,4 @@
 import Foundation
-import NaturalLanguage
 
 #if canImport(FoundationModels)
 import FoundationModels
@@ -145,34 +144,29 @@ enum MeetingSummary {
         return out
     }
 
-    /// The things a note is about: its nouns, without people, days and the words any meeting uses. The system tags only the
-    /// languages it has installed; in another a note has none, so nothing is dropped.
+    /// The things a note is about: its nouns, without people, days and the words any meeting uses. With no tagger to ask, a note has
+    /// none, so nothing is dropped.
     struct Topics: Sendable {
-        let language: String?
         private let people: Set<String>
         private let days: DayNames
+        private var tagger: WordTagger?
 
         init(of parts: [SummaryDraft], speakers: [String], language: String?) {
-            self.language = language
             let owners = parts.flatMap(\.actionItems).compactMap { item in item.firstRange(of: ": ").map { String(item[..<$0.lowerBound]) } }
             people = Set((speakers + owners).flatMap(Heard.words(in:)))
             days = DayNames(languages: [language, "en"].compactMap { $0 })
         }
 
+        func asking(_ tagger: WordTagger) -> Topics {
+            var copy = self
+            copy.tagger = tagger
+            return copy
+        }
+
         func named(in note: String) -> Set<String> {
-            let note = note.replacing(/\s*\([^()]*\)\s*$/, with: "")
-            let all = note.startIndex..<note.endIndex
-            let tagger = NLTagger(tagSchemes: [.lexicalClass, .lemma, .nameType])
-            tagger.string = note
-            if let language { tagger.setLanguage(NLLanguage(language), range: all) }
-            var named: Set<String> = []
-            tagger.enumerateTags(in: all, unit: .word, scheme: .lexicalClass, options: [.omitWhitespace, .omitPunctuation]) { tag, range in
-                guard tag == .noun, tagger.tag(at: range.lowerBound, unit: .word, scheme: .nameType).0 != .personalName else { return true }
-                let word = Heard.folded(tagger.tag(at: range.lowerBound, unit: .word, scheme: .lemma).0?.rawValue ?? String(note[range]))
-                if !people.contains(word), !days.isName(word), !Self.common.contains(word) { named.insert(word) }
-                return true
-            }
-            return named
+            guard let tagger else { return [] }
+            let nouns = tagger.nouns(note.replacing(/\s*\([^()]*\)\s*$/, with: "")).map(Heard.folded)
+            return Set(nouns).filter { !people.contains($0) && !days.isName($0) && !Self.common.contains($0) }
         }
 
         private static let common: Set<String> = [
