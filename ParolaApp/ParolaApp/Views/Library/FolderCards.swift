@@ -28,23 +28,44 @@ enum FolderShelfRules {
 /// The Library's folder shelf, and a folder page's subfolders: one card per folder, as many columns as fit.
 struct FolderShelf: View {
     let folders: [LibraryFolder]
-    /// The Library shows two rows' worth; a folder page shows every subfolder.
-    var rowLimit: Int?
+    /// The Library shows one row until Show All; a folder page shows every subfolder.
+    var foldsToOneRow = false
 
-    @State private var columns = 1
+    /// No dot in the key: `@AppStorage` observes through KVO, which reads a dot as a key path.
+    @AppStorage("libraryShowsAllFolders", store: DefaultsStore.current) private var showsAll = false
+    /// Nil until the shelf is measured.
+    @State private var columns: Int?
+
+    private var folds: Bool { foldsToOneRow && columns.map { folders.count > $0 } == true }
 
     private var shown: [LibraryFolder] {
-        guard let rowLimit else { return folders }
-        return Array(folders.prefix(columns * rowLimit))
+        foldsToOneRow && !showsAll ? Array(folders.prefix(columns ?? 1)) : folders
+    }
+
+    private var showAllButton: some View {
+        let title = showsAll ? String(localized: "Show Fewer") : String(localized: "Show All")
+        return Button { showsAll.toggle() } label: {
+            Text(verbatim: title)
+                .font(DS.Font.secondary)
+                .foregroundStyle(DS.Color.secondaryText)
+        }
+        .buttonStyle(.quiet)
+        .help(title)
+        .accessibilityLabel(Text(verbatim: "\(String(localized: "Folders")): \(title)"))
+        .axLeaf("Button.ShowAllFolders")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.small) {
-            SectionCaption("Folders")
-                .padding(.top, DS.Spacing.large)
-                .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.regular) {
+                SectionCaption("Folders")
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                if folds { showAllButton }
+            }
+            .padding(.top, DS.Spacing.large)
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.regular), count: columns),
+                columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.regular), count: columns ?? 1),
                 alignment: .leading,
                 spacing: DS.Spacing.regular
             ) {

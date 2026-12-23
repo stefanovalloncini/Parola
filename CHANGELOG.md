@@ -270,6 +270,7 @@ The changes you are most likely to notice:
 - The library's pages share one order: recent recordings, folders, what you pinned, then the dates. Lines run only between rows, and dates and lengths end at the same edge.
 - The queue's buttons are grouped by what they do, and the menu that picks the folder sits beside the sentence it changes.
 - On the Dictations page, History and Saved stay in one place. Each dictation shows more of its text, with the time on the right.
+- The Library page shows one row of folders, so what you pinned stays in view. Show All brings the rest, and the page remembers it.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
