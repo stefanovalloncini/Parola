@@ -89,7 +89,8 @@ enum LiveParagraphs {
             if paragraphs.isEmpty || pause || speakerChanged {
                 paragraphs.append(LiveParagraph(id: segment.id, speaker: speaker, text: body, start: Double(segment.start)))
             } else {
-                paragraphs[paragraphs.count - 1].text += " " + body
+                let last = paragraphs[paragraphs.count - 1].text
+                paragraphs[paragraphs.count - 1].text += ScriptSpacing.separator(between: last, and: body) + body
             }
         }
         return paragraphs
@@ -344,7 +345,7 @@ struct LiveTail: View {
             .font(font)
             .lineSpacing(lineSpacing)
             .contentTransition(.identity)
-            .accessibilityLabel(settled.isEmpty ? partial : settled + " " + partial)
+            .accessibilityLabel(settled + ScriptSpacing.separator(between: settled, and: partial) + partial)
             .liveCaret(font: font, blinks: blinks)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
