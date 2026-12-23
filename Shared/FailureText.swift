@@ -18,6 +18,13 @@ enum FailureText {
     }
 
     nonisolated static func message(for error: any Error, bundle: Bundle = .main) -> String {
+        if let text = known(error, bundle: bundle) { return text }
+        ParolaLog.error(.diagnostics, "a failure Parola has no words for was shown", [.error: .error(error)])
+        return String(localized: "Something unexpected went wrong. Try again, and restart Parola if it keeps happening.", bundle: bundle)
+    }
+
+    /// Nil for an error that has only a library's or the system's own words, so a caller can say what it was doing instead.
+    nonisolated static func known(_ error: any Error, bundle: Bundle = .main) -> String? {
         switch error {
         case let error as ParolaError: return parola(error, bundle: bundle)
         case let error as DeliveryError: return delivery(error, bundle: bundle)
@@ -63,7 +70,40 @@ enum FailureText {
             )
         default:
             if let text = appleIntelligence(error, bundle: bundle) { return text }
-            return reason(error.localizedDescription, bundle: bundle)
+            let text = error.localizedDescription
+            if let fixed = fixedReason(text, bundle: bundle) ?? patternedReason(text, bundle: bundle) { return fixed }
+            return ownWords(of: error) ?? system(error, bundle: bundle)
+        }
+    }
+
+    /// An error type Parola declares is worded for people already.
+    private nonisolated static func ownWords(of error: any Error) -> String? {
+        guard String(reflecting: type(of: error)).hasPrefix("Parola") else { return nil }
+        return (error as? any LocalizedError)?.errorDescription
+    }
+
+    private nonisolated static func system(_ error: any Error, bundle: Bundle) -> String? {
+        if ModelDownloadFailure.reason(for: error) == FixedFailureText.downloadDiskFull {
+            return String(localized: "There's no space left. Free some up and try again.", bundle: bundle)
+        }
+        if error is URLError {
+            let failure = NetworkFailure(error)
+            return networkFailure(failure == .cancelled ? .other : failure, bundle: bundle)
+        }
+        let system = error as NSError
+        switch (system.domain, system.code) {
+        case (NSCocoaErrorDomain, NSFileReadNoPermissionError), (NSCocoaErrorDomain, NSFileWriteNoPermissionError),
+             (NSCocoaErrorDomain, NSFileWriteVolumeReadOnlyError), (NSPOSIXErrorDomain, Int(EACCES)),
+             (NSPOSIXErrorDomain, Int(EPERM)), (NSPOSIXErrorDomain, Int(EROFS)):
+            return String(localized: "Parola isn't allowed to use that file or folder. Check its permissions and try again.", bundle: bundle)
+        case (NSCocoaErrorDomain, NSFileNoSuchFileError), (NSCocoaErrorDomain, NSFileReadNoSuchFileError),
+             (NSPOSIXErrorDomain, Int(ENOENT)):
+            return String(localized: "The file or folder isn't there anymore. Check whether it was moved or deleted.", bundle: bundle)
+        case (NSCocoaErrorDomain, NSFileReadCorruptFileError), (NSCocoaErrorDomain, NSPropertyListReadCorruptError),
+             (NSCocoaErrorDomain, NSCoderReadCorruptError), (NSCocoaErrorDomain, NSCoderValueNotFoundError):
+            return String(localized: "The file is damaged or isn't in a format Parola can read.", bundle: bundle)
+        default:
+            return nil
         }
     }
 
@@ -418,9 +458,9 @@ enum FailureText {
         case .requestFailed(let id, let status, _):
             return answered(providerName(id), status: status, detail: error.serverMessage, bundle: bundle)
         case .streamError(.custom, let text):
-            return String(localized: "The server failed mid-response: \(text)", bundle: bundle)
+            return quoting(text, after: String(localized: "The server stopped before finishing its answer. Try again.", bundle: bundle), bundle: bundle)
         case .streamError(let id, let text):
-            return String(localized: "\(providerName(id)) failed mid-response: \(text)", bundle: bundle)
+            return stopped(providerName(id), saying: text, bundle: bundle)
         case .declined(.custom):
             return String(localized: "The server wouldn't answer this request.", bundle: bundle)
         case .declined(let id):
@@ -465,12 +505,21 @@ enum FailureText {
         case .requestFailed(let status, _):
             return answered(name, status: status, detail: error.serverMessage, bundle: bundle)
         case .streamError(let text):
-            return String(localized: "\(name) failed mid-response: \(text)", bundle: bundle)
+            return stopped(name, saying: text, bundle: bundle)
         case .malformedResponse:
             return String(localized: "\(name) returned a malformed response.", bundle: bundle)
         case .unreachable(let address):
             return String(localized: "\(name) isn't answering at \(address).", bundle: bundle)
         }
+    }
+
+    private nonisolated static func stopped(_ name: String, saying text: String, bundle: Bundle) -> String {
+        quoting(text, after: String(localized: "\(name) stopped before finishing its answer. Try again.", bundle: bundle), bundle: bundle)
+    }
+
+    private nonisolated static func quoting(_ text: String, after line: String, bundle: Bundle) -> String {
+        guard text != FixedFailureText.streamError else { return line }
+        return line + " " + String(localized: "It said: “\(text)”", bundle: bundle)
     }
 
     private nonisolated static func answered(_ name: String, status: Int, detail: String?, bundle: Bundle) -> String {

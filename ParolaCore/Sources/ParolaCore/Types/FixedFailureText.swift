@@ -16,6 +16,8 @@ public enum FixedFailureText {
     public static let audioCopyNotWritten = "Parola couldn't write a working copy of the audio to your disk. Free up some space and try again."
     public static let modelFolderNotAllowed = "macOS didn't let Parola open the models folder"
     public static let noAudioToReplace = "This entry has no audio to replace."
+    /// Stands in for a server's words when its error carried none that can be read.
+    public static let streamError = "stream error"
     public static let historyMustEndWithUserTurn = "History must end with a user turn."
     public static let engineModelNotLoaded = "model not loaded"
     public static let speakerModelUnavailable = "SpeakerKit unavailable"

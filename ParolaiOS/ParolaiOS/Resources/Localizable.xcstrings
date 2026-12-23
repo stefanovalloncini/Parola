@@ -59,6 +59,35 @@
         }
       }
     },
+    "Parola isn't allowed to use that file or folder. Check its permissions and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola darf diese Datei oder diesen Ordner nicht verwenden. Zugriffsrechte prüfen und erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no tiene permiso para usar ese archivo o esa carpeta. Revisa los permisos y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'est pas autorisé à utiliser ce fichier ou ce dossier. Vérifiez ses autorisations et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non ha il permesso di usare quel file o quella cartella. Controlla i permessi e riprova."
+          }
+        }
+      }
+    },
     "%@ didn't take the note.": {
       "extractionState": "manual",
       "localizations": {
@@ -378,35 +407,6 @@
         }
       }
     },
-    "%@ failed mid-response: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ist mitten in der Antwort gescheitert: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ha fallado a mitad de la respuesta: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réponse de %@ interrompue : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risposta di %@ interrotta: %@"
-          }
-        }
-      }
-    },
     "%@ is disabled in this deployment.": {
       "extractionState": "manual",
       "localizations": {
@@ -490,6 +490,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ ha restituito una risposta non valida."
+          }
+        }
+      }
+    },
+    "%@ stopped before finishing its answer. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat die Antwort nicht zu Ende geführt. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se ha detenido antes de terminar su respuesta. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s'est arrêté avant de finir sa réponse. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ si è fermato prima di finire la risposta. Riprova."
           }
         }
       }
@@ -2641,6 +2670,35 @@
         }
       }
     },
+    "The file is damaged or isn't in a format Parola can read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ist beschädigt oder hat ein Format, das Parola nicht lesen kann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo está dañado o no tiene un formato que Parola pueda leer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier est endommagé ou dans un format que Parola ne peut pas lire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file è danneggiato o in un formato che Parola non può leggere."
+          }
+        }
+      }
+    },
     "The file is empty.": {
       "extractionState": "manual",
       "localizations": {
@@ -2666,6 +2724,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il file è vuoto."
+          }
+        }
+      }
+    },
+    "The file or folder isn't there anymore. Check whether it was moved or deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei oder der Ordner ist nicht mehr da. Prüfen, ob etwas verschoben oder gelöscht wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo o la carpeta ya no está ahí. Comprueba si se ha movido o eliminado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier ou le dossier n'est plus là. Vérifiez s'il a été déplacé ou supprimé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file o la cartella non c'è più. Controlla se è stato spostato o eliminato."
           }
         }
       }
@@ -12383,6 +12470,35 @@
         }
       }
     },
+    "Something unexpected went wrong. Try again, and restart Parola if it keeps happening.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas Unerwartetes ist schiefgelaufen. Erneut versuchen und Parola neu starten, wenn es wieder passiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha ocurrido algo inesperado. Vuelve a intentarlo y, si sigue pasando, reinicia Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un problème inattendu est survenu. Réessayez et, si cela continue, relancez Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualcosa è andato storto. Riprova e, se succede ancora, riavvia Parola."
+          }
+        }
+      }
+    },
     "Speaker": {
       "extractionState": "manual",
       "localizations": {
@@ -14520,6 +14636,35 @@
         }
       }
     },
+    "There's no space left. Free some up and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es ist kein Speicherplatz mehr frei. Speicherplatz freigeben und erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No queda espacio. Libera un poco y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a plus d'espace. Libérez-en et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo spazio è finito. Liberane un po' e riprova."
+          }
+        }
+      }
+    },
     "iOS isn't sending Parola any sound from the microphone. If Parola is already on in Settings → Privacy & Security → Microphone, turn it off and on again.": {
       "extractionState": "manual",
       "localizations": {
@@ -14545,6 +14690,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "iOS non passa a Parola l'audio del microfono. Se Parola è già attivo in Impostazioni → Privacy e sicurezza → Microfono, disattivalo e riattivalo."
+          }
+        }
+      }
+    },
+    "It said: “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Meldung: „%@“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su mensaje: «%@»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son message : « %@ »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il suo messaggio: “%@”"
           }
         }
       }
@@ -16224,35 +16398,6 @@
         }
       }
     },
-    "The server failed mid-response: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Server ist mitten in der Antwort gescheitert: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El servidor ha fallado a mitad de la respuesta: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réponse du serveur interrompue : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risposta del server interrotta: %@"
-          }
-        }
-      }
-    },
     "The server returned a malformed response.": {
       "extractionState": "manual",
       "localizations": {
@@ -16278,6 +16423,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il server ha restituito una risposta non valida."
+          }
+        }
+      }
+    },
+    "The server stopped before finishing its answer. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat seine Antwort nicht zu Ende geführt. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servidor se ha detenido antes de terminar su respuesta. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur s'est arrêté avant de finir sa réponse. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server si è fermato prima di finire la risposta. Riprova."
           }
         }
       }

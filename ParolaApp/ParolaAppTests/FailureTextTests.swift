@@ -166,9 +166,14 @@ struct FailureTextTests {
             == "La trascrizione è troppo corta per un titolo e un riepilogo.")
     }
 
-    @Test("an error it doesn't know keeps its own description")
+    @Test("an error Parola words itself keeps its words, and a system one gets a plain sentence")
     func unknownFallback() throws {
         let it = try bundle("it")
+        let system = NSError(domain: "CoreMLErrorDomain", code: -14, userInfo: [NSLocalizedDescriptionKey: "Failed to build the plan"])
+        #expect(FailureText.known(system, bundle: it) == nil)
+        #expect(FailureText.message(for: system, bundle: it)
+            == "Qualcosa è andato storto. Riprova e, se succede ancora, riavvia Parola.")
+        #expect(FailureText.message(for: CocoaError(.fileWriteOutOfSpace), bundle: it) == "Lo spazio è finito. Liberane un po' e riprova.")
         #expect(FailureText.message(for: Unlisted(), bundle: it) == "Something only the system knows.")
         #expect(FailureText.reason("Something Core never says.", bundle: it) == "Something Core never says.")
     }

@@ -9,7 +9,7 @@ struct PromptFailureMessageTests {
         return try #require(Bundle(path: path))
     }
 
-    private let reason = NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "boom"])
+    private let reason = PresentedFailure(message: "boom")
 
     @Test("a prompt failure shows the Italian prefix and keeps the reason")
     func localizesPrompt() throws {

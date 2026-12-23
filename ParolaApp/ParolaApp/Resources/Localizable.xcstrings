@@ -3443,6 +3443,35 @@
         }
       }
     },
+    "%@ stopped before finishing its answer. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat die Antwort nicht zu Ende geführt. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se ha detenido antes de terminar su respuesta. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s'est arrêté avant de finir sa réponse. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ si è fermato prima di finire la risposta. Riprova."
+          }
+        }
+      }
+    },
     "%@ wasn't put there by Parola, so it is left alone.": {
       "extractionState": "manual",
       "localizations": {
@@ -10049,35 +10078,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ è stato scaricato, ma non funziona su questo Mac."
-          }
-        }
-      }
-    },
-    "%@ failed mid-response: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ist mitten in der Antwort gescheitert: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ha fallado a mitad de la respuesta: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réponse de %@ interrompue : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risposta di %@ interrotta: %@"
           }
         }
       }
@@ -23929,6 +23929,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS non riesce a leggere questo tipo di file."
+          }
+        }
+      }
+    },
+    "macOS didn't let Parola change this. Change it in System Settings → General → Login Items & Extensions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS hat Parola diese Änderung nicht erlaubt. Unter Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen ändern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS no ha dejado que Parola cambie esto. Cámbialo en Ajustes del Sistema → General → Ítems de inicio y extensiones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS n'a pas laissé Parola changer ce réglage. Changez-le dans Réglages Système → Général → Ouverture et extensions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS non ha permesso a Parola di cambiare questa impostazione. Cambiala in Impostazioni di Sistema → Generali → Elementi login ed estensioni."
           }
         }
       }
@@ -47639,35 +47668,6 @@
         }
       }
     },
-    "Not a valid settings file.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine gültige Einstellungsdatei."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No es un archivo de ajustes válido."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce n'est pas un fichier de réglages valide."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non è un file di impostazioni valido."
-          }
-        }
-      }
-    },
     "Not chosen: recordings and links skip Auto-Export.": {
       "extractionState": "manual",
       "localizations": {
@@ -50912,6 +50912,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non è riuscita a leggere %@."
+          }
+        }
+      }
+    },
+    "Parola couldn't read the file. Copy it to this Mac and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte die Datei nicht lesen. Auf diesen Mac kopieren und erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido leer el archivo. Cópialo en este Mac y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu lire le fichier. Copiez-le sur ce Mac et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a leggere il file. Copialo su questo Mac e riprova."
           }
         }
       }
@@ -65085,6 +65114,35 @@
         }
       }
     },
+    "The file is damaged or isn't in a format Parola can read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ist beschädigt oder hat ein Format, das Parola nicht lesen kann."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo está dañado o no tiene un formato que Parola pueda leer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier est endommagé ou dans un format que Parola ne peut pas lire."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file è danneggiato o in un formato che Parola non può leggere."
+          }
+        }
+      }
+    },
     "The first load takes about two minutes.": {
       "extractionState": "manual",
       "localizations": {
@@ -65574,6 +65632,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sei tu"
+          }
+        }
+      }
+    },
+    "This Mac can't translate from that language.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Mac kann nicht aus dieser Sprache übersetzen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac no puede traducir desde ese idioma."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Mac ne peut pas traduire depuis cette langue."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo Mac non può tradurre da quella lingua."
           }
         }
       }
@@ -66268,6 +66355,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quel file è l'audio della trascrizione. Scegli un altro nome o un'altra cartella."
+          }
+        }
+      }
+    },
+    "That isn't a Parola settings file. Choose one saved with Export…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist keine Einstellungsdatei von Parola. Eine wählen, die mit „Exportieren …“ gesichert wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese no es un archivo de ajustes de Parola. Elige uno guardado con Exportar…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n'est pas un fichier de réglages de Parola. Choisissez-en un enregistré avec Exporter…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è un file di impostazioni di Parola. Scegline uno salvato con Esporta…"
           }
         }
       }
@@ -68940,6 +69056,35 @@
         }
       }
     },
+    "The file or folder isn't there anymore. Check whether it was moved or deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei oder der Ordner ist nicht mehr da. Prüfen, ob etwas verschoben oder gelöscht wurde."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo o la carpeta ya no está ahí. Comprueba si se ha movido o eliminado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier ou le dossier n'est plus là. Vérifiez s'il a été déplacé ou supprimé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il file o la cartella non c'è più. Controlla se è stato spostato o eliminato."
+          }
+        }
+      }
+    },
     "The file was moved or deleted.": {
       "extractionState": "manual",
       "localizations": {
@@ -70201,6 +70346,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non c'è spazio per preparare questa riunione alla trascrizione. Libera un po' di spazio su disco e riprova."
+          }
+        }
+      }
+    },
+    "There's no space left. Free some up and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es ist kein Speicherplatz mehr frei. Speicherplatz freigeben und erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No queda espacio. Libera un poco y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a plus d'espace. Libérez-en et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo spazio è finito. Liberane un po' e riprova."
           }
         }
       }
@@ -91662,6 +91836,35 @@
         }
       }
     },
+    "Something unexpected went wrong. Try again, and restart Parola if it keeps happening.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas Unerwartetes ist schiefgelaufen. Erneut versuchen und Parola neu starten, wenn es wieder passiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha ocurrido algo inesperado. Vuelve a intentarlo y, si sigue pasando, reinicia Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un problème inattendu est survenu. Réessayez et, si cela continue, relancez Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualcosa è andato storto. Riprova e, se succede ancora, riavvia Parola."
+          }
+        }
+      }
+    },
     "Recordings": {
       "extractionState": "manual",
       "localizations": {
@@ -94769,6 +94972,35 @@
         }
       }
     },
+    "Parola couldn't save the file. Choose another folder and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte die Datei nicht sichern. Einen anderen Ordner wählen und erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido guardar el archivo. Elige otra carpeta y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu enregistrer le fichier. Choisissez un autre dossier et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a salvare il file. Scegli un'altra cartella e riprova."
+          }
+        }
+      }
+    },
     "Free up some space and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -94910,6 +95142,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parola non ha il permesso di leggere l'indirizzo di %@, quindi questa regola non si applica."
+          }
+        }
+      }
+    },
+    "Parola isn't allowed to use that file or folder. Check its permissions and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola darf diese Datei oder diesen Ordner nicht verwenden. Zugriffsrechte prüfen und erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no tiene permiso para usar ese archivo o esa carpeta. Revisa los permisos y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'est pas autorisé à utiliser ce fichier ou ce dossier. Vérifiez ses autorisations et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non ha il permesso di usare quel file o quella cartella. Controlla i permessi e riprova."
           }
         }
       }
@@ -95146,35 +95407,6 @@
         }
       }
     },
-    "The server failed mid-response: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Server ist mitten in der Antwort gescheitert: %@"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El servidor ha fallado a mitad de la respuesta: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réponse du serveur interrompue : %@"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risposta del server interrotta: %@"
-          }
-        }
-      }
-    },
     "The server returned a malformed response.": {
       "extractionState": "manual",
       "localizations": {
@@ -95200,6 +95432,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il server ha restituito una risposta non valida."
+          }
+        }
+      }
+    },
+    "The server stopped before finishing its answer. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat seine Antwort nicht zu Ende geführt. Erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servidor se ha detenido antes de terminar su respuesta. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur s'est arrêté avant de finir sa réponse. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server si è fermato prima di finire la risposta. Riprova."
           }
         }
       }
@@ -95490,6 +95751,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Viene eseguita in Attività, con %@ e le tue Impostazioni attuali. La trascrizione viene sostituita e riassunto, capitoli, azioni, preferiti, note dei segmenti, traduzione, chat e assegnazioni degli speaker vengono rimossi."
+          }
+        }
+      }
+    },
+    "It said: “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Meldung: „%@“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su mensaje: «%@»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son message : « %@ »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il suo messaggio: “%@”"
           }
         }
       }
@@ -98303,6 +98593,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "La traduzione non è stata completata."
+          }
+        }
+      }
+    },
+    "The translation didn't finish. Try again. If it keeps failing, check the languages in System Settings → General → Language & Region → Translation Languages.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Übersetzung wurde nicht fertig. Erneut versuchen. Wenn es wieder fehlschlägt, die Sprachen unter Systemeinstellungen → Allgemein → Sprache & Region → Sprachen zum Übersetzen prüfen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La traducción no ha terminado. Vuelve a intentarlo. Si sigue fallando, revisa los idiomas en Ajustes del Sistema → General → Idioma y región → Idiomas de traducción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La traduction n'est pas allée au bout. Réessayez. Si cela continue, vérifiez les langues dans Réglages Système → Général → Langue et région → Langues pour la traduction."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La traduzione non è finita. Riprova. Se continua a non riuscire, controlla le lingue in Impostazioni di Sistema → Generali → Lingua e zona → Lingue per la traduzione."
           }
         }
       }

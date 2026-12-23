@@ -45,11 +45,7 @@ struct TranscriptionCoordinatorTests {
     @Test("file-import failure surfaces the error as a failed phase")
     func fileImportFailureFlipsPhase() throws {
         let (coord, _) = try makeCoordinator()
-        let error = NSError(
-            domain: "test",
-            code: 1,
-            userInfo: [NSLocalizedDescriptionKey: "The file couldn't be opened."]
-        )
+        let error = PresentedFailure(message: "The file couldn't be opened.")
         coord.reportFileImportFailure(error)
         #expect(coord.phase == .failed(message: "The file couldn't be opened."))
     }
