@@ -33,12 +33,13 @@ struct Chip: View {
             HStack(spacing: 6) {
                 if let tint {
                     Circle()
-                        .fill(tint)
+                        .fill(isSelected ? DS.Color.onAccent : tint)
                         .frame(width: 8, height: 8)
                 }
                 titleLabel
                     .font(size.font(weight: weight))
                     .foregroundStyle(foreground)
+                    .lineLimit(1)
             }
             .chipChrome(
                 isSelected: isSelected,

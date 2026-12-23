@@ -121,13 +121,19 @@ struct TranscriptTitleHeading: View {
         return items
     }
 
+    /// A name longer than this takes the next size down, or it would fill the top of a small window.
+    private static let longNameLength = 90
+
     @ViewBuilder
     private func title(_ name: String) -> some View {
+        let isLong = name.count > Self.longNameLength
+        let font = isLong ? DS.Font.title : DS.Font.display
+        let tracking = isLong ? 0 : DS.Tracking.display
         if editing != nil {
             TextField("Title", text: $draft)
                 .textFieldStyle(.plain)
-                .font(DS.Font.display)
-                .tracking(DS.Tracking.display)
+                .font(font)
+                .tracking(tracking)
                 .focused($focused)
                 .onSubmit { endRename(commit: true) }
                 .onKeyPress(.escape) {
@@ -141,8 +147,8 @@ struct TranscriptTitleHeading: View {
                 .axLeaf("Transcript.TextField.Title")
         } else {
             Text(verbatim: name)
-                .font(DS.Font.display)
-                .tracking(DS.Tracking.display)
+                .font(font)
+                .tracking(tracking)
                 .foregroundStyle(DS.Color.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, DS.Spacing.tight)

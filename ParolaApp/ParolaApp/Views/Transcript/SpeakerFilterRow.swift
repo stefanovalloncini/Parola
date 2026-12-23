@@ -33,40 +33,39 @@ struct SpeakerFilterRow: View {
     let themeRevision: Int
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DS.Spacing.small) {
+        LeadingFlow(spacing: DS.Spacing.small) {
+            Chip(
+                title: "All",
+                isSelected: selection == nil,
+                size: .regular,
+                help: "Show all speakers"
+            ) {
+                selection = nil
+            }
+            if !unnamed.isEmpty {
                 Chip(
-                    title: "All",
-                    isSelected: selection == nil,
+                    title: "Unnamed",
+                    isSelected: selection == .unnamed,
                     size: .regular,
-                    help: "Show all speakers"
+                    identifier: "Transcript.Chip.UnnamedSpeakers",
+                    help: selection == .unnamed ? "Show all speakers" : "Show only speakers without a name"
                 ) {
-                    selection = nil
-                }
-                if !unnamed.isEmpty {
-                    Chip(
-                        title: "Unnamed",
-                        isSelected: selection == .unnamed,
-                        size: .regular,
-                        identifier: "Transcript.Chip.UnnamedSpeakers",
-                        help: selection == .unnamed ? "Show all speakers" : "Show only speakers without a name"
-                    ) {
-                        selection = selection == .unnamed ? nil : .unnamed
-                    }
-                }
-                ForEach(speakers, id: \.self) { speaker in
-                    Chip(
-                        verbatimTitle: speaker,
-                        tint: color(speaker),
-                        isSelected: selection == .speaker(speaker),
-                        size: .regular,
-                        help: selection == .speaker(speaker) ? "Show all speakers" : "Show only \(speaker)"
-                    ) {
-                        selection = selection == .speaker(speaker) ? nil : .speaker(speaker)
-                    }
+                    selection = selection == .unnamed ? nil : .unnamed
                 }
             }
-            .padding(.vertical, DS.Spacing.hair)
+            ForEach(speakers, id: \.self) { speaker in
+                Chip(
+                    verbatimTitle: speaker,
+                    tint: color(speaker),
+                    isSelected: selection == .speaker(speaker),
+                    size: .regular,
+                    help: selection == .speaker(speaker) ? "Show all speakers" : "Show only \(speaker)"
+                ) {
+                    selection = selection == .speaker(speaker) ? nil : .speaker(speaker)
+                }
+            }
         }
+        .padding(.vertical, DS.Spacing.hair)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
