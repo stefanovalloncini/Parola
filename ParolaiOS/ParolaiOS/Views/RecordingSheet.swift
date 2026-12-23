@@ -195,6 +195,9 @@ struct RecordingSheet: View {
             Text("Downloading \(AppModel.modelLabel(name)) · \(progress.formatted(.percent.precision(.fractionLength(0))))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, DS.Spacing.large)
         }
     }
 
@@ -445,6 +448,8 @@ struct RecordingSheet: View {
             }
         }
         .font(.subheadline)
+        // The words being said need the room more.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var pocketModeButton: some View {
@@ -464,6 +469,13 @@ struct RecordingSheet: View {
     }
 
     private func failure(_ message: String) -> some View {
+        ViewThatFits(in: .vertical) {
+            failurePage(message)
+            ScrollView { failurePage(message) }
+        }
+    }
+
+    private func failurePage(_ message: String) -> some View {
         VStack(spacing: 0) {
             Spacer()
             Image(systemName: "exclamationmark.triangle.fill")
@@ -472,7 +484,9 @@ struct RecordingSheet: View {
                 .accessibilityHidden(true)
             failureTitle
                 .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
                 .padding(.top, DS.Spacing.regular)
+                .padding(.horizontal, DS.Spacing.large)
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
