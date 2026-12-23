@@ -8,9 +8,9 @@ struct AdvancedPane: View {
 
     var body: some View {
         SettingsForm {
-            SettingsSection("Backup & restore") {
+            SettingsSection("Your settings") {
                 SettingRow("Settings file",
-                           description: "Save your settings to a `.parola-settings` file, or restore one. Downloaded models and the prompt library are not included.") {
+                           description: "Save your settings to a file, or bring back the ones in a file. Models and your own prompts aren't in it.") {
                     HStack(spacing: 8) {
                         Button("Export…") {
                             Task { transferFailure = await SettingsExportService.exportSettings(using: model.filePicker) }
@@ -36,19 +36,16 @@ struct AdvancedPane: View {
                 } message: { failure in
                     Text(failure.message)
                 }
-            }
-
-            DiagnosticsSection()
-
-            SettingsSection("Reset") {
                 SettingRow("All settings",
-                           description: "Returns every setting to its default. Models on disk are untouched.") {
+                           description: "Returns every setting to its default and deletes your rules, snippets and services. Your library and models stay.") {
                     Button("Reset All Settings…", role: .destructive) {
                         resetAllConfirming = true
                     }
                     .axLeaf("Advanced.Button.ResetAll")
                 }
             }
+
+            DiagnosticsSection()
         }
         .confirmationDialog(
             "Reset every Parola setting?",

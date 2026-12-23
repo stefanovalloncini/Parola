@@ -9,7 +9,7 @@ struct DiagnosticsSection: View {
     @State private var diagnosticsFailure: String?
 
     var body: some View {
-        SettingsSection("Diagnostics") {
+        SettingsSection("When something goes wrong") {
             LabeledContent {
                 HStack(spacing: 8) {
                     Button("Export…") { exportDiagnostics() }
@@ -31,8 +31,9 @@ struct DiagnosticsSection: View {
                 }
             } label: {
                 Text("Diagnostics log")
-                Text("Kept for 7 days, up to 10 MB. No transcript text, file names, or paths. Export also adds Parola's crash reports from the last 14 days, which hold file paths and the Mac's model but no transcript text.")
+                Text("What Parola did in the last 7 days, to send with a problem report. It holds no transcripts and no file names. Export adds crash reports, which hold file paths.")
                     .axLeaf("Advanced.Text.DiagnosticsRetention")
+                    .help("Up to 10 MB. The crash reports are from the last 14 days and also name the Mac's model. They hold no transcript text.")
             }
             .alert(
                 Text("Couldn't export diagnostics"),

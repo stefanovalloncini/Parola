@@ -8003,31 +8003,31 @@
         }
       }
     },
-    "Kept for 7 days, up to 10 MB. No transcript text, file names, or paths. Export also adds Parola's crash reports from the last 14 days, which hold file paths and the Mac's model but no transcript text.": {
+    "What Parola did in the last 7 days, to send with a problem report. It holds no transcripts and no file names. Export adds crash reports, which hold file paths.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird 7 Tage lang aufbewahrt, bis zu 10 MB. Kein Transkripttext, keine Dateinamen oder Pfade. Beim Export kommen Parolas Absturzberichte der letzten 14 Tage hinzu; sie enthalten Dateipfade und das Mac-Modell, aber keinen Transkripttext."
+            "value": "Was Parola in den letzten 7 Tagen getan hat, zum Mitschicken bei einem Problem. Es enthält keine Transkripte und keine Dateinamen. Der Export fügt Absturzberichte hinzu, die Dateipfade enthalten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se conserva 7 días, hasta 10 MB. Sin texto de transcripciones, nombres de archivo ni rutas. Al exportar se añaden también los informes de fallos de Parola de los últimos 14 días, que contienen rutas de archivo y el modelo del Mac, pero ningún texto de transcripciones."
+            "value": "Lo que hizo Parola en los últimos 7 días, para enviarlo al informar de un problema. No contiene transcripciones ni nombres de archivo. Al exportar se añaden informes de fallos, que contienen rutas de archivos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conservé 7 jours, jusqu'à 10 Mo. Aucun texte de transcription, nom de fichier ni chemin. L'exportation ajoute aussi les rapports de plantage de Parola des 14 derniers jours, qui contiennent des chemins de fichiers et le modèle du Mac, mais aucun texte de transcription."
+            "value": "Ce que Parola a fait ces 7 derniers jours, à joindre au signalement d'un problème. Il ne contient ni transcription ni nom de fichier. L'exportation ajoute les rapports de plantage, qui contiennent des chemins de fichiers."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conservata per 7 giorni, fino a 10 MB. Nessun testo delle trascrizioni, nome di file o percorso. L'esportazione aggiunge anche i rapporti di arresto anomalo di Parola degli ultimi 14 giorni, che contengono percorsi di file e il modello del Mac ma nessun testo delle trascrizioni."
+            "value": "Cosa ha fatto Parola negli ultimi 7 giorni, da allegare quando segnali un problema. Non contiene trascrizioni né nomi di file. Esportando si aggiungono i rapporti di arresto, che contengono percorsi di file."
           }
         }
       }
@@ -23215,31 +23215,31 @@
         }
       }
     },
-    "Backup & restore": {
+    "Your settings": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backup & Wiederherstellung"
+            "value": "Deine Einstellungen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia de seguridad y restauración"
+            "value": "Tus ajustes"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sauvegarde et restauration"
+            "value": "Vos réglages"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backup e ripristino"
+            "value": "Le tue impostazioni"
           }
         }
       }
@@ -33002,31 +33002,60 @@
         }
       }
     },
-    "Diagnostics": {
+    "Up to 10 MB. The crash reports are from the last 14 days and also name the Mac's model. They hold no transcript text.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diagnose"
+            "value": "Bis zu 10 MB. Die Absturzberichte stammen aus den letzten 14 Tagen und nennen auch das Modell des Mac. Sie enthalten keinen Transkripttext."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diagnóstico"
+            "value": "Hasta 10 MB. Los informes de fallos son de los últimos 14 días e indican también el modelo del Mac. No contienen texto de transcripciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diagnostics"
+            "value": "Jusqu'à 10 Mo. Les rapports de plantage datent des 14 derniers jours et indiquent aussi le modèle du Mac. Ils ne contiennent aucun texte de transcription."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diagnostica"
+            "value": "Fino a 10 MB. I rapporti di arresto sono degli ultimi 14 giorni e indicano anche il modello del Mac. Non contengono testo delle trascrizioni."
+          }
+        }
+      }
+    },
+    "When something goes wrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn etwas schiefgeht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando algo falla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cas de problème"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando qualcosa va storto"
           }
         }
       }
@@ -59185,31 +59214,31 @@
         }
       }
     },
-    "Returns every setting to its default. Models on disk are untouched.": {
+    "Returns every setting to its default and deletes your rules, snippets and services. Your library and models stay.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setzt alle Einstellungen auf die Standardwerte zurück. Modelle auf der Festplatte bleiben unberührt."
+            "value": "Setzt jede Einstellung auf den Standard zurück und löscht deine Regeln, Textbausteine und Dienste. Mediathek und Modelle bleiben."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devuelve cada ajuste a su valor predeterminado. Los modelos del disco no se tocan."
+            "value": "Devuelve cada ajuste a su valor predeterminado y elimina tus reglas, fragmentos y servicios. Tu biblioteca y los modelos se quedan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rétablit chaque réglage à sa valeur par défaut. Les modèles sur le disque ne sont pas touchés."
+            "value": "Remet chaque réglage à sa valeur par défaut et supprime vos règles, extraits et services. Votre bibliothèque et les modèles restent."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riporta ogni impostazione al suo valore predefinito. I modelli su disco non vengono toccati."
+            "value": "Riporta ogni impostazione al valore predefinito ed elimina regole, snippet e servizi. La libreria e i modelli restano."
           }
         }
       }
@@ -60003,31 +60032,31 @@
         }
       }
     },
-    "Save your settings to a `.parola-settings` file, or restore one. Downloaded models and the prompt library are not included.": {
+    "Save your settings to a file, or bring back the ones in a file. Models and your own prompts aren't in it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einstellungen in einer `.parola-settings`-Datei sichern oder daraus wiederherstellen. Heruntergeladene Modelle und die Prompt-Sammlung sind nicht enthalten."
+            "value": "Sichere deine Einstellungen in einer Datei oder hole sie aus einer Datei zurück. Modelle und eigene Prompts sind nicht dabei."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda tus ajustes en un archivo `.parola-settings` o restaura uno. No se incluyen los modelos descargados ni la biblioteca de prompts."
+            "value": "Guarda tus ajustes en un archivo o recupera los de un archivo. No incluye los modelos ni tus propios prompts."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistrez vos réglages dans un fichier `.parola-settings`, ou restaurez-en un. Les modèles téléchargés et la bibliothèque de prompts ne sont pas inclus."
+            "value": "Enregistrez vos réglages dans un fichier, ou reprenez ceux d'un fichier. Les modèles et vos propres prompts n'y sont pas."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salva le tue impostazioni in un file `.parola-settings`, o ripristinane uno. I modelli scaricati e la libreria dei prompt non sono inclusi."
+            "value": "Salva le impostazioni in un file o riprendi quelle di un file. I modelli e i tuoi prompt non sono compresi."
           }
         }
       }

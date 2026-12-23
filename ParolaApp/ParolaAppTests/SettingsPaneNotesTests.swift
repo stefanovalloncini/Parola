@@ -54,8 +54,8 @@ struct SettingsPaneNotesTests {
         let found = elements(AdvancedPane(), model: makeModel())
         expectRow(note: "Save your settings to a", button: "Advanced.Button.ExportSettings", in: found)
         expectRow(note: "Save your settings to a", button: "Advanced.Button.ImportSettings", in: found)
-        expectRow(note: "Kept for 7 days", button: "Advanced.Button.ExportDiagnostics", in: found)
-        expectRow(note: "Kept for 7 days", button: "Advanced.Button.DeleteDiagnostics", in: found)
+        expectRow(note: "What Parola did in the last 7 days", button: "Advanced.Button.ExportDiagnostics", in: found)
+        expectRow(note: "What Parola did in the last 7 days", button: "Advanced.Button.DeleteDiagnostics", in: found)
         expectRow(note: "Returns every setting to its default", button: "Advanced.Button.ResetAll", in: found)
     }
 
