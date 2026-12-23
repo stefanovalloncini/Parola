@@ -236,15 +236,31 @@ struct ChatSheet: View {
 
 struct ChatBubble: View {
     let message: ChatMessage
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack {
-            if message.role == .user { Spacer(minLength: 80) }
-            bubble
-            if message.role == .assistant { Spacer(minLength: 80) }
+        let isUser = message.role == .user
+        let blocks = isUser ? [] : ChatMarkdown.blocks(shown)
+        Group {
+            if shown.isEmpty {
+                Text("No response")
+                    .italic()
+                    .foregroundStyle(.secondary)
+            } else if isUser {
+                Text(verbatim: shown)
+                    .foregroundStyle(DS.Color.onAccent)
+            } else {
+                ReplyText(text: shown, blocks: blocks, fillsWidth: false)
+            }
         }
+        .padding(.horizontal, DS.Spacing.regular)
+        .padding(.vertical, 9)
+        .background(isUser ? DS.Color.accentFill : Color(uiColor: .secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.bubble, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+        .padding(isUser ? .leading : .trailing, typeSize.isAccessibilitySize ? DS.Spacing.large : 88)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(message.role == .user ? "You" : "Assistant"): \(Self.displayText(message.text).isEmpty ? "No response" : message.text)")
+        .accessibilityLabel(spokenLabel(blocks))
     }
 
     static var thinking: some View {
@@ -257,23 +273,12 @@ struct ChatBubble: View {
             .accessibilityLabel(Text("Thinking…"))
     }
 
-    private var bubble: some View {
-        let shown = Self.displayText(message.text)
-        let isUser = message.role == .user
-        return Group {
-            if shown.isEmpty {
-                Text("No response")
-                    .italic()
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(shown)
-                    .foregroundStyle(isUser ? DS.Color.onAccent : Color.primary)
-            }
-        }
-        .padding(.horizontal, DS.Spacing.regular)
-        .padding(.vertical, 9)
-        .background(isUser ? DS.Color.accentFill : Color(uiColor: .secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.bubble, style: .continuous))
+    private var shown: String { Self.displayText(message.text) }
+
+    private func spokenLabel(_ blocks: [ChatMarkdown.Block]) -> Text {
+        if message.role == .user { return Text("\(String(localized: "You")): \(shown)") }
+        let words = shown.isEmpty ? String(localized: "No response") : ChatMarkdown.spoken(blocks)
+        return Text("\(String(localized: "Assistant")): \(words)")
     }
 
     static func displayText(_ text: String) -> String {
