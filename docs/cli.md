@@ -15,7 +15,7 @@ parola models download openai_whisper-tiny
 parola transcribe audio.wav --model openai_whisper-tiny --language en
 ```
 
-`parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `ask`, `words`, `snippets`, `burn`, `bench`, `open`, `diagnostics`, `mcp` and `app`.
+`parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `ask`, `words`, `snippets`, `burn`, `bench`, `open`, `diagnostics`, `mcp` and `app`. `parola mcp` runs the MCP server: [mcp.md](mcp.md).
 
 ## Transcribe
 
