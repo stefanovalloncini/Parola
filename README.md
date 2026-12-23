@@ -118,6 +118,23 @@ While a file is transcribed, stderr shows how far it has got when the file's len
 
 [docs/test-bridge.md](docs/test-bridge.md#from-a-shell) has the details.
 
+The library can be read from the terminal with the app open or closed. `search` prints each entry's id, day and title with the lines that match and their times (`--json` for scripts), and takes the words, quoted phrases and tokens [the search field takes](docs/mcp.md#parola_search_library). `show` prints a transcript, `export` writes it in any export format to stdout or `-o`, and `ask` answers a question with Apple Intelligence on this Mac and lists its sources:
+
+```sh
+.build/debug/parola library search launch person:Anna after:30d
+.build/debug/parola library show <id>
+.build/debug/parola library export <id> --format srt -o talk.srt
+.build/debug/parola ask "What did we decide about the launch?" --folder Clients/Acme
+```
+
+`parola words` and `parola snippets` list the Words list and the dictation snippets. `add` and `remove` go through the running app, which holds both lists, so its automation bridge has to be on; with Parola closed they change nothing and say so:
+
+```sh
+.build/debug/parola words add "post gress" Postgres
+.build/debug/parola words remove "post gress"
+.build/debug/parola snippets add "my address" "12 Main Street"
+```
+
 To read a transcript's chapters and flags, give its library id or a `.parola` bundle:
 
 ```sh
@@ -130,9 +147,9 @@ To read a transcript's chapters and flags, give its library id or a `.parola` bu
 
 `parola bench` benchmarks the installed models on a corpus and prints a markdown table. `--corpus` is a directory of `.wav` files and without it a short clip is synthesised, `--models` is a comma-separated list of model variants (every installed catalog entry by default), `--language` is a language hint, and `--snapshot` is where to write a JSON snapshot, by default in `~/Library/Application Support/Parola/benchmarks`.
 
-`parola models list` groups the models by category, and `--flat` lists them ungrouped. `parola models rm <name>` deletes a downloaded model or moves an added one to the Trash; with `--leftovers` it deletes only the unused copies of that model and keeps the one in use. The `parola library` commands `stats`, `marks`, `folders` and `verify` use the app's library unless `--library` names another folder.
+`parola models list` groups the models by category, and `--flat` lists them ungrouped. `parola models rm <name>` deletes a downloaded model or moves an added one to the Trash; with `--leftovers` it deletes only the unused copies of that model and keeps the one in use. The `parola library` commands and `parola ask` use the app's library unless `--library` names another folder.
 
-`parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `burn`, `bench`, `open`, `diagnostics`, `mcp` and `app`.
+`parola --help` lists every subcommand. `transcribe` is the default; the others are `record`, `models`, `engines`, `library`, `ask`, `words`, `snippets`, `burn`, `bench`, `open`, `diagnostics`, `mcp` and `app`.
 
 If something goes wrong, `parola diagnostics` collects what this Mac runs and what Parola logged when it failed. It writes `Parola-Diagnostics-<date>.txt` in the current directory and prints the path. The report holds no transcript text, file names, or paths, so you can read it before you attach it to a bug report. Pass `--stdout` to print it instead of writing a file, and `--clear` to delete the recorded diagnostics once the report is out (a file a live process is still writing is spared).
 

@@ -80,6 +80,7 @@ let package = Package(
             name: "parola",
             dependencies: [
                 "ParolaCore",
+                "ParolaDictation",
                 "ParolaMCP",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],

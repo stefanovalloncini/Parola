@@ -107,8 +107,10 @@ enum AppCallFailure {
         return "Parola's automation bridge is off. Turn on the MCP automation bridge in Settings → MCP & Automation."
     }
 
-    static func report(_ error: any Error) -> ExitCode {
-        stderr("Error: \(message(for: error, appRunning: appIsRunning()))")
+    /// `unreachable` goes in front of the message when the app never got the call.
+    static func report(_ error: any Error, unreachable: String = "") -> ExitCode {
+        let lead = error is BridgeClient.BridgeNotRunning ? unreachable : ""
+        stderr("Error: \(lead)\(message(for: error, appRunning: appIsRunning()))")
         return .failure
     }
 
