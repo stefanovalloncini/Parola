@@ -140,6 +140,9 @@ struct SegmentsScroll: View {
                                 }
                             }
                         }
+                        RunTail(host: host)
+                            .padding(.horizontal, DS.Spacing.medium)
+                            .padding(.top, DS.Spacing.medium)
                     }
                 }
                 .frame(maxWidth: layout.width + 2 * DS.Spacing.medium, alignment: .leading)
