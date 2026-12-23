@@ -98644,31 +98644,31 @@
         }
       }
     },
-    "Each selected task becomes a reminder, with the transcript's title as its note.": {
+    "Each selected task becomes a reminder. Its note has the transcript's title and a link to it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jede markierte Aufgabe wird zu einer Erinnerung mit dem Titel des Transkripts als Notiz."
+            "value": "Jede markierte Aufgabe wird zu einer Erinnerung. In der Notiz stehen der Titel des Transkripts und ein Link dorthin."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada tarea marcada se convierte en un recordatorio, con el título de la transcripción como nota."
+            "value": "Cada tarea marcada se convierte en un recordatorio. Su nota lleva el título de la transcripción y un enlace a ella."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque action cochée devient un rappel, avec le titre de la transcription en note."
+            "value": "Chaque action cochée devient un rappel. Sa note contient le titre de la transcription et un lien vers elle."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ogni azione selezionata diventa un promemoria, con il titolo della trascrizione come nota."
+            "value": "Ogni azione selezionata diventa un promemoria. La nota contiene il titolo della trascrizione e un link per aprirla."
           }
         }
       }

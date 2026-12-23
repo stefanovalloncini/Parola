@@ -28,11 +28,13 @@ enum ReminderLink {
     private static let entryName = "entry"
     private static let taskName = "task"
 
-    static func url(task: String, entry: LibraryEntry.ID, scheme: String = AppVariant.current.urlScheme) -> URL? {
+    /// Without a task it only opens the transcript, short enough to read in a note.
+    static func url(task: String?, entry: LibraryEntry.ID, scheme: String = AppVariant.current.urlScheme) -> URL? {
         var components = URLComponents()
         components.scheme = scheme
         components.host = "open"
-        components.queryItems = [URLQueryItem(name: entryName, value: entry), URLQueryItem(name: taskName, value: task)]
+        components.queryItems = [URLQueryItem(name: entryName, value: entry)]
+        if let task { components.queryItems?.append(URLQueryItem(name: taskName, value: task)) }
         return components.url
     }
 

@@ -255,7 +255,9 @@ final class TaskReminders {
 
     private nonisolated static func reminder(for task: ReminderTask, in ask: Ask) -> NewReminder? {
         guard let link = ReminderLink.url(task: task.text, entry: ask.entryID) else { return nil }
-        return NewReminder(title: task.title, note: ask.transcript, link: link, day: task.day.map(day))
+        // Reminders doesn't show the link of a reminder another app made, so the note has one to click.
+        let note = [ask.transcript, ReminderLink.url(task: nil, entry: ask.entryID)?.absoluteString].compactMap { $0 }.joined(separator: "\n")
+        return NewReminder(title: task.title, note: note, link: link, day: task.day.map(day))
     }
 
     private nonisolated static func day(_ date: Date) -> DateComponents {
