@@ -143,6 +143,10 @@ The changes you are most likely to notice:
 - Pocket mode is offered on iPhone only.
 - Summarize, first in the sparkles menu, writes a summary with action items and chapters on the device. It stands beside the transcript and the notes, and a tap on a chapter plays from there.
 - A summary that came from the Mac shows on iPhone and iPad.
+- A file that can't be transcribed, or that you stop, stays in the library instead of disappearing.
+- A running file shows how far it is, with Stop, and says when its transcript is ready. The words appear on its page as they are read.
+- You can leave a recording's page while it is being saved.
+- Chat answers appear as they are written, and the keyboard's Send key sends.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
