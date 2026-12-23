@@ -3,8 +3,9 @@ import Foundation
 /// The section headings as a small model translates them, though it was told to leave them in English. The same words can head
 /// something of the summary's own, so one counts only alone on its line and right before what its section holds.
 enum TranslatedHeadings {
-    /// The section the line at `index` opens, by its English name.
-    static func section(at index: Int, of lines: [String], isMeeting: Bool) -> String? {
+    /// The section the line at `index` opens, by its English name. `afterChapters`: the reply has translated its chapters' heading
+    /// already, so its tasks' heading needs no colon to be told from the summary's own.
+    static func section(at index: Int, of lines: [String], isMeeting: Bool, afterChapters: Bool = false) -> String? {
         let line = lines[index].trimmingCharacters(in: CharacterSet(charactersIn: "#*_ \t"))
         guard !line.isEmpty, line.count < 40, let name = name(for: key(line)) else { return nil }
         let next = lines[(index + 1)...].first { !$0.allSatisfy(\.isWhitespace) }
@@ -14,7 +15,7 @@ enum TranslatedHeadings {
         case "CHAPTERS":
             return next.flatMap { SummaryService.parseChapter($0.trimmingCharacters(in: .whitespaces)) } != nil ? name : nil
         case "ACTION ITEMS":
-            return line.hasSuffix(":") && next.map(isListItem) == true ? name : nil
+            return (afterChapters || line.hasSuffix(":")) && next.map(isListItem) == true ? name : nil
         case "OVERTAKEN":
             return isMeeting && next.flatMap(MeetingSummary.pair) != nil ? name : nil
         default:

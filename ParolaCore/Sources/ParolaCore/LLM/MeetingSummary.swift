@@ -12,6 +12,8 @@ struct SummaryDraft: Equatable, Sendable {
     var openPoints: [String] = []
     var chapters: [Chapter] = []
     var actionItems: [String] = []
+    /// False when the model says that nobody in a meeting has anything to decide or to do.
+    var isAboutWork = true
 }
 
 /// What a model says of a meeting's notes read together: what it was about, and which notes a later one overtakes, by their numbers.
@@ -288,6 +290,16 @@ enum MeetingSummary {
         }
     }
 
+    /// What a recording read in one part comes to. From small talk a small model makes up points and tasks, so they go when it
+    /// says itself that the talk isn't about work and lists no decision.
+    static func readWhole(_ draft: SummaryDraft) -> SummaryDraft {
+        guard !draft.isAboutWork, draft.decisions.isEmpty else { return draft }
+        var draft = draft
+        draft.openPoints = []
+        draft.actionItems = []
+        return draft
+    }
+
     // MARK: - Tasks
 
     /// "Anna: send the budget (Friday)", the form the summary's lists read a name from.
@@ -353,6 +365,9 @@ struct GenerableMeetingSummary: Sendable {
     @Guide(description: "Two or three sentences in plain prose on what the meeting was about.")
     var summary: String
 
+    @Guide(description: "False for small talk, a greeting or a sound check, where nobody has anything to decide or to do.")
+    var isAboutWork: Bool
+
     @Guide(description: "What the people in the meeting agreed on, one per entry; empty when nothing was decided.", .maximumCount(12))
     var decisions: [String]
 
@@ -373,7 +388,8 @@ struct GenerableMeetingSummary: Sendable {
             chapters: chapters.compactMap(\.chapter),
             actionItems: actionItems.compactMap {
                 MeetingSummary.actionItem(who: $0.owner, what: $0.task, byWhen: $0.byWhen, heard: heard)
-            }
+            },
+            isAboutWork: isAboutWork
         )
     }
 

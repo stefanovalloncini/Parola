@@ -357,6 +357,16 @@ struct SummaryServiceTests {
         #expect(summary.actionItems == ["Contattare il custode"])
     }
 
+    @Test("after translated chapters the tasks' heading needs no colon, and before them it does")
+    func translatedTasksWithoutColon() {
+        let after = SummaryService.parse("Riassunto\nLa festa è il dodici.\n\nCapitoli\n00:17  La festa\n\nAzioni\n- Contattare il custode")
+        #expect(after.text == "La festa è il dodici.")
+        #expect(after.actionItems == ["Contattare il custode"])
+        let before = SummaryService.parse("La festa è il dodici.\n\nAzioni\n- Contattare il custode")
+        #expect(before.text == "La festa è il dodici.\n\nAzioni\n- Contattare il custode")
+        #expect(before.actionItems.isEmpty)
+    }
+
     @Test("bold markdown section headers are still recognized")
     func boldMarkdownHeaders() {
         let response = """
