@@ -67,6 +67,7 @@ extension BootstrapSideEffect: LogSafe {
         case .microphonePreview: return "microphonePreview"
         case .desktopWidgets: return "desktopWidgets"
         case .engineHelper: return "engineHelper"
+        case .reminders: return "reminders"
         }
     }
 }

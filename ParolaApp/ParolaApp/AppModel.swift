@@ -2664,6 +2664,7 @@ final class AppModel {
         audioRemoval.connect(to: self)
         burn.connect(to: self)
         delivery.connect(to: self)
+        delivery.reminders.connect(to: self)
         ruleLists.connect(to: self)
         peopleController.connect(to: self)
         peopleController.nameSuggester.connect(to: self)

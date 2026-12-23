@@ -69,6 +69,10 @@ struct SummaryBody: View {
             sectionHeading("Action Items")
             MarkdownView(blocks: [.list(summary.actionItems.map(listItem))], style: style)
                 .foregroundStyle(DS.Color.primaryText)
+            if let entryID = model.selectedEntryID {
+                AddToRemindersButton(entryID: entryID, place: .summary) { summary.actionItems.map(OverviewActionItems.item(from:)) }
+                    .padding(.top, DS.Spacing.regular)
+            }
         }
     }
 

@@ -120,6 +120,8 @@
 	<string>Parola sends a transcript to a webhook or an Obsidian vault on your local network when you add one in Send To settings.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Parola records audio from the microphone to transcribe it locally.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Parola adds the action items you select to a list in Reminders, and looks for the ones it added before so none is added twice. It changes no other reminder.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Parola reads the frontmost window so the dictation cleanup AI has more context about what you're working on. You can disable this in Settings.</string>
 	<key>NSServices</key>

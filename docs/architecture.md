@@ -78,6 +78,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `Export/` | `BurnController`, which burns the open transcript into a video as hard subtitles |
 | `Notes/` | `EntryNotes`, one entry's notes as its Notes tab edits them; the notes of a running take sit in its `RecordingSession` |
 | `Delivery/` | `DeliveryController`, which sends a transcript to the Send To destinations, keeps their list and the queue behind it, and says how the last send went |
+| `Reminders/` | `TaskReminders`, which adds a transcript's action items to Apple Reminders and finds the ones it added before, `ReminderStore`, its way to EventKit, and `DueDay`, which reads "Friday" or "2 March" as a day only when it can be one |
 | `Rules/` | `RuleListsController`, which holds the word list, the ignored phrases and the snippets, term pack import and export, and the words learned from a fix |
 | `People/` | `PeopleController`, which holds the people directory and who is "me", assigns the open transcript's speakers to people, renames, merges and deletes a person with undo, keeps their photos, and opens the People sheet |
 | `Links/` | Link tools: `LinkToolsController` (finding, setting up and updating yt-dlp and Deno) and the Homebrew updater |

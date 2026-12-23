@@ -74,6 +74,8 @@ final class DeliveryController {
         ),
         localApps: localApps
     )
+    /// Add to Reminders…, for the open transcript's action items.
+    @ObservationIgnored let reminders: TaskReminders
     @ObservationIgnored private(set) var volumeMountObservation: NotificationObservation?
     @ObservationIgnored private weak var host: (any DeliveryHost)?
 
@@ -86,7 +88,8 @@ final class DeliveryController {
 
     init(
         library: LibraryStore, clock: any Clock<Duration>, features: FeatureSet, defaults: UserDefaults,
-        deliverySecrets: any SecretStore, localApps: any LocalAppLauncher = UnavailableLocalApps()
+        deliverySecrets: any SecretStore, localApps: any LocalAppLauncher = UnavailableLocalApps(),
+        reminders: TaskReminders = TaskReminders()
     ) {
         self.library = library
         self.clock = clock
@@ -94,6 +97,7 @@ final class DeliveryController {
         self.defaults = defaults
         self.deliverySecrets = deliverySecrets
         self.localApps = localApps
+        self.reminders = reminders
     }
 
     static func make(for bootstrap: AppBootstrap, library: LibraryStore, features: FeatureSet, defaults: UserDefaults) -> DeliveryController {
@@ -101,7 +105,8 @@ final class DeliveryController {
             library: library, clock: bootstrap.clock, features: features, defaults: defaults,
             deliverySecrets: bootstrap.deliverySecrets
                 ?? (bootstrap.mode == .test ? InMemorySecretStore() : KeychainSecretStore.shared),
-            localApps: bootstrap.mode == .test ? UnavailableLocalApps() : SystemLocalApps()
+            localApps: bootstrap.mode == .test ? UnavailableLocalApps() : SystemLocalApps(),
+            reminders: TaskReminders.make(for: bootstrap)
         )
     }
 
