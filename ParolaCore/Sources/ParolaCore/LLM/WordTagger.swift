@@ -8,6 +8,8 @@ struct WordTagger: Sendable {
     let isPerson: @Sendable (_ text: String) -> Bool
     /// The nouns of a note in their base form, without the names of people.
     let nouns: @Sendable (_ note: String) -> Set<String>
+    /// Where a text names people, in UTF-16 offsets; first name and surname are one range.
+    var people: @Sendable (_ text: String) -> [Range<Int>] = { _ in [] }
 
     /// The system's own; nil when this device lacks any of the language's data. That check only looks and never fetches.
     static func system(for language: String) -> WordTagger? {
@@ -33,6 +35,19 @@ struct WordTagger: Sendable {
                     return true
                 }
                 return nouns
+            },
+            people: { text in
+                let tagger = NLTagger(tagSchemes: [.nameType])
+                tagger.string = text
+                tagger.setLanguage(language, range: text.startIndex..<text.endIndex)
+                var people: [Range<Int>] = []
+                tagger.enumerateTags(
+                    in: text.startIndex..<text.endIndex, unit: .word, scheme: .nameType, options: [.omitWhitespace, .omitPunctuation, .joinNames]
+                ) { tag, range in
+                    if tag == .personalName { people.append(NSRange(range, in: text).lowerBound..<NSRange(range, in: text).upperBound) }
+                    return true
+                }
+                return people
             }
         )
     }
