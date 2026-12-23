@@ -101,7 +101,6 @@ final class SmokeTests: XCTestCase {
     func testRecordingTakeLandsInLibrary() throws {
         launch()
         XCTAssertTrue(row("Weekly sync").waitForExistence(timeout: 15))
-        app.buttons["New"].tap()
         app.buttons["Record"].tap()
         XCTAssertTrue(app.staticTexts["Testing the recorder from the smoke test."].waitForExistence(timeout: 10))
         app.buttons["Mark this moment"].tap()

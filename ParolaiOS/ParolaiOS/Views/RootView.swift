@@ -205,7 +205,11 @@ struct RootView: View {
         if !isSidebar { DefaultToolbarItem(kind: .search, placement: .bottomBar) }
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
-            newMenu
+            Button("Import File…", systemImage: "plus") { showingImporter = true }
+        }
+        ToolbarSpacer(.fixed, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            recordButton(side: isSidebar ? 36 : 44)
         }
         .sharedBackgroundVisibility(.hidden)
     }
@@ -242,20 +246,18 @@ struct RootView: View {
         .accessibilityLabel(Text("More"))
     }
 
-    private var newMenu: some View {
-        Menu {
-            Button { startRecording() } label: { Label("Record", systemImage: "mic") }
-            Button { showingImporter = true } label: { Label("Import File…", systemImage: "doc") }
-        } label: {
-            Image(systemName: "plus")
+    private func recordButton(side: CGFloat) -> some View {
+        Button(action: startRecording) {
+            Image(systemName: "mic.fill")
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(DS.Color.onAccent)
+                .frame(width: side, height: side)
+                .glassEffect(.regular.tint(DS.Color.recordingFill).interactive(), in: .circle)
                 .frame(width: 44, height: 44)
                 .contentShape(.circle)
-                .glassEffect(.regular.tint(DS.Color.accentFill).interactive(), in: .circle)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("New"))
+        .accessibilityLabel(Text("Record"))
     }
 }
 

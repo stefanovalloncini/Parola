@@ -4704,31 +4704,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf + tippen, um eine Datei zu importieren oder eine aufzunehmen."
+            "value": "Zum Aufnehmen auf das Mikrofon tippen, zum Importieren einer Datei auf +."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap + to import a file or record one."
+            "value": "Tap the microphone to record, or + to import a file."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca + para importar un archivo o grabar uno."
+            "value": "Toca el micrófono para grabar o + para importar un archivo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touchez + pour importer un fichier ou en enregistrer un."
+            "value": "Touchez le microphone pour enregistrer ou + pour importer un fichier."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tocca + per importare un file o registrarne uno."
+            "value": "Tocca il microfono per registrare o + per importare un file."
           }
         }
       }
@@ -5334,31 +5334,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einen Eintrag in der Seitenleiste auswählen oder auf + tippen, um einen neuen anzulegen."
+            "value": "Einen Eintrag in der Seitenleiste auswählen oder zum Aufnehmen auf das Mikrofon tippen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose an entry from the sidebar, or tap + to make a new one."
+            "value": "Choose an entry from the sidebar, or tap the microphone to record."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige una entrada de la barra lateral o toca + para crear una nueva."
+            "value": "Elige una entrada de la barra lateral o toca el micrófono para grabar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez un élément dans la barre latérale ou touchez + pour en créer un."
+            "value": "Choisissez un élément dans la barre latérale ou touchez le microphone pour enregistrer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scegli una voce dalla barra laterale o tocca + per crearne una nuova."
+            "value": "Scegli una voce dalla barra laterale o tocca il microfono per registrare."
           }
         }
       }
@@ -8400,35 +8400,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nome"
-          }
-        }
-      }
-    },
-    "New": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neu"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuevo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nouveau"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuovo"
           }
         }
       }
