@@ -33,7 +33,7 @@ extension AppModel {
                 return try await summarise(transcript, options.settled(for: transcript, recordedAs: category))
             },
             land: { [weak self] summary, entryID in
-                await self?.landSummary(summary, for: entryID, askedAt: artifacts)
+                await self?.landSummary(summary, of: transcript, for: entryID, askedAt: artifacts)
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
@@ -53,18 +53,24 @@ extension AppModel {
 
     /// Disk first, then the pane if the entry is on screen by then, so an open racing the landing can't keep a copy without it.
     /// A chapter list the transcript already has is kept: a summary's chapters only fill an empty one, and Regenerate Chapters replaces it.
-    private func landSummary(_ summary: Summary, for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
+    /// The tasks name the speakers as `asked` did, so they take the names given since.
+    private func landSummary(_ summary: Summary, of asked: Transcript, for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
         if let entryID {
+            // The open transcript can hold a rename its save hasn't written yet.
+            let shown = isOnScreen(entryID, askedAt: artifacts) ? transcript : nil
             do {
-                try await library.mutateTranscript(for: entryID) { $0.install(summary: summary, keepingChapters: true) }
-                queueSummaryExport(summary, of: entryID)
+                let saved = try await library.mutateTranscript(for: entryID) {
+                    $0.install(summary: summary.renamingOwners((shown ?? $0).speakerRenames(since: asked)), keepingChapters: true)
+                }
+                queueSummaryExport(saved.summary ?? summary, of: entryID)
             } catch {
                 ParolaLog.error(.library, "summary could not be saved to the library", [.error: .error(error)])
             }
         }
         guard isOnScreen(entryID, askedAt: artifacts) else { return }
         let before = aiResultsSnapshot
-        transcript?.install(summary: summary, keepingChapters: true)
+        let renames = transcript?.speakerRenames(since: asked) ?? [:]
+        transcript?.install(summary: summary.renamingOwners(renames), keepingChapters: true)
         adoptSavedChapters()
         guard let before else { return }
         let replacedSummary = before.summary.map { !$0.text.isEmpty } ?? false

@@ -108,7 +108,7 @@ extension AppModel {
                 return ActionItemParser.parse(result)
             },
             land: { [weak self] items, entryID in
-                await self?.landActionItems(items, for: entryID, askedAt: artifacts)
+                await self?.landActionItems(items, of: transcript, for: entryID, askedAt: artifacts)
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
@@ -121,16 +121,24 @@ extension AppModel {
         if started != nil { actionItemsError = nil }
     }
 
-    private func landActionItems(_ items: [ActionItem], for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
+    /// The items name the speakers as `asked` did, so they take the names given since.
+    private func landActionItems(_ found: [ActionItem], of asked: Transcript, for entryID: LibraryEntry.ID?, askedAt artifacts: Int) async {
         if let entryID {
+            let shown = isOnScreen(entryID, askedAt: artifacts) ? transcript : nil
             do {
-                try await library.setActionItems(items, for: entryID)
+                try await library.mutateTranscript(for: entryID, reindex: false) { stored in
+                    let renames = (shown ?? stored).speakerRenames(since: asked)
+                    stored.actionItems = found.map { $0.renamingAssignee(renames) }
+                    stored.clearStaleAfterTrim(.actionItems)
+                }
             } catch {
                 ParolaLog.error(.library, "action items could not be saved to the library", [.error: .error(error)])
             }
         }
         guard isOnScreen(entryID, askedAt: artifacts) else { return }
         let before = aiResultsSnapshot
+        let renames = transcript?.speakerRenames(since: asked) ?? [:]
+        let items = found.map { $0.renamingAssignee(renames) }
         actionItems = items
         transcript?.actionItems = items
         transcript?.clearStaleAfterTrim(.actionItems)

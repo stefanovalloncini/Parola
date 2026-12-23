@@ -39,8 +39,8 @@ public extension Transcript {
         return copy
     }
 
-    /// Returns a copy with every speaker, and every owner the summary's tasks open with, rewritten through `map` in one pass. Each label is looked
-    /// up once against what it was, so `["A": "B", "B": "C"]` cannot chain A into C.
+    /// Returns a copy with every speaker, and every owner of a task in the summary or the action items, rewritten through `map` in one pass.
+    /// Each label is looked up once against what it was, so `["A": "B", "B": "C"]` cannot chain A into C.
     func renamingSpeakers(_ map: [String: String]) -> Transcript {
         var targets: [String: String] = [:]
         for (from, newName) in map {
@@ -64,11 +64,49 @@ public extension Transcript {
                 if changed { copy.segments[i].words = words }
             }
         }
-        copy.summary?.actionItems = (summary?.actionItems ?? []).map { item in
-            // The owner a task opens with: "Speaker 2: send the notes".
-            guard let colon = item.firstRange(of: ": "), let target = targets[String(item[..<colon.lowerBound])] else { return item }
+        copy.summary = summary?.renamingOwners(targets)
+        copy.actionItems = actionItems?.map { $0.renamingAssignee(targets) }
+        return copy
+    }
+
+    /// The label each speaker of `earlier`, this transcript as it was before, goes by now: the one most of their lines carry. A line that
+    /// is no longer there as it was counts for whoever speaks at its moment. Speakers who kept their label aren't in it.
+    func speakerRenames(since earlier: Transcript) -> [String: String] {
+        let byID = Dictionary(segments.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var lines: [String: [String: Int]] = [:]
+        for line in earlier.segments {
+            guard let was = line.speaker, !was.isEmpty else { continue }
+            let middle = (line.start + line.end) / 2
+            let same = byID[line.id].flatMap { $0.start == line.start ? $0 : nil }
+            guard let now = same ?? segments.first(where: { $0.start <= middle && middle < $0.end }) else { continue }
+            let label = now.speaker.flatMap { $0.isEmpty ? nil : $0 } ?? was
+            lines[was, default: [:]][label, default: 0] += 1
+        }
+        var renames: [String: String] = [:]
+        for (was, labels) in lines {
+            let most = labels.max { ($0.value, $0.key == was ? 1 : 0, $1.key) < ($1.value, $1.key == was ? 1 : 0, $0.key) }
+            if let most, most.key != was { renames[was] = most.key }
+        }
+        return renames
+    }
+}
+
+public extension Summary {
+    /// The summary with the owner a task opens with, as in "Speaker 2: send the notes", rewritten through `map`.
+    func renamingOwners(_ map: [String: String]) -> Summary {
+        var copy = self
+        copy.actionItems = actionItems.map { item in
+            guard let colon = item.firstRange(of: ": "), let target = map[String(item[..<colon.lowerBound])] else { return item }
             return target + item[colon.lowerBound...]
         }
         return copy
+    }
+}
+
+public extension ActionItem {
+    /// The same item, its assignee rewritten through `map`.
+    func renamingAssignee(_ map: [String: String]) -> ActionItem {
+        guard let assignee, let target = map[assignee] else { return self }
+        return ActionItem(id: id, assignee: target, task: task, dueDate: dueDate)
     }
 }

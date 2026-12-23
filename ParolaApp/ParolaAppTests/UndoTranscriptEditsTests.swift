@@ -162,17 +162,22 @@ struct UndoTranscriptEditsTests {
         #expect(model.transcript?.segments[2].speaker == "Speaker 1")
     }
 
-    @Test("a speaker rename takes the summary's tasks along, and one undo puts both back")
+    @Test("a speaker rename takes the summary's tasks and the action items along, and one undo puts them all back")
     func speakerRenameRenamesOwners() {
         let tasks = ["Speaker 1: send the notes", "Speaker 10: wait", "Ask Speaker 1: is it done?"]
         model.transcript?.summary = Summary(text: "A call.", actionItems: tasks)
+        let items = [ActionItem(assignee: "Speaker 1", task: "Send the notes"), ActionItem(assignee: "Speaker 10", task: "Wait")]
+        model.transcript?.actionItems = items
+        model.actionItems = items
 
         model.peopleController.applySpeakerRenames(["Speaker 1": "Alice"])
         #expect(model.transcript?.summary?.actionItems == ["Alice: send the notes", "Speaker 10: wait", "Ask Speaker 1: is it done?"])
+        #expect(model.actionItems.map(\.assignee) == ["Alice", "Speaker 10"])
 
         undo.undo()
         #expect(model.transcript?.segments[0].speaker == "Speaker 1")
         #expect(model.transcript?.summary?.actionItems == tasks)
+        #expect(model.actionItems == items && model.transcript?.actionItems == items)
         #expect(!undo.canUndo)
 
         undo.redo()
