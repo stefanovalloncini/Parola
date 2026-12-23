@@ -552,6 +552,7 @@ extension AppModel {
             do {
                 try await library.purge(id, onlyIfDeleted: true)
                 aiJobs.cancelAll(for: id, isDeleted: true)
+                aiJobs.chatReplies.setDraft("", for: id)
                 audioRemoval.forgetAudioRemoval(of: id)
                 voiceEntryPurged(id)
                 readAloud.entryRemoved(id)
