@@ -541,6 +541,7 @@ struct StageTape: Equatable {
     private func level(_ levels: [Float], label: LocalizedStringKey, lost: String? = nil) -> some View {
         let reading = Text(verbatim: AppFormat.percent(Double(levels.last ?? 0)))
         return reading
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityLabel(label)
             .accessibilityValue(lost.map { Text(verbatim: $0) } ?? (paused ? Text("Paused") : reading))
             .accessibilityAddTraits(.updatesFrequently)
