@@ -92,7 +92,9 @@ struct AskLibraryTurnView: View {
                 AskSmallTalkReply(ask: model.askLibrary, turn: turn, smallTalk: smallTalk)
             } else if let answer = turn.answer {
                 if answer.foundNothing, !turn.isAboutSelection {
-                    Text("No recording in this scope holds the words of your question. Try other words, or a wider scope.")
+                    (answer.missedPeriod
+                        ? Text("Nothing was recorded then.")
+                        : Text("No recording in this scope holds the words of your question. Try other words, or a wider scope."))
                         .font(DS.Font.body)
                         .foregroundStyle(DS.Color.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -170,6 +172,13 @@ struct AskLibraryAnswerView: View {
                     Text(verbatim: FailureText.message(for: ReplyCutOff()))
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.secondaryText)
+                }
+                if !answer.unsaid.isEmpty, !isAboutSelection {
+                    Text("Not in the recordings: \(DictationEditText.list(answer.unsaid))")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .axLeaf("Label.Unsaid")
                 }
                 if let count = answer.readPartsOf {
                     (count == 1 ? Text("Read parts of this recording") : Text("Read parts of \(count) recordings"))

@@ -221,7 +221,7 @@ final class SpokenQuestionController {
         if let smallTalk = turn.smallTalk { return .answered(AskLibraryModel.words(for: smallTalk)) }
         guard let answer = turn.answer else { return nil }
         if answer.foundNothing, !turn.isAboutSelection {
-            return .nothing(String(localized: "No recording holds the words of your question. Try other words."))
+            return .nothing(answer.missedPeriod ? String(localized: "Nothing was recorded then.") : String(localized: "No recording holds the words of your question. Try other words."))
         }
         guard !answer.text.isEmpty else { return .failed(String(localized: "No response"), canTryAgain: true) }
         return .answered(turn.isAboutSelection ? answer.text : LibraryAnswer.withoutCitations(answer.text))
