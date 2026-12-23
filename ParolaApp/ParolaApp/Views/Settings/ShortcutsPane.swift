@@ -181,7 +181,7 @@ private struct DictateAndTranslateRow: View {
         VStack(alignment: .leading, spacing: DS.Spacing.snug) {
             SettingRow(
                 "Dictate and translate",
-                description: "Works like the dictation shortcut, but your words go in translated into this language. History keeps both texts."
+                description: "Your words go in translated into this language. History keeps both texts."
             ) {
                 HStack(spacing: DS.Spacing.small) {
                     Picker("Translate into", selection: $settings.dictationTranslateTarget) {
