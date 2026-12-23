@@ -59,7 +59,7 @@ xcodegen generate
 xcodebuild -project ParolaiOS.xcodeproj -scheme ParolaiOS -destination 'generic/platform=iOS Simulator' build-for-testing
 ```
 
-In Xcode, pick a Simulator and run the `ParolaiOS` scheme; ⌘U runs the unit tests. The `ParolaiOSUITests` scheme holds a few UI tests that drive the app against a made-up library.
+In Xcode, pick a Simulator and run the `ParolaiOS` scheme; ⌘U runs the unit tests. The `ParolaiOSUITests` scheme holds a few UI tests that drive the app against a made-up library. Run them on an iPad Simulator too: its sidebar, search included, is built differently.
 
 The Simulator needs no developer account. To run on your own iPhone or iPad you need your own team, bundle ids and App Group, and as with the Mac's team ID in [RELEASING.md](RELEASING.md), keep them in a local copy and out of your commits:
 
