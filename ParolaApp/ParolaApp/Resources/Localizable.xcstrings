@@ -65839,6 +65839,35 @@
         }
       }
     },
+    "Also takes out “I mean”: “Monday, I mean, Tuesday” becomes “Monday, Tuesday”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nimmt auch „I mean“ heraus: Aus „Monday, I mean, Tuesday“ wird „Monday, Tuesday“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También quita “I mean”: “Monday, I mean, Tuesday” pasa a ser “Monday, Tuesday”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retire aussi « I mean » : « Monday, I mean, Tuesday » devient « Monday, Tuesday »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toglie anche “I mean”: “Monday, I mean, Tuesday” diventa “Monday, Tuesday”."
+          }
+        }
+      }
+    },
     "Strip self-corrections": {
       "extractionState": "manual",
       "localizations": {
