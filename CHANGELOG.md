@@ -261,6 +261,7 @@ The changes you are most likely to notice:
 - A damaged model can be repaired without downloading all of it again.
 - The Export sheet groups its options into the file, the text and the times. Options that only move times show once timestamps are on.
 - Sheets and option popovers are laid out like Settings: what belongs together is in one box, a line runs between the rows, and names are on the left with their controls on the right.
+- A transcript's Details list the entry first, then how it was transcribed, then the counts, with a line between rows.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
@@ -346,6 +347,7 @@ The changes you are most likely to notice:
 - The names of the ways the dictation shortcut works follow the interface language.
 - Parola no longer crashes in small windows on macOS 27.0, or hangs there when a recording is stopped right after it starts.
 - VoiceOver can read and flip the switches in Settings and in the sheets.
+- Corrected texts in Italian, Spanish, French and German.
 
 ## 1.0.0 — 2026-12-05
 
