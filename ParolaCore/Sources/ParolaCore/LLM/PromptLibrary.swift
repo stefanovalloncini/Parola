@@ -5,13 +5,6 @@ public actor PromptLibrary {
         AppVariant.current.applicationSupport.appending(path: "Prompts.json")
     }
 
-    public struct OutdatedBuiltIn: Sendable, Hashable {
-        public let id: UUID
-        public let name: String
-        public let storedVersion: Int
-        public let currentVersion: Int
-    }
-
     enum LoadFailure: Sendable, Equatable {
         case unreadable
         case undecodable
@@ -19,35 +12,18 @@ public actor PromptLibrary {
 
     private let storageURL: URL
     public private(set) var userPrompts: [Prompt]
-    public private(set) var outdatedBuiltIns: [OutdatedBuiltIn]
     public private(set) var lastSaveFailed = false
     private(set) var loadFailure: LoadFailure?
 
     public init(storageURL: URL = PromptLibrary.defaultStorageURL) {
         self.storageURL = storageURL
         var loadedUser: [Prompt] = []
-        var stale: [OutdatedBuiltIn] = []
         var failure: LoadFailure?
         do {
             let data = try Data(contentsOf: storageURL)
             let decoded = try JSONDecoder().decode([Prompt].self, from: data)
-            let currentByID = Dictionary(uniqueKeysWithValues: Prompt.builtIns.map { ($0.id, $0) })
-            for stored in decoded {
-                if let current = currentByID[stored.id] {
-                    if stored.version < current.version {
-                        stale.append(OutdatedBuiltIn(
-                            id: current.id,
-                            name: current.name,
-                            storedVersion: stored.version,
-                            currentVersion: current.version
-                        ))
-                    }
-                    continue
-                }
-                if !stored.isBuiltIn {
-                    loadedUser.append(stored)
-                }
-            }
+            let builtInIDs = Set(Prompt.builtIns.map(\.id))
+            loadedUser = decoded.filter { !$0.isBuiltIn && !builtInIDs.contains($0.id) }
         } catch {
             // No file is a first run; both other failures hide prompts, but only unparseable bytes are safe to move aside.
             let code = (error as? CocoaError)?.code
@@ -58,7 +34,6 @@ public actor PromptLibrary {
             }
         }
         self.userPrompts = loadedUser
-        self.outdatedBuiltIns = stale
         self.loadFailure = failure
     }
 
@@ -110,10 +85,6 @@ public actor PromptLibrary {
         let place = { (index: Int) in rank[prompts[index].id] ?? ids.count + index }
         userPrompts = prompts.indices.sorted { place($0) < place($1) }.map { prompts[$0] }
         return save()
-    }
-
-    public func dismissOutdatedBuiltIn(_ id: UUID) {
-        outdatedBuiltIns.removeAll { $0.id == id }
     }
 
     @discardableResult

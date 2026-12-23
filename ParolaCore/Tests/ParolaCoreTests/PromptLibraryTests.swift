@@ -188,8 +188,8 @@ struct PromptLibraryTests {
         #expect(decoded.version == 1)
     }
 
-    @Test("Outdated built-in is flagged when stored version is behind")
-    func outdatedBuiltInDetected() async throws {
+    @Test("a stored copy of a built-in prompt is not listed beside the built-in one")
+    func storedBuiltInIsNotDoubled() async throws {
         let url = makeTempStorage()
         let stale = [Prompt(
             id: Prompt.builtIns[0].id,
@@ -201,28 +201,6 @@ struct PromptLibraryTests {
         let data = try JSONEncoder().encode(stale)
         try data.write(to: url)
         let lib = PromptLibrary(storageURL: url)
-        let outdated = await lib.outdatedBuiltIns
-        #expect(outdated.count == 1)
-        #expect(outdated.first?.id == Prompt.builtIns[0].id)
-        #expect(outdated.first?.storedVersion == 0)
-        #expect(outdated.first?.currentVersion == 1)
-    }
-
-    @Test("dismissOutdatedBuiltIn clears the flag for that id")
-    func dismissOutdatedBuiltIn() async throws {
-        let url = makeTempStorage()
-        let stale = [Prompt(
-            id: Prompt.builtIns[0].id,
-            name: Prompt.builtIns[0].name,
-            instructions: Prompt.builtIns[0].instructions,
-            isBuiltIn: true,
-            version: 0
-        )]
-        let data = try JSONEncoder().encode(stale)
-        try data.write(to: url)
-        let lib = PromptLibrary(storageURL: url)
-        await lib.dismissOutdatedBuiltIn(Prompt.builtIns[0].id)
-        let outdated = await lib.outdatedBuiltIns
-        #expect(outdated.isEmpty)
+        #expect(await lib.allPrompts.map(\.id) == Prompt.builtIns.map(\.id))
     }
 }
