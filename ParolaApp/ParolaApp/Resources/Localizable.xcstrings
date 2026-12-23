@@ -58702,6 +58702,41 @@
         }
       }
     },
+    "Search.Prompt.Dictations": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diktate durchsuchen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Dictations"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar en los dictados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nelle dettature"
+          }
+        }
+      }
+    },
     "Search.Prompt.Queue": {
       "extractionState": "manual",
       "localizations": {
@@ -90956,7 +90991,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher une dictée"
+            "value": "Rechercher dans les dictées"
           }
         },
         "it": {
