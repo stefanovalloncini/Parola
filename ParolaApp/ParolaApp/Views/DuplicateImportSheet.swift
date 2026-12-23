@@ -17,19 +17,14 @@ struct DuplicateImportSheet: View {
             Text("\(pending.fileURL.lastPathComponent) matches a transcript you already have."),
             leaf: "Duplicate.Text.Summary"
         )
-        .sheetSize(width: 480, minHeight: 200, maxHeight: 360)
+        .sheetSize(width: 480, minHeight: 200, maxHeight: 480)
         .footerHasCancel()
         .axBranch("Duplicate")
     }
 
     private var contentBody: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            VStack(alignment: .leading, spacing: DS.Spacing.snug) {
-                Text(pending.entryTitle)
-                    .font(DS.Font.heading)
-                    .lineLimit(2)
-                    .axLeaf("Duplicate.Text.Title")
-
+        SettingsForm {
+            Section {
                 if let model = LibraryEntryDisplay.modelName(raw: pending.modelName) {
                     detail("Model", model)
                 }
@@ -37,40 +32,36 @@ struct DuplicateImportSheet: View {
                 if let seconds = pending.durationSeconds, seconds > 0 {
                     detail("Length", Timecode.format(seconds))
                 }
+            } header: {
+                Text(verbatim: pending.entryTitle)
+                    .lineLimit(2)
+                    .axLeaf("Duplicate.Text.Title")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(DS.Spacing.regular)
-            .wellBackground()
-
-            Toggle("Remember this choice", isOn: $remember)
-                .toggleStyle(.checkbox)
-                .fixedSize()
-                .axLeaf("Duplicate.Toggle.Remember")
-
-            Spacer(minLength: 0)
+            SettingsSection {
+                Toggle("Remember this choice", isOn: $remember)
+                    .axLeaf("Duplicate.Toggle.Remember")
+            }
         }
-        .padding(DS.Spacing.regular)
+        .sheetForm()
     }
 
     private func detail(_ label: LocalizedStringKey, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-            Text(label)
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .frame(width: 56, alignment: .leading)
-            Text(value)
-                .font(DS.Font.secondary)
+        LabeledContent {
+            Text(verbatim: value)
+                .foregroundStyle(DS.Color.primaryText)
                 .lineLimit(1)
+        } label: {
+            Text(label)
         }
     }
 
     private var footerBody: some View {
         HStack(spacing: DS.Spacing.small) {
-            Spacer(minLength: 0)
-
             Button("Transcribe Again") { model.transcribeDuplicateAgain(remembering: remember) }
                 .sheetSecondaryAction()
                 .axLeaf("Duplicate.Button.TranscribeAgain")
+
+            Spacer(minLength: DS.Spacing.small)
 
             Button("Cancel") { model.dismissDuplicateImport() }
                 .sheetSecondaryAction()
