@@ -27,6 +27,9 @@ struct LiveCaptionsView: View {
             .overlay(alignment: .top) { controls }
             .overlay(alignment: .topTrailing) { translateIndicator }
             .onHover(perform: hoverChanged)
+            .onChange(of: controller.state.error) { _, error in
+                if let error { announce(error, priority: .high) }
+            }
             .contextMenu { CaptionAppearanceItems() }
             .axBranch("LiveCaptions")
     }
@@ -45,13 +48,16 @@ struct LiveCaptionsView: View {
         0.45 + 0.35 * (min(1, max(0.5, opacity)) - 0.5) / 0.5
     }
 
+    /// VoiceOver has no pointer to bring the controls in with, so for it they stay.
+    private var showsControls: Bool { controlsShown || controller.model?.voiceOverIsRunning == true }
+
     @ViewBuilder
     private var controls: some View {
         if let model = controller.model {
             LiveCaptionsControls(controller: controller, model: model)
-                .opacity(controlsShown ? 1 : 0)
-                .allowsHitTesting(controlsShown)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: controlsShown)
+                .opacity(showsControls ? 1 : 0)
+                .allowsHitTesting(showsControls)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: showsControls)
         }
     }
 
@@ -72,10 +78,11 @@ struct LiveCaptionsView: View {
                 }
                 Image(systemName: controller.inputNote == nil ? DS.Symbol.translation : DS.Symbol.microphone)
                     .font(.system(size: 12))
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(.white.opacity(0.55))
             .padding(10)
-            .opacity(controlsShown ? 0 : 1)
+            .opacity(showsControls ? 0 : 1)
         }
     }
 
@@ -154,6 +161,7 @@ struct LiveCaptionsView: View {
         } else {
             Image(systemName: "waveform")
                 .symbolEffect(.variableColor.iterative, isActive: controller.state.isActive)
+                .accessibilityHidden(true)
         }
     }
 

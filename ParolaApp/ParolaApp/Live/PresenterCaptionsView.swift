@@ -25,7 +25,7 @@ struct PresenterCaptionsView: View {
                 .padding(.horizontal, 120)
                 .padding(.vertical, 80)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if hovering {
+            if hovering || controller.model?.voiceOverIsRunning == true {
                 closeButton
                     .padding(DS.Spacing.large)
                     .transition(.opacity)
@@ -50,6 +50,7 @@ struct PresenterCaptionsView: View {
                     .font(.system(size: fontSize / 2))
                     .foregroundStyle(.white.opacity(0.4))
                     .symbolEffect(.variableColor.iterative, isActive: controller.state.isActive)
+                    .accessibilityHidden(true)
                 Text(statusText)
                     .font(.system(size: fontSize / 2.4, weight: .medium))
                     .foregroundStyle(.white.opacity(0.5))
@@ -76,6 +77,7 @@ struct PresenterCaptionsView: View {
         .buttonBorderShape(.circle)
         .environment(\.colorScheme, .dark)
         .help("Exit Presenter (Esc)")
+        .accessibilityLabel("Exit Presenter Mode")
     }
 }
 

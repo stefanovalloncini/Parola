@@ -11,8 +11,8 @@ struct LiveCaptionsControls: View {
             spokenLanguage
             translate
             Spacer(minLength: 0)
-            menu("textformat.size", id: "Menu.Size") { CaptionAppearanceItems() }
-            menu("ellipsis", id: "Menu.More") { moreItems }
+            menu("Appearance", symbol: "textformat.size", id: "Menu.Size") { CaptionAppearanceItems() }
+            menu("More", symbol: "ellipsis", id: "Menu.More") { moreItems }
             Button(action: stop) { glyph("xmark") }
                 .buttonStyle(WashOverButtonStyle(tinted: true))
                 .help("Stop Live Captions")
@@ -41,6 +41,8 @@ struct LiveCaptionsControls: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Listen To")
+        .accessibilityLabel("Listen To")
+        .accessibilityValue(Text(verbatim: sourceName))
         .axLeaf("Menu.ListenTo")
     }
 
@@ -67,6 +69,8 @@ struct LiveCaptionsControls: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Spoken Language")
+        .accessibilityLabel("Spoken Language")
+        .accessibilityValue(Text(verbatim: languageName))
         .axLeaf("Menu.SpokenLanguage")
     }
 
@@ -90,6 +94,8 @@ struct LiveCaptionsControls: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Translate To")
+        .accessibilityLabel("Translate To")
+        .accessibilityValue(Text(verbatim: translateName))
         .axLeaf("Menu.TranslateTo")
     }
 
@@ -100,20 +106,24 @@ struct LiveCaptionsControls: View {
             .disabled(!controller.hasHistory)
     }
 
-    private func menu<Items: View>(_ symbol: String, id: String, @ViewBuilder items: () -> Items) -> some View {
+    private func menu<Items: View>(_ title: LocalizedStringKey, symbol: String, id: String, @ViewBuilder items: () -> Items) -> some View {
         Menu(content: items) { glyph(symbol) }
             .menuStyle(.button)
             .buttonStyle(WashOverButtonStyle(tinted: true))
             .menuIndicator(.hidden)
             .fixedSize()
+            .help(title)
+            .accessibilityLabel(title)
             .axLeaf(id)
     }
 
     private func chip(symbol: String, title: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: 12))
+                .accessibilityHidden(true)
             Text(verbatim: title).font(.system(size: 12, weight: .medium)).lineLimit(1)
             Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                .accessibilityHidden(true)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 10)
@@ -153,6 +163,14 @@ struct LiveCaptionsControls: View {
 
     private var languageName: String {
         model.settings.selectedLanguage.map { SupportedLanguages.displayName(for: $0) } ?? LanguagePickerPopover.autoLabel
+    }
+
+    private var translateName: String {
+        switch controller.translateTarget {
+        case .off: String(localized: "Off")
+        case .whisperEnglish: SupportedLanguages.displayName(for: "en")
+        case .language(let code): SupportedLanguages.displayName(for: code)
+        }
     }
 
     private var languageBinding: Binding<String?> {

@@ -52,7 +52,7 @@ struct MiniPlayerWindow: View {
             }
             .buttonStyle(GlyphButtonStyle(side: 20, form: .circle))
             .keyboardShortcut("w", modifiers: .command)
-            .opacity(hovering ? 1 : 0)
+            .opacity(hovering || model.voiceOverIsRunning ? 1 : 0)
             .help("Close")
             .accessibilityLabel("Close")
             .axLeaf("MiniPlayer.Button.Close")
