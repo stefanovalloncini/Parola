@@ -64303,31 +64303,31 @@
         }
       }
     },
-    "Settings ▸ Local Models has Cohere Transcribe 2.0 Nano, the most accurate in our tests, and Parakeet TDT Ultra, the fastest.": {
+    "Settings ▸ Local Models has Cohere Transcribe 2.0 Nano, the most accurate in our tests on Italian and distant voices, and Parakeet TDT Ultra, the fastest.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unter Einstellungen ▸ Lokale Modelle findest du Cohere Transcribe 2.0 Nano, das genaueste in unseren Tests, und Parakeet TDT Ultra, das schnellste."
+            "value": "Unter Einstellungen ▸ Lokale Modelle findest du Cohere Transcribe 2.0 Nano, in unseren Tests das genaueste bei Italienisch und entfernten Stimmen, und Parakeet TDT Ultra, das schnellste."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En Ajustes ▸ Modelos locales están Cohere Transcribe 2.0 Nano, el más preciso en nuestras pruebas, y Parakeet TDT Ultra, el más rápido."
+            "value": "En Ajustes ▸ Modelos locales están Cohere Transcribe 2.0 Nano, el más preciso en nuestras pruebas con el italiano y las voces lejanas, y Parakeet TDT Ultra, el más rápido."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans Réglages ▸ Modèles locaux, vous trouverez Cohere Transcribe 2.0 Nano, le plus précis dans nos tests, et Parakeet TDT Ultra, le plus rapide."
+            "value": "Dans Réglages ▸ Modèles locaux, vous trouverez Cohere Transcribe 2.0 Nano, le plus précis dans nos tests pour l'italien et les voix lointaines, et Parakeet TDT Ultra, le plus rapide."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "In Impostazioni ▸ Modelli locali: Cohere Transcribe 2.0 Nano, il più preciso nei nostri test, e Parakeet TDT Ultra, il più veloce."
+            "value": "In Impostazioni ▸ Modelli locali: Cohere Transcribe 2.0 Nano, il più preciso nei nostri test con l'italiano e le voci lontane, e Parakeet TDT Ultra, il più veloce."
           }
         }
       }

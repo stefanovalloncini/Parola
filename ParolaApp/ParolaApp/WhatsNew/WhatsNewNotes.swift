@@ -56,7 +56,7 @@ enum WhatsNewNotes {
             WhatsNewLine(
                 symbol: DS.Symbol.speechModel,
                 title: "Two new speech models",
-                text: "Settings ▸ Local Models has Cohere Transcribe 2.0 Nano, the most accurate in our tests, and Parakeet TDT Ultra, the fastest."
+                text: "Settings ▸ Local Models has Cohere Transcribe 2.0 Nano, the most accurate in our tests on Italian and distant voices, and Parakeet TDT Ultra, the fastest."
             ),
         ]),
     ]
