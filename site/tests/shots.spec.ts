@@ -28,11 +28,11 @@ async function sourcesOf(picture: Locator): Promise<Sources> {
 const themed = "picture:has(source[media*='prefers-color-scheme: dark'])";
 
 async function visibleThemed(page: Page): Promise<Locator[]> {
-  const hero = page.locator(`[data-hero] ${themed}`);
+  const app = page.locator(`[data-app] ${themed}`);
   const library = page.locator(`#library ${themed}`);
   await library.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  return [hero, library];
+  return [app, library];
 }
 
 test.describe("dark scheme", () => {
@@ -72,24 +72,24 @@ test.describe("dark scheme", () => {
     expect(requested.filter((url) => lightOnly.has(url))).toEqual([]);
   });
 
-  test("the hero LCP image is not double-fetched", async ({ page }) => {
+  test("the first image is not double-fetched", async ({ page }) => {
     const requested: string[] = [];
     page.on("request", (request) => requested.push(request.url()));
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    const hero = page.locator(`[data-hero] ${themed}`);
-    const { dark, light } = await sourcesOf(hero);
+    const app = page.locator(`[data-app] ${themed}`);
+    const { dark, light } = await sourcesOf(app);
     const lightOnly = light.filter((url) => !dark.includes(url));
     expect(requested.filter((url) => lightOnly.includes(url))).toEqual([]);
     expect(requested.some((url) => dark.includes(url))).toBe(true);
   });
 
-  test("phones get a smaller hero capture than desktops", async ({ page }) => {
+  test("phones get a smaller app capture than desktops", async ({ page }) => {
     const widthOf = async () => {
       await page.goto("/");
-      const hero = page.locator(`[data-hero] ${themed} img`);
-      await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
-      return hero.evaluate((img: HTMLImageElement) => img.naturalWidth);
+      const app = page.locator(`[data-app] ${themed} img`);
+      await expect.poll(() => app.evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
+      return app.evaluate((img: HTMLImageElement) => img.naturalWidth);
     };
     await page.setViewportSize({ width: 1440, height: 900 });
     const desktop = await widthOf();
@@ -112,12 +112,12 @@ test.describe("light scheme", () => {
 
   test("the shots follow a switch to dark without a reload", async ({ page }) => {
     await page.goto("/");
-    const hero = page.locator(`[data-hero] ${themed}`);
-    expect((await sourcesOf(hero)).light).toContain((await sourcesOf(hero)).current);
+    const app = page.locator(`[data-app] ${themed}`);
+    expect((await sourcesOf(app)).light).toContain((await sourcesOf(app)).current);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect
       .poll(async () => {
-        const { dark, current } = await sourcesOf(hero);
+        const { dark, current } = await sourcesOf(app);
         return dark.includes(current);
       })
       .toBe(true);
@@ -128,7 +128,7 @@ test.describe("light scheme", () => {
       await page.goto(path);
       return (await sourcesOf(page.locator(`${selector} picture`).first())).light;
     };
-    for (const selector of ["[data-hero]", "#library", "#summary"]) {
+    for (const selector of ["[data-app]", "#library", "#summary"]) {
       const english = await lightOf("/", selector);
       const italian = await lightOf("/it/", selector);
       expect(
@@ -142,7 +142,7 @@ test.describe("light scheme", () => {
     for (const path of ["/", "/it/"]) {
       await page.goto(path);
       const alts = await page
-        .locator("[data-hero] picture img, article.row picture img")
+        .locator("[data-app] picture img, #features picture img")
         .evaluateAll((images) => images.map((img) => img.getAttribute("alt") ?? ""));
       expect(alts.length, path).toBe(3);
       expect(

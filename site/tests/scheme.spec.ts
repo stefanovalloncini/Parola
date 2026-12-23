@@ -89,22 +89,6 @@ test.describe("dark scheme", () => {
     }
   });
 
-  test("the sage and forest bands darken with the page", async ({ page }) => {
-    await page.goto("/");
-    for (const band of ["[data-hero]", "#privacy", "#download", "footer"]) {
-      const background = await page
-        .locator(band)
-        .evaluate((element) => getComputedStyle(element).backgroundColor);
-      expect(luminance(background), band).toBeLessThan(0.1);
-      await page.emulateMedia({ colorScheme: "light" });
-      const light = await page
-        .locator(band)
-        .evaluate((element) => getComputedStyle(element).backgroundColor);
-      expect(light, band).not.toBe(background);
-      await page.emulateMedia({ colorScheme: "dark" });
-    }
-  });
-
   test("a black-background mark tile carries the light ring", async ({ page }) => {
     await page.goto("/");
     const shadow = await page

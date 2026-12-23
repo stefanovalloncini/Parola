@@ -117,8 +117,6 @@ function collect(): Sample[] {
   document.documentElement.classList.add("hit-all");
   const found: Sample[] = [];
   for (const element of owners) {
-    // These labels sit under 3.2:1 in light; known, left as is.
-    if (element.closest(".doc .ext, .fields span")) continue;
     const style = getComputedStyle(element);
     const box = textBox(element);
     if (style.visibility === "hidden" || !box) continue;
@@ -186,6 +184,9 @@ for (const path of ["/", "/it/"]) {
     test.setTimeout(90_000);
     await page.goto(path);
     await page.addStyleTag({ content: probeStyles });
+    await page.evaluate(() =>
+      document.querySelectorAll("details").forEach((question) => (question.open = true)),
+    );
     const measured = new Set<string>();
     const failures: string[] = [];
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -209,7 +210,7 @@ for (const path of ["/", "/it/"]) {
         }
       }
     }
-    expect(measured.size).toBeGreaterThan(80);
+    expect(measured.size).toBeGreaterThan(70);
     expect(failures).toEqual([]);
   });
 }

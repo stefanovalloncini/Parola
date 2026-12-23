@@ -1,6 +1,5 @@
 ---
 import "@fontsource-variable/inter/opsz.css";
-import "@fontsource/newsreader/400.css";
 import "../styles/global.css";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
@@ -26,14 +25,11 @@ const ogImage = absolute(locale === "it" ? "/og-it.png" : "/og.png");
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
-    <script is:inline>
-      document.documentElement.classList.add("js");
-    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#547258" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#3c5643" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1511" />
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -70,12 +66,6 @@ const ogImage = absolute(locale === "it" ? "/og-it.png" : "/og.png");
     <Footer />
   </body>
 </html>
-
-<script>
-  import { playWhenVisible, revealWords } from "../scripts/reveal";
-  revealWords();
-  playWhenVisible();
-</script>
 
 <style>
   body {

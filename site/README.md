@@ -17,14 +17,11 @@ the build and the Playwright tests.
 - `src/assets/shots/` holds captures of the real app, 1180 × 760 pt at 2x, named
   `<view>-light.png` and `<view>-dark.png`. `src/assets/shots/it/` has the ones taken with the app
   running in Italian; the Italian page falls back to the English capture when there is none.
-- The karaoke card reads the app's own demo clip from
-  `ParolaApp/ParolaApp/Resources/Introduction/`, so a new recording there shows up here too.
-- The waveform and nib in the header, the hero and the close are drawn from `src/data/horizon.ts`,
-  the icon's geometry on its full-bleed 1024 grid.
+- The app's icon comes from `ParolaApp/ParolaApp/Resources/Assets.xcassets/AppIcon.appiconset/`.
 - `pnpm brand` redraws `public/favicon.svg` and `public/apple-touch-icon.png` from the icon's bar
   geometry in `src/data/brand.ts`.
-- The icons are Phosphor glyphs (MIT) and brand marks from Simple Icons (CC0) and Lobe Icons (MIT);
-  the marks belong to their owners and only name products Parola works with.
+- The marks of the AI services come from Simple Icons (CC0) and Lobe Icons (MIT), and the sparkle from
+  Phosphor (MIT). They belong to their owners and only name products Parola works with.
 - `pnpm og` renders `public/og.png` and `public/og-it.png` from `/og-card` and `/it/og-card`
   while `pnpm dev` is running.
 
