@@ -43,7 +43,7 @@ struct AddToRemindersSheet: View {
             content: { content(ask, reminders) },
             footer: { footer(ask, reminders) }
         )
-        .sheetDescription(Text("Each selected task becomes a reminder, with the transcript's title as its note."))
+        .sheetDescription(Text("Each selected task becomes a reminder. Its note has the transcript's title and a link to it."))
         .sheetSize(width: 480, minHeight: 260, maxHeight: 560)
         .footerHasCancel()
         .axBranch("AddToReminders")
