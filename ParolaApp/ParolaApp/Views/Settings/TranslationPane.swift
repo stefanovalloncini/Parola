@@ -9,10 +9,11 @@ struct TranslationPane: View {
         return SettingsForm {
             SettingsSection("After transcribing") {
                 SettingRow("Translate new transcripts",
-                           description: "The transcript opens right away and the translation fills in. A watched folder can choose otherwise in its options.") {
+                           description: "The transcript opens right away and the translation follows.") {
                     Toggle("", isOn: $settings.autoTranslate).labelsHidden()
                         .axLeaf("Translation.Toggle.AutoTranslate")
                 }
+                .help("A watched folder can choose otherwise in its options.")
                 if model.settings.autoTranslate {
                     SettingRow("Translate into", description: "A transcript already in this language, or in an unknown one, is left as it is.") {
                         Picker("", selection: $settings.autoTranslateTarget) {
@@ -48,7 +49,7 @@ struct TranslationPane: View {
                     }
                 }
                 SettingRow("Show translations side by side",
-                           description: "Off puts the translation under each segment instead of beside it.") {
+                           description: "Off, the translation goes under each paragraph.") {
                     Toggle("", isOn: $settings.translationSideBySide).labelsHidden()
                         .axLeaf("Translation.Toggle.SideBySide")
                 }
@@ -60,7 +61,7 @@ struct TranslationPane: View {
             }
             Section {
                 SettingRow("Translate to English by default",
-                           description: "Applies to new files, recordings and links. Live captions have a setting of their own, and dictation keeps the spoken language.") {
+                           description: "Applies to new files, recordings and links, not to live captions or dictation.") {
                     Toggle("", isOn: $settings.translate).labelsHidden()
                         .axLeaf("Translation.Toggle.TranslateByDefault")
                 }
@@ -72,7 +73,7 @@ struct TranslationPane: View {
                         SettingsWarning(warning)
                             .axLeaf("Translation.Label.TranslateWarning")
                     }
-                    Text("Whisper translates from the detected source language into English. Only multilingual Whisper models can translate.")
+                    Text("Whisper then writes the transcript in English instead of the spoken language. Only its multilingual models can.")
                         .foregroundStyle(.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)

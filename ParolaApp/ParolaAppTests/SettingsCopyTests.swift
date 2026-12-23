@@ -137,7 +137,7 @@ struct SettingsCopyTests {
         let keys = [
             "Microphone access is off",
             "Parola needs the microphone to record and dictate.",
-            "Whisper translates from the detected source language into English. Only multilingual Whisper models can translate.",
+            "Whisper then writes the transcript in English instead of the spoken language. Only its multilingual models can.",
         ]
         for key in keys {
             #expect(italian.localizedString(forKey: key, value: "MISSING", table: nil) != "MISSING", "\(key)")
