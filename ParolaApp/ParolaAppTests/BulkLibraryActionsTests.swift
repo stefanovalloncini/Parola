@@ -114,7 +114,7 @@ struct BulkLibraryActionsTests {
             language: "en", modelName: "stub"
         )
 
-        await model.landBatchRerun(job, BatchRerun(entryID: entry.id, title: "Call", source: .systemAudio), transcript: rerun)
+        await model.landBatchRerun(job, BatchRerun(entryID: entry.id, title: "Call", source: .systemAudio), transcript: rerun, transcribed: true)
         await model.awaitLandingSteps()
         await model.peopleController.awaitSpeakerAssignmentWrites()
 
