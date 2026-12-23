@@ -25,6 +25,10 @@ swift build          # .build/debug/parola, .build/debug/parola-mcp
 
 ## Setup
 
+Once a program is connected, ask it in plain words: "transcribe
+~/Recordings/standup.m4a as SRT next to the file". The engine runs on your Mac, and
+a program that shows progress gets it while the model runs.
+
 ### From Settings
 
 Settings ▸ MCP & Automation connects Claude Code, Cursor and Codex for you. Pick
@@ -70,6 +74,9 @@ bare `parola mcp` works too:
 ```sh
 claude mcp add --scope user parola -- parola mcp
 ```
+
+With a source build that isn't on your `PATH`, give the absolute path of
+`ParolaCore/.build/debug/parola` instead.
 
 To reach the app's bundled CLI as a bare `parola`, click Install beside Terminal
 command in Settings ▸ MCP & Automation. It writes `~/.local/bin/parola`, a small
