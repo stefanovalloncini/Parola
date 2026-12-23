@@ -67,7 +67,7 @@ struct RecentlyDeletedView: View {
             } header: {
                 Text("Transcripts are removed for good \(AppModel.trashRetentionDays) days after you delete them.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .textCase(nil)
             }
         }
@@ -200,6 +200,7 @@ struct RecentlyDeletedView: View {
         }
         .padding(.vertical, DS.Spacing.tight)
         .listRowInsets(EdgeInsets(top: 6, leading: DS.Layout.screenMargin, bottom: 6, trailing: DS.Layout.screenMargin))
+        .listRowSeparator(.hidden)
         .accessibilityElement(children: .combine)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button { model.restoreEntry(entry.id) } label: {
