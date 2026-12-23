@@ -212,7 +212,7 @@ The changes you are most likely to notice:
 - The bridge's `getBatchJobs` says how long each running file has been transcribing and about how long it has left, and how long each finished one took.
 - The bridge's `getBatchJobs` names the online service each file's audio goes to, with `online` true for that row. `parola app transcribe` shows the name beside the file and in its summary.
 - `parola_transcribe` no longer replaces a file that is already at `output_path`: the call fails and says so. Pass `overwrite: true` to replace it.
-- `parola mcp --allow <folder>` keeps the files the MCP tools read and write inside the folders you name, and keeps the tools from changing library entries and words unless you add `--allow-edits`. [docs/mcp.md](docs/mcp.md) has an example.
+- `parola mcp --allow <folder>` keeps the files the MCP tools read and write inside the folders you name, and keeps the tools from changing library entries, words and the selected model unless you add `--allow-edits`. [docs/mcp.md](docs/mcp.md) has an example.
 - The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
 - New MCP tools rename a library entry, set or clear its labels, move it to a folder, add a line to its notes, and list, add and remove words. Each call changes one entry or word through the running app, and none deletes a recording.
 
