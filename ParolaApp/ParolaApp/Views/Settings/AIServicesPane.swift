@@ -39,7 +39,10 @@ struct AIServicesPane: View {
             SettingHelper(text: "Apple Intelligence and the models you download here work on this Mac. Your services get the text of the transcript.")
             ResetPaneButton(scope: .aiServices)
         }
-        .task { onDevice = await LanguageModelFactory.onDeviceAvailability() }
+        .task {
+            model.localModels.readIncomplete()
+            onDevice = await LanguageModelFactory.onDeviceAvailability()
+        }
         .sheet(item: $editing) { draft in
             AIServiceEditor(
                 draft: draft,
@@ -356,10 +359,16 @@ private struct LocalModelRow: View {
 
     private var status: String {
         if let failure = models.failures[local.id] { return failure }
+        if let stopped { return stopped }
         guard models.isInstalled(local.id) || models.deleting.contains(local.id) else {
             return String(localized: "Answers on this Mac, nothing leaves it. \(AppFormat.byteSize(local.sizeBytes)) to download.")
         }
         return String(localized: "Downloaded. Answers on this Mac, nothing leaves it.")
+    }
+
+    private var stopped: String? {
+        guard let here = models.incomplete[local.id], !models.deleting.contains(local.id) else { return nil }
+        return here.reason == .interrupted ? DownloadText.stopped(at: here.heldBytes, of: local.sizeBytes) : DownloadText.repairNote(here.reason)
     }
 
     @ViewBuilder
@@ -380,8 +389,23 @@ private struct LocalModelRow: View {
             .accessibilityLabel("Delete \(local.displayName)")
             .axLeaf("AIServices.Local.\(slug).Delete")
         } else {
+            if stopped != nil {
+                Button { models.delete(local) } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(DS.Color.secondaryText)
+                .help("Delete what has come down so far")
+                .accessibilityLabel("Delete the unfinished download of \(local.displayName)")
+                .axLeaf("AIServices.Local.\(slug).DeleteUnfinished")
+            }
             Button { models.download(local) } label: {
-                Label("Download", systemImage: "arrow.down")
+                switch models.incomplete[local.id]?.reason {
+                case .interrupted: Text("Resume")
+                case .damaged: Text("Repair")
+                case .outdated: Text("Update")
+                case nil: Label("Download", systemImage: "arrow.down")
+                }
             }
             .axLeaf("AIServices.Local.\(slug).Download")
         }

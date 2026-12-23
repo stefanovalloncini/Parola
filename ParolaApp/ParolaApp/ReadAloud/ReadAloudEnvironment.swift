@@ -25,6 +25,7 @@ struct NeuralVoices {
     var delete: @MainActor (VoicePack) async throws -> Void = { _ in }
     var discardUnfinished: @MainActor (VoicePack) async -> Void = { _ in }
     var sizeOnDisk: @MainActor (VoicePack) -> Int = { _ in 0 }
+    var incomplete: @MainActor (VoicePack) -> IncompleteModel? = { _ in nil }
     var prewarm: @MainActor (VoiceID, String) async -> Void = { _, _ in }
     var speed: @MainActor (VoiceID, String) async -> Double? = { _, _ in nil }
 
@@ -100,6 +101,7 @@ struct ReadAloudEnvironment {
                 delete: { pack in try await system.neuralVoices.store.delete(pack) },
                 discardUnfinished: { pack in try? await system.neuralVoices.store.discardUnfinishedDownload(pack) },
                 sizeOnDisk: { system.neuralVoices.store.sizeOnDisk($0) },
+                incomplete: { system.neuralVoices.store.incomplete($0) },
                 prewarm: { voice, language in await system.neuralVoices.prewarm(voice, language: language) },
                 speed: { voice, language in await system.neuralVoices.measureSpeed(voice, language: language) }
             )

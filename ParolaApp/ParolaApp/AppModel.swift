@@ -3164,6 +3164,8 @@ final class AppModel {
                     if !store.isInstalled(id) { downloadModel(id) }
                 } else if let model = LocalLanguageModel.model(id: id) {
                     localModels.download(model)
+                } else {
+                    resumeVoiceDownload(id)
                 }
             }
             modelDownload.speakers.resumeUnfinished()

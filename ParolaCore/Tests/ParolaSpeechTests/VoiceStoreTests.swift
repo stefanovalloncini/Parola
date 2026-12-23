@@ -169,6 +169,24 @@ struct VoiceStoreTests {
         await #expect(throws: CancellationError.self) { try await urlCancelled.store.download(pocket) }
     }
 
+    @Test("a pack left unfinished says how much of it is here, and a delete gives all of it back")
+    func unfinishedPackIsListed() async throws {
+        let rig = rig()
+        #expect(rig.store.incomplete(pocket) == nil)
+        let part = pocket.parts[0], folder = rig.store.contentURL(of: part), parts = folder.appendingPathComponent(".parola-parts")
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        try DownloadSidecar(repo: part.repo, revision: part.revision, files: [:])
+            .write(to: folder.appendingPathComponent(HuggingFaceDownloader.sidecarFilename))
+        try Data(repeating: 1, count: 5_000).write(to: parts.appendingPathComponent("one"))
+        #expect(rig.store.incomplete(pocket)?.reason == .interrupted)
+        #expect(rig.store.incomplete(pocket)?.heldBytes ?? 0 >= 5_000)
+
+        try await rig.store.delete(pocket)
+        #expect(rig.store.incomplete(pocket) == nil)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        #expect(!rig.store.isInstalled(pocket))
+    }
+
     @Test("a wrong revision, a missing file or a left-over sidecar reads as not installed")
     func installedChecks() throws {
         let rig = rig()

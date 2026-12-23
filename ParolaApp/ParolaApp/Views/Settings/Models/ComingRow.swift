@@ -28,12 +28,14 @@ struct StoppedDownload: Identifiable {
     let bytes: Int64
     var incomplete: IncompleteModel?
     var failure: String?
+    /// Voices come down one at a time.
+    var waitsForAnotherVoice = false
     let resume: () -> Void
     let delete: () -> Void
 
     /// The speech models in the catalog's order, then everything else that comes down to stay.
     static func all(in model: AppModel) -> [StoppedDownload] {
-        let downloads = model.modelDownload
+        let downloads = model.modelDownload, language = model.localModels, voices = model.voiceDownloads
         return downloads.stoppedIDs.map { id in
             StoppedDownload(
                 id: id, title: AppModel.modelLabel(id), bytes: ModelCatalog.shippedVariant(id: id)?.sizeBytes ?? 0,
@@ -45,6 +47,18 @@ struct StoppedDownload: Identifiable {
                 id: speaker.id, title: SpeakerModelDownloads.title(of: speaker), bytes: speaker.sizeBytes,
                 incomplete: downloads.speakers.incomplete[speaker], failure: downloads.speakers.failures[speaker],
                 resume: { downloads.speakers.start(speaker) }, delete: { downloads.speakers.delete(speaker) }
+            )
+        } + language.stopped.map { local in
+            StoppedDownload(
+                id: local.id, title: local.displayName, bytes: local.sizeBytes,
+                incomplete: language.incomplete[local.id], failure: language.failures[local.id],
+                resume: { language.download(local) }, delete: { language.delete(local) }
+            )
+        } + voices.stopped.map { pack in
+            StoppedDownload(
+                id: pack.id, title: ReadAloudVoices.packTitle(pack), bytes: pack.sizeBytes, incomplete: voices.incomplete[pack.id],
+                waitsForAnotherVoice: voices.isBusy,
+                resume: { model.resumeVoiceDownload(pack.id) }, delete: { Task { await model.deleteVoicePack(pack.id) } }
             )
         }
     }
@@ -93,6 +107,8 @@ struct StoppedRow: View {
             Spacer(minLength: 12)
             StoppedDeleteButton(download: download, leaf: "Stopped.Button.Delete")
             Button(action: download.resume) { Text(verbatim: download.action) }
+                .disabled(download.waitsForAnotherVoice)
+                .help(download.waitsForAnotherVoice ? Text("Wait for the other voice to finish downloading.") : Text(""))
                 .axLeaf("Stopped.Button.Resume")
         }
         .padding(.vertical, DS.Spacing.hair)

@@ -62,6 +62,7 @@ struct ModelsSettingsPane: View {
         .task {
             model.refreshModelList()
             model.refreshVoicesOnDisk()
+            model.localModels.readIncomplete()
             model.modelDownload.speakers.refresh()
         }
         .task(id: model.libraryEntries.count) {
