@@ -92,7 +92,8 @@ struct SettingsWindowTests {
                 views(in: hosted.host).lazy.compactMap { $0 as? NSSegmentedControl }.first { $0.segmentCount == page.parts.count }
             }
             let control = try #require(parts(), "no control for the parts")
-            #expect((0..<control.segmentCount).map { control.label(forSegment: $0) } == page.parts.map(\.label))
+            let labels = (0..<control.segmentCount).map { control.label(forSegment: $0) }
+            #expect(labels == page.parts.map(\.label))
             #expect(control.selectedSegment == 1)
             let noted = await waitUntil {
                 SettingsParts(stored: defaults.string(forKey: SettingKey.settingsParts.rawValue) ?? "").part(of: page) == .snippets
