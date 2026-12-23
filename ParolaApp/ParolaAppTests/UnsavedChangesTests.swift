@@ -48,6 +48,33 @@ struct UnsavedChangesTests {
         #expect(model.exportNotice == nil)
     }
 
+    @Test("a split that couldn't be saved says so with its stars, and Retry shows it in the transcript opened again meanwhile")
+    func splitIsSavedAgainWithItsStars() async throws {
+        let (model, entry) = try await openModel()
+        defer { try? lock(entry, false) }
+        try await model.library.setSegmentFavorite(true, segmentID: 0, for: entry.id)
+        await model.refreshLibraryAndWait()
+        _ = try await model.openEntry(entry.id)
+        try lock(entry, true)
+        model.splitSegment(id: 0, atFraction: 0.5)
+        let halves = try #require(model.transcript?.segments)
+        let stars = model.favoriteSegmentIDs
+        #expect(await model.flushPendingTranscriptSave() == false)
+        model.clearLoadedEntry()
+        let retry = try #require(model.exportNotice?.actions.first)
+        #expect(model.nonFatalWarning == nil)
+
+        try lock(entry, false)
+        _ = try await model.openEntry(entry.id)
+        #expect(model.transcript?.segments.count == 1)
+        model.performNoticeAction(retry)
+        let shown = await waitUntil { model.transcript?.segments.map(\.text) == halves.map(\.text) }
+        #expect(shown)
+        let stored = try await model.library.load(entry.id)
+        #expect(stored.document.transcript.segments.map(\.id) == halves.map(\.id))
+        #expect(Set(stored.entry.favoriteSegments) == stars)
+    }
+
     @Test("a summary the library couldn't take says so")
     func unsavedSummaryIsSaid() async throws {
         let (model, entry) = try await openModel()

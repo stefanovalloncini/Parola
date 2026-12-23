@@ -590,7 +590,7 @@ extension AppModel {
         let onScreen = entryID == selectedEntryID ? transcript : nil
         exportNotice = .notSaved(
             LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles), error, of: entryID,
-            retry: retry ?? onScreen.map { UnsavedTranscript(id: entryID, transcript: $0, content: loadedContent(of: entryID)) }
+            retry: retry ?? onScreen.map { unsaved($0, of: entryID) }
         )
         keepCovered(covered, take: nil)
     }
@@ -599,31 +599,43 @@ extension AppModel {
         if exportNotice?.unsavedEntryID == entryID { exportNotice = nil }
     }
 
-    /// The transcript on screen goes as it is now; one left since goes as it was then.
+    /// The open transcript as it stands, with the stars and notes an edit moved.
+    func unsaved(_ transcript: Transcript, of id: LibraryEntry.ID) -> UnsavedTranscript {
+        let maps = savedMaps(of: id, install: derivedArtifactsGeneration)
+        return UnsavedTranscript(
+            id: id, transcript: transcript, favorites: maps?.favorites, notes: maps?.notes, content: loadedContent(of: id),
+            install: derivedArtifactsGeneration
+        )
+    }
+
+    /// The page that still holds the changes saves as it is now. Changes left since go as they were then, and an entry opened again meanwhile shows them.
     func saveAgain(_ unsaved: UnsavedTranscript) {
         let id = unsaved.id
-        guard selectedEntryID != id else {
+        guard selectedEntryID != id || unsaved.install != derivedArtifactsGeneration else {
             persistCurrentTranscriptIfLoaded()
             return
         }
         Task { [weak self, library] in
+            if self?.selectedEntryID == id { await self?.flushPendingTranscriptSave() }
             let stored = try? await library.load(id).document.transcript
-            self?.write(stored.map(unsaved.keepingResults) ?? unsaved)
+            guard let self, await write(stored.map(unsaved.keepingResults) ?? unsaved), selectedEntryID == id else { return }
+            _ = try? await openEntry(id)
         }
     }
 
     /// Saves a transcript that is leaving the screen, or has left it.
-    func write(_ unsaved: UnsavedTranscript) {
-        let id = unsaved.id
-        Task { [weak self, library] in
-            do {
-                try await library.updateTranscript(
-                    unsaved.transcript, for: id, favorites: unsaved.favorites, notes: unsaved.notes, expectingContent: unsaved.content
-                )
-                self?.noteSaved(id)
-            } catch {
-                self?.noteNotSaved(error, of: id, retry: unsaved)
-            }
+    @discardableResult
+    func write(_ unsaved: UnsavedTranscript) async -> Bool {
+        do {
+            try await library.updateTranscript(
+                unsaved.transcript, for: unsaved.id, favorites: unsaved.favorites, notes: unsaved.notes, expectingContent: unsaved.content
+            )
+            noteSaved(unsaved.id)
+            if unsaved.favorites != nil { refreshLibrary() }
+            return true
+        } catch {
+            noteNotSaved(error, of: unsaved.id, retry: unsaved)
+            return false
         }
     }
 

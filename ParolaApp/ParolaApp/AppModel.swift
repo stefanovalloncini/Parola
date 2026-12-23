@@ -877,7 +877,6 @@ final class AppModel {
         inputDeviceUID.isEmpty ? nil : inputDeviceUID
     }
 
-
     /// What Apple Speech says it can transcribe; nil until its language list is first opened.
     var appleSpeechLanguageCodes: Set<String>?
 
@@ -1994,6 +1993,8 @@ final class AppModel {
     /// The stars and notes an edit put on the open entry's row that no write has carried yet; every save carries them until one has returned.
     struct PendingSaveMaps: Equatable {
         let entryID: LibraryEntry.ID
+        /// The `derivedArtifactsGeneration` of the page: the same entry opened again has the segments of its last save, not these.
+        let install: Int
         let favorites: Set<Int>
         let notes: [Int: String]
     }
@@ -7107,13 +7108,14 @@ final class AppModel {
             return
         }
         if textChanged { pendingSaveTextChanged = true }
-        if let maps { pendingSaveMaps = PendingSaveMaps(entryID: id, favorites: maps.favorites, notes: maps.notes) }
+        if let maps { pendingSaveMaps = PendingSaveMaps(entryID: id, install: derivedArtifactsGeneration, favorites: maps.favorites, notes: maps.notes) }
         pendingTranscriptSaveGeneration &+= 1
         let generation = pendingTranscriptSaveGeneration
         pendingTranscriptSaveTask?.cancel()
         let clock = clock
         let waitsForQuiet = maps == nil
         let content = loadedContent(of: id)
+        let install = derivedArtifactsGeneration
         pendingTranscriptSaveTask = Task { [weak self, library] in
             if waitsForQuiet { try? await Task.sleep(for: .seconds(1), clock: clock) }
             guard !Task.isCancelled else { return }
@@ -7123,7 +7125,7 @@ final class AppModel {
                 let flag = self?.pendingSaveTextChanged ?? false
                 self?.pendingSaveTextChanged = false
                 let latest = self?.selectedEntryID == id ? self?.transcript : nil
-                return (latest ?? transcript, flag, self?.pendingSaveMaps?.entryID == id ? self?.pendingSaveMaps : nil)
+                return (latest ?? transcript, flag, self?.savedMaps(of: id, install: install))
             }
             do {
                 try await library.updateTranscript(
@@ -7133,11 +7135,7 @@ final class AppModel {
             } catch {
                 await MainActor.run { [weak self] in
                     if pending.reindex { self?.pendingSaveTextChanged = true }
-                    if pending.maps != nil {
-                        self?.warn(FailureText.message(for: error), title: .libraryNotSaved)
-                    } else if self?.exportNotice?.unsavedEntryID != id {
-                        self?.noteNotSaved(error, of: id)
-                    }
+                    if let self, exportNotice?.unsavedEntryID != id { noteNotSaved(error, of: id) }
                 }
                 return
             }
@@ -7148,6 +7146,10 @@ final class AppModel {
                 }
             }
         }
+    }
+
+    func savedMaps(of id: LibraryEntry.ID, install: Int) -> PendingSaveMaps? {
+        pendingSaveMaps.flatMap { $0.entryID == id && $0.install == install ? $0 : nil }
     }
 
     /// A write has returned: a maps slot it carried empties unless a later edit refilled it, and the library is listed once if it carried maps or the list sorts by the `updatedAt` it moved.
@@ -7168,7 +7170,7 @@ final class AppModel {
         let reindex = pendingSaveTextChanged
         pendingSaveTextChanged = false
         guard hadEdit, let id = selectedEntryID, let transcript else { return true }
-        let maps = pendingSaveMaps?.entryID == id ? pendingSaveMaps : nil
+        let maps = savedMaps(of: id, install: derivedArtifactsGeneration)
         do {
             try await library.updateTranscript(
                 transcript, for: id, reindex: reindex, favorites: maps?.favorites, notes: maps?.notes,
@@ -7177,11 +7179,7 @@ final class AppModel {
             transcriptSaved(id, carrying: maps)
             return true
         } catch {
-            if maps != nil {
-                warn(FailureText.message(for: error), title: .libraryNotSaved)
-            } else {
-                noteNotSaved(error, of: id, retry: UnsavedTranscript(id: id, transcript: transcript, content: loadedContent(of: id)))
-            }
+            noteNotSaved(error, of: id, retry: unsaved(transcript, of: id))
             return false
         }
     }
@@ -7192,13 +7190,9 @@ final class AppModel {
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil
         pendingSaveTextChanged = false
-        let maps = pendingSaveMaps
-        pendingSaveMaps = nil
+        defer { pendingSaveMaps = nil }
         guard hadEdit, let id = selectedEntryID, let transcript else { return nil }
-        let carried = maps?.entryID == id ? maps : nil
-        return UnsavedTranscript(
-            id: id, transcript: transcript, favorites: carried?.favorites, notes: carried?.notes, content: loadedContent(of: id)
-        )
+        return unsaved(transcript, of: id)
     }
 
     // MARK: - Find & replace
@@ -7240,7 +7234,7 @@ final class AppModel {
             // the debounced save pairs the stale entry id with this document's transcript.
             loadEntryGeneration &+= 1
             let pending = cancelAndDrainPendingTranscriptSave()
-            if let pending { write(pending) }
+            if let pending { Task { await write(pending) } }
             selectedEntryID = nil
             sourceFileURL = doc.audioURL
             installStoredTranscript(doc.transcript)
