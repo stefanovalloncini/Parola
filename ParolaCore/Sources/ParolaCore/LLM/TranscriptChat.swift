@@ -118,7 +118,7 @@ public enum TranscriptChat {
     }
 
     private static let systemInstructionsHeader = """
-        You answer questions about a transcript. Be concise — one or two sentences unless the user asks for more. When you reference a moment from the audio, include its timestamp in MM:SS or HH:MM:SS form.
+        You answer questions about a transcript. Be concise — one or two sentences unless the user asks for more. When you reference a moment from the audio, include its timestamp in MM:SS or HH:MM:SS form. If a message asks nothing about the transcript, answer it kindly in a few words and ask what the user would like to know about the recording; never quote the transcript then.
 
         Transcript follows. Each line is prefixed with its timestamp.
 
@@ -183,7 +183,7 @@ public enum TranscriptChat {
         budget: TokenBudget
     ) -> String {
         var out = """
-        You answer questions about a transcript. Be concise — one or two sentences unless the user asks for more. When you reference a moment from the audio, include its timestamp in MM:SS or HH:MM:SS form.
+        You answer questions about a transcript. Be concise — one or two sentences unless the user asks for more. When you reference a moment from the audio, include its timestamp in MM:SS or HH:MM:SS form. If a message asks nothing about the transcript, answer it kindly in a few words and ask what the user would like to know about the recording; never quote the transcript then.
 
         The transcript is too long to include whole. Below are its summary and the excerpts most relevant to the latest question. Timestamps are from the original recording.
 
