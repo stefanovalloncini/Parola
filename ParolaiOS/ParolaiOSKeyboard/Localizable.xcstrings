@@ -6,7 +6,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vollzugriff erlauben unter Einstellungen › Allgemein › Tastatur › Tastaturen › Parola"
+            "value": "Vollen Zugriff erlauben unter Einstellungen › Allgemein › Tastatur › Tastaturen › Parola"
           }
         },
         "es": {
@@ -297,7 +297,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einsetzen"
+            "value": "Einfügen"
           }
         },
         "es": {

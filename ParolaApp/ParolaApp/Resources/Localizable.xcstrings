@@ -4571,7 +4571,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ startet eine andere Kopie von Parola. Installieren richtet den Befehl auf diese aus."
+            "value": "%@ startet eine andere Kopie von Parola. „Installieren“ richtet den Befehl auf diese aus."
           }
         },
         "es": {
@@ -4716,7 +4716,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ist noch nicht im PATH. In der Startdatei der Shell hinzufügen, um parola mit dem Namen aufzurufen."
+            "value": "%@ ist noch nicht im PATH. Trage es in die Startdatei deiner Shell ein, um parola nur mit dem Namen aufzurufen."
           }
         },
         "es": {
@@ -5310,7 +5310,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aufnahmen, Meetings, Live-Text, Untertitel und Diktat bleiben mit %@ auf diesem Mac. Überwachte Ordner und Erneut transkribieren haben eine eigene Auswahl."
+            "value": "Aufnahmen, Meetings, Live-Text, Untertitel und Diktat bleiben mit %@ auf diesem Mac. Überwachte Ordner und „Erneut transkribieren“ haben eine eigene Auswahl."
           }
         },
         "es": {
@@ -13007,7 +13007,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bezeichnung umbenennen …"
+            "value": "Etikett umbenennen …"
           }
         },
         "es": {
@@ -16226,7 +16226,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld in Warteschlange"
+            "value": "%lld in der Warteschlange"
           }
         },
         "es": {
@@ -27630,7 +27630,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Groß-/Kleinschreibung"
+            "value": "Groß-/Kleinschreibung beachten"
           }
         },
         "es": {
@@ -35013,7 +35013,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verbinden trägt Parola in %1$@ ein und behält eine Kopie der Datei. Danach kann %2$@ Dateien transkribieren und deine Transkripte lesen."
+            "value": "„Verbinden“ trägt Parola in %1$@ ein und behält eine Kopie der Datei. Danach kann %2$@ Dateien transkribieren und deine Transkripte lesen."
           }
         },
         "es": {
@@ -35071,7 +35071,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ enthält schon einen anderen Eintrag parola: %2$@. Ersetzen tauscht ihn gegen den von Parola und behält eine Kopie der Datei."
+            "value": "%1$@ enthält schon einen anderen Eintrag parola: %2$@. „Ersetzen“ tauscht ihn gegen den von Parola und behält eine Kopie der Datei."
           }
         },
         "es": {
@@ -35419,7 +35419,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ersetzen hebt auch seine Beschränkung auf ausgewählte Ordner auf."
+            "value": "„Ersetzen“ hebt auch seine Beschränkung auf ausgewählte Ordner auf."
           }
         },
         "es": {
@@ -35477,7 +35477,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernen löscht auch das Zeitlimit, das du gesetzt hast."
+            "value": "„Entfernen“ löscht auch das Zeitlimit, das du gesetzt hast."
           }
         },
         "es": {
@@ -38629,7 +38629,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Textfeld unten auswählen und dann das Diktat starten, um hier zu erfassen."
+            "value": "Unten in das Textfeld klicken und dann das Diktat starten, um hier zu schreiben."
           }
         },
         "es": {
@@ -44432,7 +44432,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Letztes Jahr"
+            "value": "Letzte 12 Monate"
           }
         },
         "es": {
@@ -49406,7 +49406,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Beispiel ein Ordner in Apple Notes oder in deinem Obsidian-Vault."
+            "value": "Zum Beispiel ein Ordner in Apple Notizen oder in deinem Obsidian-Vault."
           }
         },
         "es": {
@@ -54394,7 +54394,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur beim Transkribieren eines Links im Einsatz. Parola hält seine Kopien aktuell, außer bei einem Hotspot oder im Modus für geringe Datennutzung. Eine selbst installierte Kopie, etwa über Homebrew, hat Vorrang."
+            "value": "Nur beim Transkribieren eines Links im Einsatz. Parola hält seine Kopien aktuell, außer bei einem Hotspot oder im Datensparmodus. Eine selbst installierte Kopie, etwa über Homebrew, hat Vorrang."
           }
         },
         "es": {
@@ -69351,7 +69351,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das bin ich"
+            "value": "Das bist du"
           }
         },
         "es": {
@@ -106779,7 +106779,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sobald die automatische Übersetzung fertig ist, wird zusätzlich name.it.srt neben name.srt geschrieben. Dazu unter „Übersetzung“ in den Einstellungen „Neue Transkripte übersetzen“ aktivieren."
+            "value": "Sobald die automatische Übersetzung fertig ist, wird zusätzlich name.de.srt neben name.srt geschrieben. Dazu unter „Übersetzung“ in den Einstellungen „Neue Transkripte übersetzen“ aktivieren."
           }
         },
         "es": {
@@ -111555,7 +111555,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sofort transkribieren"
+            "value" : "Erste sofort transkribieren"
           }
         },
         "es" : {
@@ -111990,7 +111990,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maustaste drücken…"
+            "value": "Maustaste drücken …"
           }
         },
         "es": {
@@ -112019,7 +112019,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maustaste verwenden…"
+            "value": "Maustaste verwenden …"
           }
         },
         "es": {
@@ -113817,7 +113817,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dein Diktat-Kurzbefehl verwendet schon die Umschalttaste. Nimm hier einen anderen auf, um ausgewählten Text per Stimme zu ändern."
+            "value": "Dein Diktat-Kurzbefehl verwendet schon die Umschalttaste. Nimm hier einen anderen auf, um ausgewählten Text per Sprache zu ändern."
           }
         },
         "es": {
@@ -114397,7 +114397,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wörter suchen…"
+            "value": "Wörter suchen …"
           }
         },
         "es": {
@@ -114455,7 +114455,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markiert"
+            "value": "Mit Stern"
           }
         },
         "es": {
@@ -114600,7 +114600,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markierte Wörter gehen zuerst an das Sprachmodell."
+            "value": "Wörter mit Stern gehen zuerst an das Sprachmodell."
           }
         },
         "es": {
@@ -114971,7 +114971,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verbesserst du ein Wort direkt nach dem Diktieren, kommt das Paar in diese Liste. Ein Hinweis bietet Widerrufen an."
+            "value": "Verbesserst du ein Wort direkt nach dem Diktieren, kommt das Paar in diese Liste. Ein Hinweis bietet „Widerrufen“ an."
           }
         },
         "es": {
@@ -117059,7 +117059,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Notes"
+            "value": "Apple Notizen"
           }
         },
         "es": {
@@ -117117,7 +117117,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fügt eine Notiz zu einem Ordner in Apple Notes hinzu."
+            "value": "Fügt eine Notiz zu einem Ordner in Apple Notizen hinzu."
           }
         },
         "es": {
