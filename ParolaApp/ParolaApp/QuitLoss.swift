@@ -7,6 +7,8 @@ enum QuitLoss: Equatable {
     case transcription(name: String)
     case translation(title: String)
     case video(name: String)
+    /// A send or an export under way, as its toast says it.
+    case work(title: String)
 
     @MainActor
     static func current(in model: AppModel) -> QuitLoss? {
@@ -15,7 +17,7 @@ enum QuitLoss: Equatable {
         if model.translationCoordinator.isRunning, let id = model.translationCoordinator.activeEntryID, let entry = model.libraryEntry(id: id) {
             return .translation(title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles))
         }
-        return nil
+        return model.sideWork.holdingQuit.map { .work(title: $0.title) }
     }
 
     func question(bundle: Bundle = .main) -> String {
@@ -23,7 +25,14 @@ enum QuitLoss: Equatable {
         case .transcription(let name): String(localized: "“\(name)” is still being transcribed", bundle: bundle)
         case .translation(let title): String(localized: "“\(title)” is still being translated", bundle: bundle)
         case .video(let name): String(localized: "Subtitles are still being burned into “\(name)”", bundle: bundle)
+        case .work: String(localized: "Parola is still working", bundle: bundle)
         }
+    }
+
+    func detail(bundle: Bundle = .main) -> String {
+        let stops = String(localized: "If you quit now, it stops and has to start again from the beginning.", bundle: bundle)
+        if case .work(let title) = self { return title + "\n" + stops }
+        return stops
     }
 
     /// True when the person quits anyway. A Mac that is shutting down, restarting or logging out isn't held up.
@@ -39,7 +48,7 @@ enum QuitLoss: Equatable {
     func alert() -> NSAlert {
         let alert = NSAlert()
         alert.messageText = question()
-        alert.informativeText = String(localized: "If you quit now, it stops and has to start again from the beginning.")
+        alert.informativeText = detail()
         alert.addButton(withTitle: String(localized: "Don't Quit"))
         alert.addButton(withTitle: String(localized: "Quit Anyway")).hasDestructiveAction = true
         return alert

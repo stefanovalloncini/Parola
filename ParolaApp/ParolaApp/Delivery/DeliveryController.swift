@@ -49,6 +49,8 @@ protocol DeliveryHost: PersonalDataSource {
     // MARK: - Open entry
     @discardableResult
     func flushPendingTranscriptSave() async -> Bool
+    // MARK: - Toasts
+    var sideWork: SideWork { get }
 }
 
 extension AppModel: DeliveryHost {}
@@ -141,13 +143,14 @@ final class DeliveryController {
         return destinations.filter { $0.isEnabled && $0.destination != nil }
     }
 
-    /// The notice the transcript column shows: the one raised for the entry on screen, or any
-    /// notice while nothing is open (a send from a library row).
+    /// The notice the window shows: the one raised for the entry on screen, any notice while nothing is open (a send from a library row),
+    /// and a send that didn't go out wherever the person is by then.
     var visibleDeliveryNotice: DeliveryNotice? {
         guard let host else { return nil }
         guard let notice = deliveryNotice else { return nil }
-        guard let selected = host.selectedEntryID else { return notice }
-        return notice.entryID == selected ? notice : nil
+        guard let selected = host.selectedEntryID, notice.entryID != selected else { return notice }
+        if case .sent = notice.state { return nil }
+        return notice
     }
 
     // MARK: - The list
@@ -253,7 +256,8 @@ final class DeliveryController {
                 } catch {
                     ParolaLog.error(.library, "delivery receipt could not be saved", [.error: .error(error)])
                 }
-            }
+            },
+            retryEnded: { [weak self] attempt, entryID in await self?.showRetry(attempt, entryID: entryID) }
         )
     }
 
@@ -271,12 +275,38 @@ final class DeliveryController {
 
     // MARK: - Sending
 
-    /// The one entry point for a manual send: both menus, the toast's Retry and the bridge call this.
+    /// Sends one after the other; the first that failed for good is what the toast ends on.
+    func sendEntries(_ ids: [LibraryEntry.ID], to destinationID: UUID) async {
+        guard let host, destinationsEnabled else { return }
+        let job = host.sideWork.begin(sendingTitle(destinationID))
+        defer { host.sideWork.end(job) }
+        var failure: DeliveryNotice?
+        for (index, id) in ids.enumerated() {
+            if ids.count > 1 { host.sideWork.progress(job, Double(index) / Double(ids.count)) }
+            _ = await send(id, to: destinationID)
+            if failure == nil, case .failed = deliveryNotice?.state { failure = deliveryNotice }
+        }
+        if let failure { deliveryNotice = failure }
+    }
+
+    /// One entry's send, as the toast's Retry and the bridge ask for it.
     @discardableResult
     func sendEntry(_ entryID: LibraryEntry.ID, to destinationID: UUID) async -> DeliveryOutcome? {
+        guard let host, destinationsEnabled else { return nil }
+        let job = host.sideWork.begin(sendingTitle(destinationID))
+        defer { host.sideWork.end(job) }
+        return await send(entryID, to: destinationID)
+    }
+
+    private func sendingTitle(_ destinationID: UUID) -> String {
+        String(localized: "Sending to \(destination(id: destinationID)?.name ?? "")…")
+    }
+
+    private func send(_ entryID: LibraryEntry.ID, to destinationID: UUID) async -> DeliveryOutcome? {
         guard let host else { return nil }
-        guard destinationsEnabled else { return nil }
         let name = destination(id: destinationID)?.name ?? ""
+        // What an earlier send came to would read as this one's.
+        deliveryNotice = nil
         // The payload is read from the library, which is up to a second behind an edit.
         if entryID == host.selectedEntryID { await host.flushPendingTranscriptSave() }
         hiddenCounts[entryID] = nil
@@ -302,6 +332,15 @@ final class DeliveryController {
             await self?.showAutoSendNotice(landed, entryID: entryID)
         }
         showAutoSendNotice(attempts, entryID: entryID)
+    }
+
+    /// What a send that waited came to, minutes or days after it was asked for. A success never takes the place of a failure still to be read.
+    private func showRetry(_ attempt: DeliveryAttempt, entryID: LibraryEntry.ID) {
+        if attempt.outcome.isDelivered, case .failed = deliveryNotice?.state { return }
+        deliveryNotice = DeliveryNotice(
+            entryID: entryID, destinationID: attempt.destinationID, destinationName: attempt.destinationName,
+            state: Self.noticeState(for: attempt.outcome), hidden: hiddenCounts[entryID]
+        )
     }
 
     private func showAutoSendNotice(_ attempts: [DeliveryAttempt], entryID: LibraryEntry.ID) {
@@ -341,10 +380,6 @@ final class DeliveryController {
 
     func dismissDeliveryNotice() {
         deliveryNotice = nil
-    }
-
-    func sendsEnded(firstFailure: DeliveryNotice) {
-        deliveryNotice = firstFailure
     }
 
     /// Writes one sample note so the editor can prove the folder and the template work. It never

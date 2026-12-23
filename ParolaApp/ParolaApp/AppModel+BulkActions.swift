@@ -192,11 +192,6 @@ extension AppModel {
 
     /// One entry after another, as the single action sends it; a failure stays on screen over the sends that followed.
     func sendEntries(_ ids: [LibraryEntry.ID], to destinationID: UUID) async {
-        var failure: DeliveryNotice?
-        for id in ids {
-            _ = await delivery.sendEntry(id, to: destinationID)
-            if failure == nil, case .failed = delivery.deliveryNotice?.state { failure = delivery.deliveryNotice }
-        }
-        if let failure { delivery.sendsEnded(firstFailure: failure) }
+        await delivery.sendEntries(ids, to: destinationID)
     }
 }
