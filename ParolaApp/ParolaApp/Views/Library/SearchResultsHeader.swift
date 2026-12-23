@@ -11,39 +11,41 @@ struct SearchResultsHeader: View {
     @Binding var pendingBulkDelete: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.regular) {
+        VStack(alignment: .leading, spacing: DS.Spacing.hair) {
+            HStack(spacing: DS.Spacing.regular) {
+                Text(recordingsText)
+                    .font(DS.Font.display)
+                    .tracking(DS.Tracking.display)
+                    .foregroundStyle(DS.Color.primaryText)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                LibraryBulkActions(selection: $selection, pendingBulkDelete: $pendingBulkDelete)
+            }
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.regular) {
-                    countLine
-                    Spacer(minLength: DS.Spacing.regular)
-                    LibraryBulkActions(selection: $selection, pendingBulkDelete: $pendingBulkDelete)
+                HStack(alignment: .lastTextBaseline, spacing: DS.Spacing.regular) {
+                    hitsLine
+                    HStack(spacing: DS.Spacing.small) { SearchFilterChips() }
                 }
+                .frame(minHeight: 22)
                 VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                    countLine
-                    LibraryBulkActions(selection: $selection, pendingBulkDelete: $pendingBulkDelete)
+                    hitsLine
+                    LeadingFlow(spacing: DS.Spacing.small) { SearchFilterChips() }
                 }
             }
-            .frame(minHeight: 22)
-            SearchFilterChips()
         }
         .padding(.horizontal, DS.Spacing.large)
         .padding(.vertical, DS.Spacing.regular)
     }
 
-    private var countLine: some View {
-        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.regular) {
-            Text(recordingsText)
-                .font(DS.Font.heading)
-                .foregroundStyle(DS.Color.primaryText)
-            if let hitsText {
-                Text(hitsText)
-                    .font(DS.Font.secondaryDigits)
-                    .foregroundStyle(DS.Color.secondaryText)
-            }
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+    /// Asks for the same room whatever it says, and keeps its line when it says nothing, so the chips hold still while the query is typed.
+    private var hitsLine: some View {
+        Text(verbatim: hitsText ?? " ")
+            .font(DS.Font.secondaryDigits)
+            .foregroundStyle(DS.Color.secondaryText)
+            .lineLimit(1)
+            .frame(minWidth: 0, idealWidth: 180, maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(true, isEnabled: hitsText == nil)
     }
 
     private var recordingsText: String {
@@ -89,16 +91,16 @@ private struct SearchFilterChips: View {
         (.all, nil), (.today, "0d"), (.week, "7d"), (.month, "30d"), (.year, "1y"),
     ]
 
+    /// Bare chips: the header lays them out, in one line or wrapped.
+    @ViewBuilder
     var body: some View {
         let tokens = tokens
-        HStack(spacing: DS.Spacing.small) {
-            scopeMenu(tokens)
-            personMenu(tokens)
-            folderMenu(tokens)
-            labelMenu(tokens)
-            dateMenu(tokens)
-            languageMenu(tokens)
-        }
+        scopeMenu(tokens)
+        personMenu(tokens)
+        folderMenu(tokens)
+        labelMenu(tokens)
+        dateMenu(tokens)
+        languageMenu(tokens)
     }
 
     // MARK: - Menus
