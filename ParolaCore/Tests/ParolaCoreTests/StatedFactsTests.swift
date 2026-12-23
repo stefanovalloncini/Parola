@@ -17,6 +17,7 @@ struct StatedFactsTests {
         ("it", "alle cinque e mezza", "alle 17:30"), ("it", "alle otto meno un quarto", "alle 7.45"), ("it", "milleduecento euro", "1.200 €"),
         ("it", "cinque euro e cinquanta", "5,50 €"), ("it", "tutti e due", "entrambi"), ("it", "il venti per cento", "il 20%"),
         ("es", "las diez menos cuarto", "las 9:45"), ("es", "treinta y cinco euros", "35 €"), ("es", "el siete de mayo", "el 7/5"),
+        ("es", "a las siete menos diez, no a y cuarto", "a las 6:50, no a las 7:15"),
         ("fr", "neuf heures et quart", "21 h 15"), ("fr", "quatre-vingt-douze places", "92 places"), ("fr", "six heures moins vingt", "5h40"),
         ("de", "um halb sechs", "um 17:30 Uhr"), ("de", "fünf vor halb acht", "7:25"), ("de", "hundertneunundzwanzig Euro", "129 €"),
         ("de", "am zwanzigsten April", "am 20. April"),

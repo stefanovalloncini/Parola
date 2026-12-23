@@ -36,6 +36,7 @@ struct ReplyCheckTests {
         #expect(out.asked.count == 2)
         #expect(out.asked.last?.contains("\"half past five\"") == true)
         #expect(out.asked.last?.contains("\"3:30\"") == true)
+        #expect(out.asked.last?.localizedCaseInsensitiveContains("reply") == false, "a model told of its first reply writes about it")
     }
 
     @Test("when the second reply is wrong too, the words go in as spoken and the reason is given", arguments: [

@@ -296,13 +296,13 @@ public extension Prompt {
         return promise == .everyFact && language == "en" ? self : naming(language: language)
     }
 
-    /// The same prompt after a reply that got something wrong.
+    /// The same prompt after a reply that got something wrong. It doesn't speak of that reply: a small model told of one writes about it.
     package func asked(againAfter missing: [String], madeUp: [String], bendsMarks: Bool = false) -> Prompt {
         func list(_ words: [String]) -> String { words.map { "\"\($0)\"" }.joined(separator: ", ") }
-        var lines = ["An earlier reply was wrong."]
-        if !missing.isEmpty { lines.append("It changed or left out \(list(missing)): write each of these exactly like that.") }
-        if !madeUp.isEmpty { lines.append("It wrote \(list(madeUp)), which the text doesn't say: don't write that.") }
-        if bendsMarks { lines.append("It didn't keep every mark: copy each one once, exactly as it is.") }
+        var lines: [String] = []
+        if !missing.isEmpty { lines.append("Be sure to write \(list(missing)), exactly like that.") }
+        if !madeUp.isEmpty { lines.append("Never write \(list(madeUp)): the text doesn't say it.") }
+        if bendsMarks { lines.append("Be sure to copy every mark once, exactly as it is.") }
         var copy = self
         copy.instructions += "\n\n" + lines.joined(separator: " ")
         return copy
