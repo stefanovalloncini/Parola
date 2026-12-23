@@ -106,7 +106,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n’est pas sur ce Mac, la dictée utilise donc %@."
+            "value": "%@ n'est pas sur ce Mac, la dictée utilise donc %@."
           }
         },
         "it": {
@@ -280,7 +280,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Garder la transcription précédente ?"
+            "value": "Garder la transcription précédente ?"
           }
         },
         "it": {
@@ -628,7 +628,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimé avec la transcription plus récente : %@."
+            "value": "Supprimé avec la transcription plus récente : %@."
           }
         },
         "it": {
@@ -1614,7 +1614,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@. Précédente : %@. Actuelle : %@."
+            "value": "%@. Précédente : %@. Actuelle : %@."
           }
         },
         "it": {
@@ -1643,7 +1643,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcription actuelle est conservée : vous pourrez ensuite comparer les deux et garder celle de votre choix."
+            "value": "La transcription actuelle est conservée : vous pourrez ensuite comparer les deux et garder celle de votre choix."
           }
         },
         "it": {
@@ -1672,7 +1672,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque transcription actuelle est conservée : vous pourrez ensuite comparer les deux et garder celle de votre choix."
+            "value": "Chaque transcription actuelle est conservée : vous pourrez ensuite comparer les deux et garder celle de votre choix."
           }
         },
         "it": {
@@ -1953,7 +1953,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désormais, un jour après la transcription de chaque nouvel enregistrement ou fichier, Parola supprime son audio de la bibliothèque, avec sa vidéo s'il en a une. Parola ne garde vos enregistrements nulle part ailleurs : leur son est perdu pour de bon. Les fichiers que vous avez ajoutés restent où ils sont. D'ici là, Détails indique quand l'audio sera supprimé, avec un bouton pour le garder."
+            "value": "Désormais, un jour après la transcription de chaque nouvel enregistrement ou fichier, Parola supprime son audio de la bibliothèque, avec sa vidéo s'il en a une. Parola ne garde vos enregistrements nulle part ailleurs : leur son est perdu pour de bon. Les fichiers que vous avez ajoutés restent où ils sont. D'ici là, Détails indique quand l'audio sera supprimé, avec un bouton pour le garder."
           }
         },
         "it": {
@@ -1982,7 +1982,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désormais, un jour après la transcription de chaque nouvel enregistrement ou fichier, Parola supprime son audio de la bibliothèque, avec sa vidéo s'il en a une. L'exportation automatique enregistre une copie de chaque enregistrement dans « %@ ». Les fichiers que vous avez ajoutés restent où ils sont. D'ici là, Détails indique quand l'audio sera supprimé, avec un bouton pour le garder."
+            "value": "Désormais, un jour après la transcription de chaque nouvel enregistrement ou fichier, Parola supprime son audio de la bibliothèque, avec sa vidéo s'il en a une. L'exportation automatique enregistre une copie de chaque enregistrement dans « %@ ». Les fichiers que vous avez ajoutés restent où ils sont. D'ici là, Détails indique quand l'audio sera supprimé, avec un bouton pour le garder."
           }
         },
         "it": {
@@ -2098,7 +2098,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer l'audio après %lld jours ?"
+            "value": "Supprimer l'audio après %lld jours ?"
           }
         },
         "it": {
@@ -2236,19 +2236,19 @@
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Supprimer maintenant l'audio de %lld enregistrements ?"
+                  "value": "Supprimer maintenant l'audio de %lld enregistrements ?"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Supprimer maintenant l'audio de %lld enregistrement ?"
+                  "value": "Supprimer maintenant l'audio de %lld enregistrement ?"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Supprimer maintenant l'audio de %lld enregistrements ?"
+                  "value": "Supprimer maintenant l'audio de %lld enregistrements ?"
                 }
               }
             }
@@ -2292,7 +2292,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compte à partir du jour où l'enregistrement ou le fichier a été ajouté. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio » restent. Pour les plus anciens, choisissez « Supprimer l'audio… » dans la bibliothèque."
+            "value": "Compte à partir du jour où l'enregistrement ou le fichier a été ajouté. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio » restent. Pour les plus anciens, choisissez « Supprimer l'audio… » dans la bibliothèque."
           }
         },
         "it": {
@@ -2379,7 +2379,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola ne s'attendait pas à supprimer tout cela maintenant et demande donc d'abord. Si la date de ce Mac est fausse, choisissez « Plus tard ». « Supprimer l'audio après » revient alors à « Jamais »."
+            "value": "Parola ne s'attendait pas à supprimer tout cela maintenant et demande donc d'abord. Si la date de ce Mac est fausse, choisissez « Plus tard ». « Supprimer l'audio après » revient alors à « Jamais »."
           }
         },
         "it": {
@@ -2408,7 +2408,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Supprimer l'audio après » est activé, mais cette bibliothèque ne contient pas d'accord à jour, donc Parola demande d'abord. Cela arrive quand une bibliothèque revient d'une sauvegarde. Choisissez à nouveau « Garder l'audio » là où il le faut. « Plus tard » le remet sur « Jamais »."
+            "value": "« Supprimer l'audio après » est activé, mais cette bibliothèque ne contient pas d'accord à jour, donc Parola demande d'abord. Cela arrive quand une bibliothèque revient d'une sauvegarde. Choisissez à nouveau « Garder l'audio » là où il le faut. « Plus tard » le remet sur « Jamais »."
           }
         },
         "it": {
@@ -2437,7 +2437,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désormais, l'audio est supprimé %lld jours après l'ajout d'un enregistrement ou d'un fichier. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio », ou que Parola n'est pas sûr d'avoir transcrits en entier le gardent."
+            "value": "Désormais, l'audio est supprimé %lld jours après l'ajout d'un enregistrement ou d'un fichier. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio », ou que Parola n'est pas sûr d'avoir transcrits en entier le gardent."
           }
         },
         "it": {
@@ -2582,7 +2582,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "S'arrête ici et remet « Supprimer l'audio après » sur « Jamais ». Ce qui est déjà supprimé le reste."
+            "value": "S'arrête ici et remet « Supprimer l'audio après » sur « Jamais ». Ce qui est déjà supprimé le reste."
           }
         },
         "it": {
@@ -4583,7 +4583,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ lance une autre copie de Parola. Installer le fait pointer vers celle-ci."
+            "value": "%@ lance une autre copie de Parola. « Installer » le fait pointer vers celle-ci."
           }
         },
         "it": {
@@ -4728,7 +4728,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n'est pas encore dans votre PATH. Ajoutez-le dans le fichier de démarrage de votre shell pour taper parola par son nom."
+            "value": "%@ n'est pas encore dans votre PATH. Ajoutez-le dans le fichier de démarrage de votre shell pour lancer parola par son seul nom."
           }
         },
         "it": {
@@ -5322,7 +5322,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les enregistrements, les réunions, le texte en direct, les sous-titres et la dictée restent sur ce Mac avec %@. Les dossiers surveillés et Transcrire à nouveau ont leur propre choix."
+            "value": "Les enregistrements, les réunions, le texte en direct, les sous-titres et la dictée restent sur ce Mac avec %@. Les dossiers surveillés et « Transcrire à nouveau » ont leur propre choix."
           }
         },
         "it": {
@@ -5547,19 +5547,19 @@
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Supprimer l'audio de %lld transcriptions ?"
+                  "value": "Supprimer l'audio de %lld transcriptions ?"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Supprimer l'audio de %lld transcription ?"
+                  "value": "Supprimer l'audio de %lld transcription ?"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Supprimer l'audio de %lld transcriptions ?"
+                  "value": "Supprimer l'audio de %lld transcriptions ?"
                 }
               }
             }
@@ -5712,19 +5712,19 @@
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld transcriptions seront ignorées : elles n'ont pas d'audio, ou Parola en a encore besoin."
+                  "value": "%lld transcriptions seront ignorées : elles n'ont pas d'audio, ou Parola en a encore besoin."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld transcription sera ignorée : elle n'a pas d'audio, ou Parola en a encore besoin."
+                  "value": "%lld transcription sera ignorée : elle n'a pas d'audio, ou Parola en a encore besoin."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld transcriptions seront ignorées : elles n'ont pas d'audio, ou Parola en a encore besoin."
+                  "value": "%lld transcriptions seront ignorées : elles n'ont pas d'audio, ou Parola en a encore besoin."
                 }
               }
             }
@@ -6107,7 +6107,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ n'est pas installé. La première pression pour dicter télécharge %2$@."
+            "value": "%1$@ n'est pas installé. %2$@ seront téléchargés à la première dictée."
           }
         },
         "it": {
@@ -7296,7 +7296,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a répondu par une redirection de %@ vers %@. Parola n'envoie pas d'audio à un hôte que vous n'avez pas choisi ; le fichier n'a donc pas de transcription."
+            "value": "%@ a répondu par une redirection de %@ vers %@. Parola n'envoie pas d'audio à un hôte que vous n'avez pas choisi ; le fichier n'a donc pas de transcription."
           }
         },
         "it": {
@@ -7354,7 +7354,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a mis trop de temps à répondre ; le fichier n'a donc pas de transcription."
+            "value": "%@ a mis trop de temps à répondre ; le fichier n'a donc pas de transcription."
           }
         },
         "it": {
@@ -7528,7 +7528,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Masqué : %@"
+            "value": "Masqué : %@"
           }
         },
         "it": {
@@ -8601,7 +8601,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tant que vous n'y touchez pas, l'option est activée pour les styles qui nettoient et désactivée pour Voix ; la réinitialisation y revient."
+            "value": "Tant que vous n'y touchez pas, l'option est activée pour les styles qui nettoient et désactivée pour Voix ; la réinitialisation y revient."
           }
         },
         "it": {
@@ -8630,7 +8630,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Virgule » ou « à la ligne » devient le signe lui-même, en français, anglais, italien, espagnol et allemand."
+            "value": "« Virgule » ou « à la ligne » devient le signe lui-même, en français, anglais, italien, espagnol et allemand."
           }
         },
         "it": {
@@ -9239,7 +9239,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non nettoyé : la réponse a changé ce que vous avez dit"
+            "value": "Non nettoyé : la réponse a changé ce que vous avez dit"
           }
         },
         "it": {
@@ -9268,7 +9268,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non nettoyé : la réponse a été coupée"
+            "value": "Non nettoyé : la réponse a été coupée"
           }
         },
         "it": {
@@ -9384,7 +9384,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non traduit : la traduction a changé un nombre"
+            "value": "Non traduit : la traduction a changé un nombre"
           }
         },
         "it": {
@@ -9442,7 +9442,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Absent de la transcription : %@"
+            "value": "Absent de la transcription : %@"
           }
         },
         "it": {
@@ -9877,7 +9877,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Marque ce que vous dites comme Moi. Votre micro Bluetooth peut donner à votre casque un son de téléphone pendant l'enregistrement ; vous pouvez en choisir un autre dans les réglages Microphone."
+            "value": "Marque ce que vous dites comme Moi. Votre micro Bluetooth peut donner à votre casque un son de téléphone pendant l'enregistrement ; vous pouvez en choisir un autre dans les réglages Microphone."
           }
         },
         "it": {
@@ -14554,7 +14554,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nécessaire quand « Enregistrer uniquement l'audio de l'app de réunion » est activé."
+            "value": "Nécessaire quand « Enregistrer uniquement l'audio de l'app de réunion » est activé."
           }
         },
         "it": {
@@ -18352,7 +18352,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoyez une transcription avec son menu Envoyer vers. Avec Envoyer automatiquement, chaque nouvelle part toute seule, sauf quand vous transcrivez plusieurs fichiers à la fois."
+            "value": "Envoyez une transcription avec son menu « Envoyer vers ». Avec « Envoyer automatiquement », chaque nouvelle part toute seule, sauf quand vous transcrivez plusieurs fichiers à la fois."
           }
         },
         "it": {
@@ -23369,7 +23369,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatique : %@"
+            "value": "Automatique : %@"
           }
         },
         "it": {
@@ -24268,7 +24268,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vos prompts figurent dans le menu Transcription ; faites-les glisser pour changer l'ordre. Pour modifier un prompt intégré, ouvrez-le et choisissez Dupliquer."
+            "value": "Vos prompts figurent dans le menu Transcription ; faites-les glisser pour changer l'ordre. Pour modifier un prompt intégré, ouvrez-le et choisissez Dupliquer."
           }
         },
         "it": {
@@ -28113,7 +28113,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activez d'abord Rechercher automatiquement."
+            "value": "Activez d'abord « Rechercher automatiquement »."
           }
         },
         "it": {
@@ -29506,7 +29506,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cliquez, puis appuyez sur les touches. Une seule suffit aussi : Fn, ⌘ droite ou ⌥ droite."
+            "value": "Cliquez, puis appuyez sur les touches. Une seule suffit aussi : Fn, ⌘ droite ou ⌥ droite."
           }
         },
         "it": {
@@ -33388,7 +33388,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chacun suit Détecter les intervenants tant que vous ne le modifiez pas. Les réunions comptent comme audio d'app et du système."
+            "value": "Chacun suit « Détecter les intervenants » tant que vous ne le modifiez pas. Les réunions comptent comme audio d'app et du système."
           }
         },
         "it": {
@@ -35025,7 +35025,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connecter ajoute Parola à %1$@ et garde une copie du fichier. %2$@ peut ensuite transcrire des fichiers et lire vos transcriptions."
+            "value": "« Connecter » ajoute Parola à %1$@ et garde une copie du fichier. %2$@ peut ensuite transcrire des fichiers et lire vos transcriptions."
           }
         },
         "it": {
@@ -35083,7 +35083,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ contient déjà une autre entrée parola : %2$@. Remplacer met celle de Parola à sa place et garde une copie du fichier."
+            "value": "%1$@ contient déjà une autre entrée parola : %2$@. « Remplacer » met celle de Parola à sa place et garde une copie du fichier."
           }
         },
         "it": {
@@ -35431,7 +35431,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplacer supprime aussi sa limite aux dossiers choisis."
+            "value": "« Remplacer » supprime aussi sa limite aux dossiers choisis."
           }
         },
         "it": {
@@ -35460,7 +35460,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tant que le bridge est activé, il peut aussi modifier et supprimer des entrées et changer des réglages."
+            "value": "Tant que le bridge est activé, il peut aussi modifier et supprimer des éléments et changer des réglages."
           }
         },
         "it": {
@@ -35489,7 +35489,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retirer supprime aussi la limite de temps que vous avez fixée."
+            "value": "« Retirer » supprime aussi la limite de temps que vous avez fixée."
           }
         },
         "it": {
@@ -35576,7 +35576,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écarte ce que vous reprenez avec « scratch that » ou « wait, no »."
+            "value": "Écarte ce que vous reprenez avec « scratch that » ou « wait, no »."
           }
         },
         "it": {
@@ -35982,7 +35982,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vérifier l’orthographe lors de la saisie"
+            "value": "Vérifier l'orthographe lors de la saisie"
           }
         },
         "it": {
@@ -36156,7 +36156,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous pourrez modifier une fois « Transcrire à nouveau » terminé."
+            "value": "Vous pourrez modifier une fois « Transcrire à nouveau » terminé."
           }
         },
         "it": {
@@ -36452,7 +36452,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heures de fin"
+            "value": "Temps de fin"
           }
         },
         "it": {
@@ -41784,7 +41784,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dites quelque chose : les barres bougent quand Parola vous entend."
+            "value": "Dites quelque chose : les barres bougent quand Parola vous entend."
           }
         },
         "it": {
@@ -41871,7 +41871,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoi : par défaut"
+            "value": "Envoi : par défaut"
           }
         },
         "it": {
@@ -41900,7 +41900,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoi : jamais"
+            "value": "Envoi : jamais"
           }
         },
         "it": {
@@ -41929,7 +41929,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoi : toujours"
+            "value": "Envoi : toujours"
           }
         },
         "it": {
@@ -42219,7 +42219,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comment le texte s'insère : collé, ou tapé lettre par lettre dans les apps qui n'acceptent pas le collage"
+            "value": "Comment le texte s'insère : collé, ou tapé lettre par lettre dans les apps qui n'acceptent pas le collage"
           }
         },
         "it": {
@@ -42871,7 +42871,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« %@ »"
+            "value": "« %@ »"
           }
         },
         "it": {
@@ -42987,7 +42987,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand une personne dit son nom ou qu'on l'appelle ainsi, Parola propose ce nom. Personne n'est nommé tant que vous ne choisissez pas Utiliser."
+            "value": "Quand une personne dit son nom ou qu'on l'appelle ainsi, Parola propose ce nom. Personne n'est nommé tant que vous ne choisissez pas « Utiliser »."
           }
         },
         "it": {
@@ -44683,7 +44683,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permet aussi aux programmes connectés d'agir dans cette app : lancer un enregistrement, choisir un modèle, changer un réglage."
+            "value": "Permet aussi aux programmes connectés d'agir dans cette app : lancer un enregistrement, choisir un modèle, changer un réglage."
           }
         },
         "it": {
@@ -49302,7 +49302,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Par exemple, « Transforme ceci en un court e-mail à un client. »"
+            "value": "Par exemple, « Transforme ceci en un court e-mail à un client. »"
           }
         },
         "it": {
@@ -49331,7 +49331,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Par exemple « euh », quand une ligne ne dit rien d'autre."
+            "value": "Par exemple « euh », quand une ligne ne dit rien d'autre."
           }
         },
         "it": {
@@ -49418,7 +49418,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Par exemple, un dossier d'Apple Notes ou de votre coffre Obsidian."
+            "value": "Par exemple, un dossier de Notes d'Apple ou de votre coffre Obsidian."
           }
         },
         "it": {
@@ -50085,7 +50085,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Par exemple, dites « mon adresse » et Parola écrit l'adresse complète."
+            "value": "Par exemple, dites « mon adresse » et Parola écrit l'adresse complète."
           }
         },
         "it": {
@@ -50636,7 +50636,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pas encore choisi : rien n'est enregistré pour les enregistrements et les liens."
+            "value": "Pas encore choisi : rien n'est enregistré pour les enregistrements et les liens."
           }
         },
         "it": {
@@ -54290,7 +54290,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une copie renommée compte comme le même fichier. Parmi plusieurs fichiers, « Me demander » l'ignore."
+            "value": "Une copie renommée compte comme le même fichier. Parmi plusieurs fichiers, « Me demander » l'ignore."
           }
         },
         "it": {
@@ -55278,7 +55278,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez une app pour lui donner un flux de dictée personnalisé."
+            "value": "Choisissez une app pour lui donner ses propres réglages de dictée."
           }
         },
         "it": {
@@ -55980,7 +55980,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajouter l'heure de début devant chaque ligne."
+            "value": "Ajouter le temps de début devant chaque ligne."
           }
         },
         "it": {
@@ -56212,7 +56212,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le menu Exporter au format, l'exportation automatique et la file d'attente les écrivent. Pour en ajouter un, choisissez Enregistrer comme préréglage dans la fenêtre d'exportation."
+            "value": "Le menu « Exporter au format », l'exportation automatique et la file d'attente les écrivent. Pour en ajouter un, choisissez « Enregistrer comme préréglage » dans la fenêtre d'exportation."
           }
         },
         "it": {
@@ -59688,7 +59688,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Certains peuvent échapper. L'audio d'un fichier transcrit en ligne part tel quel, avec toutes les voix ; votre vocabulaire reste ici."
+            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Certains peuvent échapper. L'audio d'un fichier transcrit en ligne part tel quel, avec toutes les voix ; votre vocabulaire reste ici."
           }
         },
         "it": {
@@ -59717,7 +59717,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Certains peuvent échapper. L'audio d'un fichier transcrit en ligne part tel quel, avec toutes les voix ; votre vocabulaire reste ici. Choisissez ce qu'il faut masquer dans « Préréglages d'exportation »."
+            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Certains peuvent échapper. L'audio d'un fichier transcrit en ligne part tel quel, avec toutes les voix ; votre vocabulaire reste ici. Choisissez ce qu'il faut masquer dans « Préréglages d'exportation »."
           }
         },
         "it": {
@@ -62466,7 +62466,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoyer vers est désactivé."
+            "value": "« Envoyer vers » est désactivé."
           }
         },
         "it": {
@@ -62698,7 +62698,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le texte que vous avez surligné. Nécessite l'autorisation Accessibilité."
+            "value": "Le texte que vous avez sélectionné. Nécessite l'autorisation Accessibilité."
           }
         },
         "it": {
@@ -67066,7 +67066,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retire aussi « I mean » : « Monday, I mean, Tuesday » devient « Monday, Tuesday »."
+            "value": "Retire aussi « I mean » : « Monday, I mean, Tuesday » devient « Monday, Tuesday »."
           }
         },
         "it": {
@@ -68580,7 +68580,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un autre modèle."
+            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un autre modèle."
           }
         },
         "it": {
@@ -68609,7 +68609,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un modèle qui le peut, comme %@."
+            "value": "%@ ne peut pas transcrire cette langue : %@. Choisissez un modèle qui le peut, comme %@."
           }
         },
         "it": {
@@ -69392,7 +69392,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce Mac ne peut pas rechercher les noms dans cette langue : davantage peuvent échapper. Relisez avant d'envoyer."
+            "value": "Ce Mac ne peut pas rechercher les noms dans cette langue : davantage peuvent échapper. Relisez avant d'envoyer."
           }
         },
         "it": {
@@ -70144,7 +70144,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce n'est pas un fichier de réglages de Parola. Choisissez-en un enregistré avec Exporter…"
+            "value": "Ce n'est pas un fichier de réglages de Parola. Choisissez-en un enregistré avec « Exporter… »"
           }
         },
         "it": {
@@ -70376,7 +70376,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'audio de cet enregistrement n'est pas un simple fichier : il ne peut pas être coupé."
+            "value": "L'audio de cet enregistrement n'est pas un simple fichier : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70492,7 +70492,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet enregistrement est protégé contre la copie : il ne peut pas être coupé."
+            "value": "Cet enregistrement est protégé contre la copie : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70521,7 +70521,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet enregistrement a plus d'une piste vidéo : il ne peut pas être coupé."
+            "value": "Cet enregistrement a plus d'une piste vidéo : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70550,7 +70550,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'image de cet enregistrement contient de la transparence : il ne peut pas être coupé."
+            "value": "L'image de cet enregistrement contient de la transparence : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70579,7 +70579,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet enregistrement contient des sous-titres ou des chapitres dans le fichier : il ne peut pas être coupé."
+            "value": "Cet enregistrement contient des sous-titres ou des chapitres dans le fichier : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70608,7 +70608,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet enregistrement contient d'autres pistes que l'image et le son : il ne peut pas être coupé."
+            "value": "Cet enregistrement contient d'autres pistes que l'image et le son : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70637,7 +70637,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans cet enregistrement, le son et l'image ne vont pas ensemble du début à la fin : il ne peut pas être coupé."
+            "value": "Dans cet enregistrement, le son et l'image ne vont pas ensemble du début à la fin : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70666,7 +70666,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le disque de la bibliothèque ne peut pas faire de copies rapides : ses vidéos ne peuvent pas être coupées."
+            "value": "Le disque de la bibliothèque ne peut pas faire de copies rapides : ses vidéos ne peuvent pas être coupées."
           }
         },
         "it": {
@@ -70695,7 +70695,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une partie de l'image de cet enregistrement n'a pas pu être lue : l'enregistrement est resté tel quel."
+            "value": "Une partie de l'image de cet enregistrement n'a pas pu être lue : l'enregistrement est resté tel quel."
           }
         },
         "it": {
@@ -70724,7 +70724,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette transcription vient d'une piste audio choisie à la main : elle ne peut pas être coupée."
+            "value": "Cette transcription vient d'une piste audio choisie à la main : elle ne peut pas être coupée."
           }
         },
         "it": {
@@ -70753,7 +70753,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Certaines parties de cet enregistrement n'ont pas pu être lues : il ne peut pas être coupé."
+            "value": "Certaines parties de cet enregistrement n'ont pas pu être lues : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70782,7 +70782,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola ne peut pas lire l'audio de cet enregistrement jusqu'au bout : il ne peut pas être coupé."
+            "value": "Parola ne peut pas lire l'audio de cet enregistrement jusqu'au bout : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70840,7 +70840,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le fichier audio n'a pas la durée qu'indique cette transcription : il ne peut pas être coupé."
+            "value": "Le fichier audio n'a pas la durée qu'indique cette transcription : il ne peut pas être coupé."
           }
         },
         "it": {
@@ -70869,7 +70869,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'audio coupé n'avait pas la bonne durée : l'enregistrement est resté tel quel."
+            "value": "L'audio coupé n'avait pas la bonne durée : l'enregistrement est resté tel quel."
           }
         },
         "it": {
@@ -70927,7 +70927,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'enregistrement a changé pendant la coupe : il est resté tel quel."
+            "value": "L'enregistrement a changé pendant la coupe : il est resté tel quel."
           }
         },
         "it": {
@@ -70985,7 +70985,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le disque de la bibliothèque ne peut pas échanger deux dossiers en une seule étape : ses enregistrements ne peuvent pas être coupés."
+            "value": "Le disque de la bibliothèque ne peut pas échanger deux dossiers en une seule étape : ses enregistrements ne peuvent pas être coupés."
           }
         },
         "it": {
@@ -71101,7 +71101,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola n'a pas pu enregistrer votre dernière modification : l'enregistrement n'a pas été coupé."
+            "value": "Parola n'a pas pu enregistrer votre dernière modification : l'enregistrement n'a pas été coupé."
           }
         },
         "it": {
@@ -71130,7 +71130,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola n'a pas pu enregistrer votre dernière modification : l'enregistrement n'a pas été modifié."
+            "value": "Parola n'a pas pu enregistrer votre dernière modification : l'enregistrement n'a pas été modifié."
           }
         },
         "it": {
@@ -74222,7 +74222,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ils restent dans la liste, et Réessayer les relance."
+            "value": "Ils restent dans la liste, et « Réessayer » les relance."
           }
         },
         "it": {
@@ -79897,7 +79897,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utilisez Ajouter un format ci-dessus pour choisir les fichiers que Parola écrit à côté de chaque audio ou vidéo transcrit."
+            "value": "Utilisez « Ajouter un format » ci-dessus pour choisir les fichiers que Parola écrit à côté de chaque audio ou vidéo transcrit."
           }
         },
         "it": {
@@ -80477,7 +80477,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dernière transcription : %@"
+            "value": "Dernière transcription : %@"
           }
         },
         "it": {
@@ -80564,7 +80564,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer les modèles que vous n'avez pas utilisés ?"
+            "value": "Supprimer les modèles que vous n'avez pas utilisés ?"
           }
         },
         "it": {
@@ -81230,7 +81230,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Voix » garde vos mots tels quels. Les autres les font réécrire par l'IA."
+            "value": "« Voix » garde vos mots tels quels. Les autres les font réécrire par l'IA."
           }
         },
         "it": {
@@ -82396,7 +82396,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les remplacements de mots appliqués au texte dicté après chaque enregistrement."
+            "value": "Les remplacements de mots appliqués au texte dicté après chaque dictée."
           }
         },
         "it": {
@@ -82976,7 +82976,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écrit l'heure de début à côté de chaque segment."
+            "value": "Écrit le temps de début à côté de chaque segment."
           }
         },
         "it": {
@@ -85557,7 +85557,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les données personnelles ne sont pas masquées aux programmes connectés ni dans la commande parola : ils lisent vos transcriptions telles quelles, et la plupart envoient ce qu'ils lisent à un service en ligne."
+            "value": "Les données personnelles ne sont pas masquées aux programmes connectés ni dans la commande parola : ils lisent vos transcriptions telles quelles, et la plupart envoient ce qu'ils lisent à un service en ligne."
           }
         },
         "it": {
@@ -85586,7 +85586,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les données personnelles ne sont pas masquées dans ce fichier : il contient l'enregistrement ou toute la transcription."
+            "value": "Les données personnelles ne sont pas masquées dans ce fichier : il contient l'enregistrement ou toute la transcription."
           }
         },
         "it": {
@@ -86224,7 +86224,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les nouvelles transcriptions écartent une ligne qui ne dit que l'une d'elles. Les modèles vocaux écrivent parfois « Merci d'avoir regardé ! » ou « [Music] » pendant un silence ; les phrases suggérées les écartent."
+            "value": "Les nouvelles transcriptions écartent une ligne qui ne dit que l'une d'elles. Les modèles vocaux écrivent parfois « Merci d'avoir regardé ! » ou « [Music] » pendant un silence ; les phrases suggérées les écartent."
           }
         },
         "it": {
@@ -90419,7 +90419,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut envoyer votre audio ou vos transcriptions à « %@ »."
+            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut envoyer votre audio ou vos transcriptions à « %@ »."
           }
         },
         "it": {
@@ -90854,7 +90854,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand le bridge est activé, tout programme que vous lancez sur ce Mac peut l'utiliser ; Parola demande donc avant que l'un d'eux enregistre, ouvre ou sauvegarde un fichier. Rien hors de ce Mac ne peut l'utiliser."
+            "value": "Quand le bridge est activé, tout programme que vous lancez sur ce Mac peut l'utiliser ; Parola demande donc avant que l'un d'eux enregistre, ouvre ou sauvegarde un fichier. Rien hors de ce Mac ne peut l'utiliser."
           }
         },
         "it": {
@@ -91267,7 +91267,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avec Whisper, « Automatique » la reconnaît à l'audio. Choisissez la langue quand vous la connaissez."
+            "value": "Avec Whisper, « Automatique » la reconnaît à l'audio. Choisissez la langue quand vous la connaissez."
           }
         },
         "it": {
@@ -92463,7 +92463,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écarte « um » et « uh » (« eh » et « ehm » en italien). Des mots comme « like » et « so » restent."
+            "value": "Écarte « um » et « uh » (« eh » et « ehm » en italien). Des mots comme « like » et « so » restent."
           }
         },
         "it": {
@@ -94565,7 +94565,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Laissé de côté, car le modèle n'a pas pu résumer cette partie : %@."
+            "value": "Laissé de côté, car le modèle n'a pas pu résumer cette partie : %@."
           }
         },
         "it": {
@@ -95232,7 +95232,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez Enregistrer dans la bibliothèque sur une dictée pour la garder avec vos transcriptions."
+            "value": "Choisissez « Enregistrer dans la bibliothèque » sur une dictée pour la garder avec vos transcriptions."
           }
         },
         "it": {
@@ -97429,7 +97429,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vos modifications sont conservées. Transcrire à nouveau lance la transcription complète."
+            "value": "Vos modifications sont conservées. « Transcrire à nouveau » lance la transcription complète."
           }
         },
         "it": {
@@ -99869,7 +99869,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Garder l'audio seul » laisse la transcription pour plus tard."
+            "value": "« Garder l'audio seul » laisse la transcription pour plus tard."
           }
         },
         "it": {
@@ -101841,7 +101841,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il les lit telles quelles : les données personnelles n'y sont pas masquées."
+            "value": "Il les lit telles quelles : les données personnelles n'y sont pas masquées."
           }
         },
         "it": {
@@ -101899,7 +101899,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Son message : « %@ »"
+            "value": "Son message : « %@ »"
           }
         },
         "it": {
@@ -103523,7 +103523,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Échéance : %@"
+            "value": "Échéance : %@"
           }
         },
         "it": {
@@ -103748,19 +103748,19 @@
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld actions ajoutées à « %@ »"
+                  "value": "%lld actions ajoutées à « %@ »"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld action ajoutée à « %@ »"
+                  "value": "%lld action ajoutée à « %@ »"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld actions ajoutées à « %@ »"
+                  "value": "%lld actions ajoutées à « %@ »"
                 }
               }
             }
@@ -106791,7 +106791,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand la traduction automatique est prête, écrit aussi nom.fr.srt à côté de nom.srt. Activez Traduire les nouvelles transcriptions dans les réglages Traduction."
+            "value": "Quand la traduction automatique est prête, écrit aussi nom.fr.srt à côté de nom.srt. Activez « Traduire les nouvelles transcriptions » dans les réglages Traduction."
           }
         },
         "it": {
@@ -111335,7 +111335,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les nouveaux essais se font au-dessus de 0 : ce réglage vaut donc pour eux même quand la température est à 0."
+            "value": "Les nouveaux essais se font au-dessus de 0 : ce réglage vaut donc pour eux même quand la température est à 0."
           }
         },
         "it": {
@@ -111886,7 +111886,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoie chaque nouvelle transcription aux destinations où Envoyer automatiquement est activé."
+            "value" : "Envoie chaque nouvelle transcription aux destinations où « Envoyer automatiquement » est activé."
           }
         },
         "it" : {
@@ -112147,7 +112147,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touche d’annulation de la dictée"
+            "value": "Touche d'annulation de la dictée"
           }
         },
         "it": {
@@ -112205,7 +112205,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appuyer sur Retour après l’insertion"
+            "value": "Appuyer sur Retour après l'insertion"
           }
         },
         "it": {
@@ -112263,7 +112263,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoyer en disant « envoyer »"
+            "value": "Envoyer en disant « envoyer »"
           }
         },
         "it": {
@@ -112292,7 +112292,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terminez une dictée par « envoyer », « send », « invia », « enviar » ou « senden », et Parola appuie sur Retour."
+            "value": "Terminez une dictée par « envoyer », « send », « invia », « enviar » ou « senden », et Parola appuie sur Retour."
           }
         },
         "it": {
@@ -112669,7 +112669,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sélectionnez d’abord du texte."
+            "value": "Sélectionnez d'abord du texte."
           }
         },
         "it": {
@@ -112698,7 +112698,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non modifié: le modèle sur l’appareil n’est pas disponible pour le moment"
+            "value": "Non modifié : le modèle local n'est pas disponible pour l'instant"
           }
         },
         "it": {
@@ -112727,7 +112727,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non modifié: %@ a refusé ou n’a pas répondu"
+            "value": "Non modifié : %@ a refusé ou n'a pas répondu"
           }
         },
         "it": {
@@ -112756,7 +112756,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non modifié: le service d’IA a refusé ou n’a pas répondu"
+            "value": "Non modifié : le service d'IA a refusé ou n'a pas répondu"
           }
         },
         "it": {
@@ -112785,7 +112785,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non modifié : la réponse a changé quelque chose que vous n'avez pas demandé"
+            "value": "Non modifié : la réponse a changé quelque chose que vous n'avez pas demandé"
           }
         },
         "it": {
@@ -112814,7 +112814,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non modifié : la réponse a été coupée"
+            "value": "Non modifié : la réponse a été coupée"
           }
         },
         "it": {
@@ -112843,7 +112843,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non modifié: la réponse était vide"
+            "value": "Non modifié : la réponse était vide"
           }
         },
         "it": {
@@ -112872,7 +112872,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non modifié: le modèle n’a pas pu terminer"
+            "value": "Non modifié : le modèle n'a pas pu terminer"
           }
         },
         "it": {
@@ -112930,7 +112930,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifié. À vérifier : %@"
+            "value": "Modifié. À vérifier : %@"
           }
         },
         "it": {
@@ -113336,7 +113336,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrir « Interroger la bibliothèque »"
+            "value": "Ouvrir « Interroger la bibliothèque »"
           }
         },
         "it": {
@@ -113365,7 +113365,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre « Interroger la bibliothèque » avec cette question et sa réponse"
+            "value": "Ouvre « Interroger la bibliothèque » avec cette question et sa réponse"
           }
         },
         "it": {
@@ -113394,7 +113394,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre « Interroger la bibliothèque » avec cette question"
+            "value": "Ouvre « Interroger la bibliothèque » avec cette question"
           }
         },
         "it": {
@@ -113481,7 +113481,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La réponse continue dans « Interroger la bibliothèque »."
+            "value": "La réponse continue dans « Interroger la bibliothèque »."
           }
         },
         "it": {
@@ -113597,7 +113597,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Modifier à la voix » et « Demander à la voix » envoient ici le texte que vous sélectionnez."
+            "value": "« Modifier à la voix » et « Demander à la voix » envoient ici le texte que vous sélectionnez."
           }
         },
         "it": {
@@ -113887,7 +113887,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copié : la sélection a changé"
+            "value": "Copié : la sélection a changé"
           }
         },
         "it": {
@@ -114003,7 +114003,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mots ajoutés : %lld"
+            "value": "Mots ajoutés : %lld"
           }
         },
         "it": {
@@ -114061,7 +114061,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce que Parola entend → ce qui est écrit. Par exemple, « post gress » → « Postgres »."
+            "value": "Ce que Parola entend → ce qui est écrit. Par exemple, « post gress » → « Postgres »."
           }
         },
         "it": {
@@ -114467,7 +114467,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favoris"
+            "value": "Avec étoile"
           }
         },
         "it": {
@@ -114670,7 +114670,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dernière utilisation : %@"
+            "value": "Dernière utilisation : %@"
           }
         },
         "it": {
@@ -114983,7 +114983,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand vous corrigez un mot juste après l'avoir dicté, la paire rejoint cette liste. Un message propose Annuler."
+            "value": "Quand vous corrigez un mot juste après l'avoir dicté, la paire rejoint cette liste. Un message propose « Annuler »."
           }
         },
         "it": {
@@ -115012,7 +115012,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appris : %1$@ → %2$@"
+            "value": "Appris : %1$@ → %2$@"
           }
         },
         "de": {
@@ -115302,7 +115302,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistrements : %@"
+            "value": "Enregistrements : %@"
           }
         },
         "it": {
@@ -115360,7 +115360,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qu'est-ce qui a été décidé dans « %@ » ?"
+            "value": "Qu'est-ce qui a été décidé dans « %@ » ?"
           }
         },
         "it": {
@@ -115389,7 +115389,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "De quoi a parlé %@ ?"
+            "value": "De quoi a parlé %@ ?"
           }
         },
         "it": {
@@ -115418,7 +115418,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "De quoi parlent les enregistrements de « %@ » ?"
+            "value": "De quoi parlent les enregistrements de « %@ » ?"
           }
         },
         "it": {
@@ -115447,7 +115447,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "De quoi parlent mes derniers enregistrements ?"
+            "value": "De quoi parlent mes derniers enregistrements ?"
           }
         },
         "it": {
@@ -115476,7 +115476,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "De quoi a-t-on parlé ?"
+            "value": "De quoi a-t-on parlé ?"
           }
         },
         "it": {
@@ -115505,7 +115505,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Que reste-t-il à faire ?"
+            "value": "Que reste-t-il à faire ?"
           }
         },
         "it": {
@@ -115534,7 +115534,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quelles dates ont été mentionnées ?"
+            "value": "Quelles dates ont été mentionnées ?"
           }
         },
         "it": {
@@ -116143,7 +116143,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sources :"
+            "value": "Sources :"
           }
         },
         "it": {
@@ -116404,7 +116404,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faire le point : quelques points sur ce qui a été dit jusqu'ici"
+            "value": "Faire le point : quelques points sur ce qui a été dit jusqu'ici"
           }
         },
         "it": {
@@ -117071,7 +117071,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Notes"
+            "value": "Notes d'Apple"
           }
         },
         "it": {
@@ -117129,7 +117129,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute une note à un dossier d'Apple Notes."
+            "value": "Ajoute une note à un dossier de Notes d'Apple."
           }
         },
         "it": {
@@ -117274,7 +117274,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a mis trop de temps à répondre. La note y est peut-être déjà ; Parola ne la renverra donc pas de lui-même."
+            "value": "%@ a mis trop de temps à répondre. La note y est peut-être déjà ; Parola ne la renverra donc pas de lui-même."
           }
         },
         "it": {
@@ -117419,7 +117419,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien dans ce fichier ne peut être importé : chaque ligne est déjà dans votre bibliothèque ou illisible."
+            "value": "Rien dans ce fichier ne peut être importé : chaque ligne est déjà dans votre bibliothèque ou illisible."
           }
         },
         "it": {
@@ -117738,7 +117738,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ est vide : il n'y a aucune réunion à importer."
+            "value": "%@ est vide : il n'y a aucune réunion à importer."
           }
         },
         "it": {
@@ -117990,7 +117990,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossible d'enregistrer les réunions importées : %@"
+            "value": "Impossible d'enregistrer les réunions importées : %@"
           }
         },
         "it": {
