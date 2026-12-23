@@ -274,6 +274,7 @@ struct SpokenNumbers: Sendable {
                 "null": 0, "ein": 1, "eins": 1, "eine": 1, "einen": 1, "einem": 1, "einer": 1, "eines": 1, "einmal": 1, "erste": 1, "ersten": 1,
                 "erster": 1, "erstes": 1, "zweite": 2, "zweiten": 2, "zweiter": 2, "zweites": 2, "beide": 2, "beiden": 2, "beides": 2, "beider": 2,
                 "achte": 8, "achten": 8, "dutzend": 12, "erstens": 1, "zweitens": 2, "drittens": 3, "viertens": 4,
+                "zweit": 2, "dritt": 3, "viert": 4, "funft": 5,
             ],
             multipliers: ["hundert": 100, "tausend": 1000, "million": 1_000_000, "millionen": 1_000_000, "milliarde": 1_000_000_000, "milliarden": 1_000_000_000]
         ),
