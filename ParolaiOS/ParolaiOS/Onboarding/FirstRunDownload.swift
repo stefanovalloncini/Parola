@@ -76,8 +76,10 @@ final class FirstRunDownload {
     }
 
     /// What the last page shows for `selected`: nothing once it is installed and no download of it ran here.
-    func card(for selected: String) -> DownloadCardState? {
-        DownloadCardState.make(selected: selected, modelID: modelID, phase: phase, isInstalled: isInstalled(selected))
+    func card(for selected: String, in lane: DownloadLane? = nil) -> DownloadCardState? {
+        let state = DownloadCardState.make(selected: selected, modelID: modelID, phase: phase, isInstalled: isInstalled(selected))
+        guard case .downloading = state, let coming = lane?.download(selected), coming.isHeldUp else { return state }
+        return .heldUp(coming.state)
     }
 
     #if DEBUG
@@ -102,6 +104,7 @@ final class FirstRunDownload {
 
 enum DownloadCardState: Equatable {
     case downloading(Double)
+    case heldUp(Download.State)
     case ready
     case failed(String)
     case later
