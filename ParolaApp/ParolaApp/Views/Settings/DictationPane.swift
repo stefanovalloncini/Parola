@@ -117,6 +117,7 @@ struct DictationPane: View {
                 Toggle("", isOn: $userSettings.dictationStripSelfCorrections).labelsHidden()
                     .axLeaf("Dictation.Toggle.StripSelfCorrections")
             }
+            .help("Also takes out “I mean”: “Monday, I mean, Tuesday” becomes “Monday, Tuesday”.")
             SettingRow("Spoken punctuation",
                        descriptionVerbatim: spokenPunctuationDescription) {
                 Toggle("", isOn: spokenPunctuationBinding).labelsHidden()
