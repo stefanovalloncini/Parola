@@ -61,7 +61,9 @@ enum PersonalDataWriting {
         let germanPlace = #"(?-i:Am|An der|An den|Auf der|Auf dem|Im|In der|Unter den|Zum|Zur)\s"# + proper
         let english = #"(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Lane|Ln\.?|Drive|Dr\.?|Boulevard|Blvd\.?|Court|Ct\.?|Place|Pl\.?|Square|Sq\.?|Terrace|Way|Close|Crescent|Highway|Hwy\.?|Parkway|Pkwy\.?|Circle|Trail|Mews|Gardens|Grove|Row|Walk|Hill)"#
         let germanHouse = #"\s+(?!(?:19|20)\d\d(?!\d))\d{1,4}(?:\s?[a-z](?![\p{L}\p{N}]))?(?:\s?[\-/]\s?\d{1,4})?(?![\p{L}\p{N}])"#
-        let englishTown = #"(?:,?\s+(?:Apt|Apartment|Suite|Unit|Flat|Floor)\.?\s*#?\w{1,5})?(?:[,\s]+"# + proper + #"(?:\s"# + proper + #"){0,2})?(?:[,\s]+(?-i:[A-Z]{2}|\p{Lu}\p{L}+)\.?)?(?:[,\s]+(?-i:\d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}))"#
+        // A full stop ends the address, except in "St. Albans".
+        let place = #"(?-i:(?:St|Ft|Mt)\.|\p{Lu}(?:[\p{L}'’\-]|\.(?=\p{L}))*)"#
+        let englishTown = #"(?:,?\s+(?:Apt|Apartment|Suite|Unit|Flat|Floor)\.?\s*#?\w{1,5})?(?:[,\s]+"# + place + #"(?:\s"# + place + #"){0,2})?(?:[,\s]+(?-i:[A-Z]{2}|\p{Lu}\p{L}+)\.?)?(?:[,\s]+(?-i:\d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}))"#
         return [
             edge + after + #"\s+"# + streetName + house + town + "?",
             edge + #"\d{1,4}(?:\s?(?:bis|ter|[a-d]))?,?\s+"# + before + #"\s+"# + streetName + town + "?",
