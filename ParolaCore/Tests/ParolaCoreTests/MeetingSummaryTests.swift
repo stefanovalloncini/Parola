@@ -25,6 +25,13 @@ struct MeetingSummaryTests {
         ])
     }
 
+    private func planning(ending: String) -> Transcript {
+        var planning = planning
+        planning.segments.append(TranscriptSegment(id: 5, start: 50, end: 59, text: ending, speaker: "Laura"))
+        planning.segments.remove(at: 2)
+        return planning
+    }
+
     @Test("a decision and its owner survive the joining of parts unless the model names the later note that takes their place")
     func joiningKeepsEveryNote() async throws {
         let asked = OSAllocatedUnfairLock<[String]>(initialState: [])
@@ -38,7 +45,7 @@ struct MeetingSummaryTests {
             asked.withLock { $0.append(instructions ?? "") }
             let joins = instructions?.contains("OVERTAKEN:") == true
             return MockLanguageModel(scriptedResponses: joins
-                ? ["SUMMARY:\nWhere the office goes.\n\nOVERTAKEN:\n1 by 4\n2 by 1\n3 by 99\n4 by 1"]
+                ? ["SUMMARY:\nWhere the office goes.\n\nOVERTAKEN:\n1 by 3\n2 by 1\n3 by 99"]
                 : [early, late])
         }
 
@@ -56,6 +63,48 @@ struct MeetingSummaryTests {
         #expect(summary.actionItems == ["Luca: call the agency (this afternoon)"])
     }
 
+    @Test("a decision goes only for a later decision on the same thing, never for a person or a day they share, and a task never goes")
+    func onlyADecisionOvertakes() {
+        let parts = [
+            SummaryDraft(
+                text: "One.", decisions: ["Laura covers the support on Friday", "Print the flyers (Friday)", "Launch the shop in March"],
+                openPoints: ["Whether the shop needs a second printer"], actionItems: ["Anna: send the budget to the client (Friday)"]
+            ),
+            SummaryDraft(
+                text: "Two.", decisions: ["Laura books the hotel on Friday", "Buy a printer", "Close the shop in August"],
+                openPoints: ["When to launch the shop"], actionItems: ["Anna: book the hotel for Rome"]
+            ),
+        ]
+        let topics = MeetingSummary.Topics(of: parts, speakers: ["Laura", "Anna"], language: "en")
+        func joined(_ overtaken: [Int: Int]) -> SummaryDraft {
+            MeetingSummary.joined(parts, outcome: MeetingOutcome(text: "Both.", overtaken: overtaken), topics: topics)
+        }
+        let kept = joined([1: 5, 2: 5, 3: 8, 5: 1])
+        #expect(kept.decisions == parts[0].decisions + parts[1].decisions)
+        #expect(kept.openPoints.count == 2)
+        let settled = joined([3: 7, 4: 6])
+        #expect(settled.decisions == Array(parts[0].decisions.prefix(2)) + parts[1].decisions)
+        #expect(settled.openPoints == parts[1].openPoints)
+        #expect(settled.actionItems == parts[0].actionItems + parts[1].actionItems)
+    }
+
+    @Test("a short note keeps a task said in other words, and in a language that joins words or has no spaces")
+    func shortNotesKeepTheirTasks() async throws {
+        for (said, language, task) in [
+            ("Call the dentist on Monday to move the appointment.", "en", "Schedule dentist appointment"),
+            ("Domani mattina devo portare i bimbi a scuola prima delle otto.", "it", "Accompagnare i bambini a scuola"),
+            ("Den Zahnarzttermin am Montag auf keinen Fall vergessen.", "de", "Termin beim Zahnarzt wahrnehmen"),
+            ("记得星期一给牙医打电话，改一下预约的时间。", "zh", "联系诊所 重新安排就诊"),
+            ("月曜日に歯医者に電話して予約を変更すること。", "ja", "クリニックへ 連絡する"),
+        ] {
+            let service = SummaryService(budget: TokenBudget(tokens: 3500), features: FeatureSet(enabled: [.ai])) { _ in
+                MockLanguageModel(scriptedResponses: ["SUMMARY:\n\(said)\n\nACTION ITEMS:\n- \(task)\n"])
+            }
+            let note = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 6, text: said)], language: language, modelName: "stub")
+            #expect(try await service.summarise(note).actionItems == [task])
+        }
+    }
+
     @Test("an owner or a date nobody said comes off the task, and so does the person who only asked for someone")
     func inventedOwnersComeOff() {
         let heard = MeetingSummary.Heard(planning, notesIn: "en")
@@ -64,6 +113,11 @@ struct MeetingSummaryTests {
         #expect(item("Giovanni: call the agency (Tuesday)") == "call the agency")
         #expect(item("Laura: ask the movers what they charge") == "ask the movers what they charge")
         #expect(item("Call the agency at 10:30") == "Call the agency at 10:30")
+        #expect(item("Luca: call the agency (3 PM)") == "Luca: call the agency (3 PM)")
+        #expect(item("Urgent: call the agency") == "Urgent: call the agency")
+
+        let volunteer = MeetingSummary.Heard(planning(ending: "Somebody should ask the movers what they charge. Fine, I'll do it myself."), notesIn: "en")
+        #expect(MeetingSummary.actionItem(from: "Laura: ask the movers what they charge", heard: volunteer) == "Laura: ask the movers what they charge")
     }
 
     @Test("a wrapped decision stays one line and each of a list's lines stays its own, on the text path and the structured one")
@@ -90,7 +144,7 @@ struct MeetingSummaryTests {
         #if canImport(FoundationModels)
         guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
         let structured = GenerableMeetingSummary(
-            summary: "About the office.", isAboutWork: true,
+            summary: "About the office.",
             decisions: ["Take the office in Mazzini Street\nand move in July\n- Keep the logo"], openPoints: ["No decision on the price until June"], actionItems: [], chapters: []
         ).draft(heard: heard)
         #expect(MeetingSummary.text(of: structured, language: "it") == MeetingSummary.text(of: draft, language: "it"))
@@ -111,6 +165,14 @@ struct MeetingSummaryTests {
         }
         let kept = try await note.summarise(transcript([("Laura", "Note to self, call the dentist on Monday to move the appointment.")]))
         #expect(kept.actionItems == ["Phone the dentist on Monday"])
+    }
+
+    @Test("renaming speakers renames the owners the tasks open with, in one pass, and nothing else in them")
+    func renamingRenamesOwners() {
+        var meeting = planning
+        meeting.summary = Summary(text: "A move.", actionItems: ["Laura: ask Luca", "Luca: call Laura", "Luca B: wait", "Ask Laura: is it done?"])
+        let renamed = meeting.renamingSpeakers(["Laura": "Luca", "Luca": "Anna"])
+        #expect(renamed.summary?.actionItems == ["Luca: ask Luca", "Anna: call Laura", "Luca B: wait", "Ask Laura: is it done?"])
     }
 
     @Test("Automatic is Meeting only for a recorded meeting where more than one person speaks")
