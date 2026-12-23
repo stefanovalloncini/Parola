@@ -55,6 +55,18 @@ extension RuleListsController {
         return added.count
     }
 
+    /// A pair another program sent, at the end of the list as a pasted one is.
+    func addWord(heard: String, written: String, appliesTo: FindReplaceRule.AppliesTo) -> FindReplaceRule {
+        let rule = FindReplaceRule(find: heard, replace: written, wholeWord: true, appliesTo: appliesTo, source: .imported)
+        wordRules.append(rule)
+        return rule
+    }
+
+    /// The entry it took out, or nil when the list has none with that id.
+    func removeWord(_ id: FindReplaceRule.ID) -> FindReplaceRule? {
+        wordRules.firstIndex { $0.id == id }.map { wordRules.remove(at: $0) }
+    }
+
     /// A few seconds after the first hit of a batch, so a burst of takes or a long transcript writes the counts once.
     func scheduleWordRuleHitsSave() {
         guard wordRuleHitsSave == nil else { return }

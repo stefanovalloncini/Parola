@@ -12,6 +12,8 @@ final class EntryNotes {
     @ObservationIgnored private var before: [TakeNote]?
     @ObservationIgnored private var unsaved: (notes: [TakeNote], reindex: Bool)?
     @ObservationIgnored private var isSaving = false
+    /// Lines this list let go of, which an older copy of the entry may still hold.
+    @ObservationIgnored private var gone: Set<TakeNote.ID> = []
     @ObservationIgnored private weak var model: AppModel?
 
     init(entryID: LibraryEntry.ID, model: AppModel) {
@@ -50,14 +52,39 @@ final class EntryNotes {
         put(lines.filter { $0.id != id }, over: lines)
     }
 
-    /// The entry's list changed elsewhere, as an undo or a trim changes it; never while a line is being written.
+    /// The entry's list changed elsewhere, as an undo or a trim changes it. While a line is being written or saved, only lines new to this list join it.
     func adopt(_ stored: [TakeNote]) {
-        guard before == nil, lines != stored else { return }
-        lines = stored
+        guard lines != stored else { return }
+        guard before != nil || isSaving else {
+            lines = stored
+            return
+        }
+        let known = gone.union(lines.map(\.id))
+        let added = stored.filter { !known.contains($0.id) }
+        guard !added.isEmpty else { return }
+        lines += added
+        before? += added
+        save(reindex: true)
+    }
+
+    /// Adds a line written outside the Notes tab, as the automation bridge does, beside the lines the entry has; an open tab adopts it.
+    static func append(_ note: TakeNote, to entryID: LibraryEntry.ID, model: AppModel) async throws {
+        model.segmentMarkWritesInFlight += 1
+        defer { model.segmentMarkWritesInFlight -= 1 }
+        model.patchLibraryEntry(id: entryID) { $0.takeNotes = (($0.takeNotes ?? []) + [note]).tidied() }
+        do {
+            try await model.library.mergeTakeNotes([note], for: entryID)
+        } catch {
+            await model.refreshLibraryAndWait()
+            throw error
+        }
+        await model.refreshLibraryAndWait()
     }
 
     private func put(_ notes: [TakeNote], over old: [TakeNote]) {
         guard let model else { return }
+        gone.formUnion((old + lines).map(\.id))
+        gone.subtract(notes.map(\.id))
         lines = notes
         save(reindex: true)
         patchEntry(notes)
@@ -66,7 +93,9 @@ final class EntryNotes {
         model.registerUndoStep(actionName: Self.actionName(from: old, to: notes)) { [self] model in
             guard model.selectedEntryID == entryID else { return }
             before = nil
-            put(old, over: notes)
+            let own = Set((old + notes).map(\.id))
+            let others = (model.libraryEntry(id: entryID)?.takeNotes ?? []).filter { !own.contains($0.id) }
+            put((old + others).tidied(), over: (notes + others).tidied())
         }
     }
 

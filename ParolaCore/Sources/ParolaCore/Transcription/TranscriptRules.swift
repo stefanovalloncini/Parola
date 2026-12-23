@@ -16,10 +16,14 @@ public enum TranscriptRules {
 
     /// The word list's entries that apply to transcripts, or the Find & Replace list an app that has not moved to the word list yet left.
     public static func findReplaceRules(from defaults: UserDefaults) -> [FindReplaceRule] {
-        if let words = decoded([FindReplaceRule].self, from: defaults, key: wordRulesKey) {
-            return words.filter(\.appliesTo.includesTranscripts)
-        }
-        return decoded([FindReplaceRule].self, from: defaults, key: findReplaceRulesKey) ?? []
+        wordList(from: defaults).filter(\.appliesTo.includesTranscripts)
+    }
+
+    /// The whole word list, in the order its entries run, or the Find & Replace list where there is none yet. Reads only: the app
+    /// holds the list in memory and writes it whole, so a change made here would be lost.
+    public static func wordList(from defaults: UserDefaults) -> [FindReplaceRule] {
+        decoded([FindReplaceRule].self, from: defaults, key: wordRulesKey)
+            ?? decoded([FindReplaceRule].self, from: defaults, key: findReplaceRulesKey) ?? []
     }
 
     public static func postProcessor(from defaults: UserDefaults) -> TranscriptPostProcessor {

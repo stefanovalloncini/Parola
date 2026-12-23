@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 public struct Snippet: Codable, Sendable, Identifiable, Hashable {
     public let id: UUID
@@ -46,7 +47,23 @@ public enum SnippetVariable: String, CaseIterable, Sendable {
     public var token: String { "{{\(rawValue)}}" }
 }
 
+extension Snippet {
+    public static let defaultsKey = "snippets"
+
+    /// The snippets the app keeps in `defaults`. Reads only, as ``TranscriptRules/wordList(from:)`` does.
+    public static func stored(in defaults: UserDefaults) -> [Snippet] {
+        defaults.readJSON([Snippet].self, forKey: defaultsKey) ?? []
+    }
+}
+
 extension [Snippet] {
+    /// The snippets a typed id or trigger names.
+    public func entries(named name: String) -> [Snippet] {
+        if let id = UUID(uuidString: name) { return filter { $0.id == id } }
+        let key = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return key.isEmpty ? [] : filter { $0.trigger.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key }
+    }
+
     /// The snippets of an imported file this list has no trigger for. One whose id is taken, by a snippet whose trigger was edited since, gets an id of its own.
     public func missing(from imported: [Snippet]) -> [Snippet] {
         let triggers = Set(map { $0.trigger.lowercased() })

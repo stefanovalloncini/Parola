@@ -327,6 +327,20 @@ extension LabelsController {
         ))
     }
 
+    /// Leaves the entry with exactly these labels, as one undo step. False when it has them already.
+    @discardableResult
+    func setLabels(_ names: [String], on id: LibraryEntry.ID) -> Bool {
+        let wanted = LibraryLabel.distinct(names.map(Self.cleaned))
+        let carried = labels(for: id)
+        let gone = carried.filter { !LibraryLabel.contains($0, in: wanted) }
+        let added = wanted.filter { !LibraryLabel.contains($0, in: carried) }
+        colorNewLabels(added)
+        return apply(Step(
+            changes: gone.map { LabelChange(id: id, edit: .remove($0)) } + added.map { LabelChange(id: id, edit: .add($0)) },
+            actionName: added.isEmpty ? String(localized: "Remove Label") : String(localized: "Add Label")
+        ))
+    }
+
     func awaitLabelWrites(for id: LibraryEntry.ID) async {
         await writes[id]?.settled.value
     }
