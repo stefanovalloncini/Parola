@@ -94,14 +94,6 @@ struct TranscriptDetailView: View {
                         Button("Rename") { rename(to: renameText) }
                         Button("Cancel", role: .cancel) {}
                     }
-                    .confirmationDialog("Delete this transcript?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) {
-                            model.deleteEntry(entryID)
-                            onClosed()
-                            dismiss()
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    }
                     .alert("Transcribe this recording again?", isPresented: $confirmingTranscribeAgain) {
                         Button("Transcribe Again") { transcribe(loaded) }
                         Button("Cancel", role: .cancel) {}
@@ -228,6 +220,8 @@ struct TranscriptDetailView: View {
                 )
             }
         }
+        // Soft, the lines scrolling under the player show through its bars.
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
         .animation(.easeInOut(duration: 0.25), value: isFinding)
     }
 
@@ -352,6 +346,14 @@ struct TranscriptDetailView: View {
             Image(systemName: "ellipsis")
         }
         .accessibilityLabel(Text("More"))
+        .confirmationDialog("Delete this transcript?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                model.deleteEntry(entryID)
+                onClosed()
+                dismiss()
+            }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     static let playbackRates: [Float] = [0.75, 1, 1.25, 1.5, 2]
@@ -585,7 +587,9 @@ private struct TranscriptHeader: View {
         if let duration = LibraryRowFormat.duration(entry.durationSeconds) { parts.append(duration) }
         if speakerCount >= 2 { parts.append(String(localized: "\(speakerCount) speakers")) }
         if let language = LanguageDisplay.name(for: entry.language) { parts.append(language) }
-        return parts.joined(separator: " · ")
+        // A line breaks after a dot, never before it or inside "3 speakers".
+        let whole = parts.dropFirst().map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }
+        return (parts.prefix(1) + whole).joined(separator: "\u{00A0}· ")
     }
 }
 
@@ -832,8 +836,13 @@ private struct SegmentView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(spokenLabel))
-        .accessibilityAction(named: Text("Play from Here")) { playback.seek(to: segment.start) }
-        .accessibilityAction(named: Text("Copy")) { UIPasteboard.general.string = TranscriptDetailView.displayText(segment.text) }
+        .accessibilityValue(isFavorite ? Text("Starred") : Text(verbatim: ""))
+        .accessibilityActions {
+            if playback.hasAudio { Button("Play from Here") { playback.seek(to: segment.start) } }
+            Button("Copy") { UIPasteboard.general.string = TranscriptDetailView.displayText(segment.text) }
+            Button(isFavorite ? "Unfavorite" : "Favorite", action: onToggleFavorite)
+            if showSpeaker { Button("Rename Speaker…", action: onRenameSpeaker) }
+        }
     }
 
     private var spokenLabel: String {
@@ -853,19 +862,22 @@ private struct SegmentView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            Button {
-                playback.seek(to: segment.start)
-            } label: {
-                Text(TranscriptDetailView.segmentTimecode(segment.start))
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(isActive ? DS.Color.accentInk : Color.secondary)
-                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                    .contentShape(Rectangle())
+            if playback.hasAudio {
+                Button { playback.seek(to: segment.start) } label: { timecode(isActive: isActive) }
+                    .buttonStyle(.plain)
+            } else {
+                timecode(isActive: false)
             }
-            .buttonStyle(.plain)
-            .disabled(!playback.hasAudio)
         }
         .padding(.vertical, -14)
+    }
+
+    private func timecode(isActive: Bool) -> some View {
+        Text(TranscriptDetailView.segmentTimecode(segment.start))
+            .font(.footnote.monospacedDigit())
+            .foregroundStyle(isActive ? DS.Color.accentInk : Color.secondary)
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder
