@@ -19521,31 +19521,60 @@
         }
       }
     },
-    "While recording, hold or Control-click the marker button to pick one. The Recording menu and the menu bar item list them too. Up to 6, each up to 24 characters.": {
+    "The Recording menu and the menu bar item list them too. Up to 6, each up to 24 characters.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Halte beim Aufnehmen die Marker-Schaltfläche gedrückt oder klicke bei gedrückter Ctrl-Taste darauf, um eines zu wählen. Auch das Menü „Aufnahme“ und die Menüleiste zeigen sie. Bis zu 6, je höchstens 24 Zeichen."
+            "value": "Auch das Menü „Aufnahme“ und die Menüleiste zeigen sie. Bis zu 6, je höchstens 24 Zeichen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mientras grabas, mantén pulsado el botón de marcador o haz clic en él con la tecla Control para elegir una. También aparecen en el menú Grabando y en la barra de menús. Hasta 6, de 24 caracteres como máximo."
+            "value": "También aparecen en el menú Grabando y en la barra de menús. Hasta 6, de 24 caracteres como máximo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pendant l'enregistrement, maintenez le bouton de marqueur enfoncé ou cliquez dessus en maintenant la touche Contrôle pour en choisir une. Le menu Enregistrement et la barre des menus les proposent aussi. Jusqu'à 6, de 24 caractères au plus."
+            "value": "Le menu Enregistrement et la barre des menus les proposent aussi. Jusqu'à 6, de 24 caractères au plus."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mentre registri, tieni premuto il pulsante del marcatore o fai Ctrl-clic su di esso per sceglierne una. Le trovi anche nel menu Registrazione e nella barra dei menu. Fino a 6, ognuna di massimo 24 caratteri."
+            "value": "Le trovi anche nel menu Registrazione e nella barra dei menu. Fino a 6, ognuna di massimo 24 caratteri."
+          }
+        }
+      }
+    },
+    "Names for the moments you mark. While recording, hold the marker button to pick one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen für die Momente, die du markierst. Halte beim Aufnehmen die Marker-Taste gedrückt, um einen zu wählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres para los momentos que marcas. Al grabar, mantén pulsado el botón de marcador para elegir uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des noms pour les moments que vous marquez. Pendant l'enregistrement, maintenez le bouton de marqueur pour en choisir un."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomi per i momenti che segni. Mentre registri, tieni premuto il pulsante del marcatore per sceglierne uno."
           }
         }
       }
@@ -22402,31 +22431,31 @@
         }
       }
     },
-    "Auto-stop after": {
+    "Stop by itself after": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatisch stoppen nach"
+            "value": "Von selbst stoppen nach"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detener automáticamente tras"
+            "value": "Detener sola después de"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrêt automatique après"
+            "value": "Arrêter tout seul après"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop automatico dopo"
+            "value": "Ferma da sola dopo"
           }
         }
       }
@@ -23272,35 +23301,6 @@
         }
       }
     },
-    "Both apply to dictation too. A system audio recording never mutes your Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beides gilt auch für das Diktat. Eine Systemaudioaufnahme schaltet den Mac nie stumm."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ambos se aplican también al dictado. Una grabación del audio del sistema nunca silencia el Mac."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les deux s'appliquent aussi à la dictée. Un enregistrement de l'audio du système ne coupe jamais le son du Mac."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entrambe valgono anche per la dettatura. Una registrazione dell'audio di sistema non disattiva mai l'audio del Mac."
-          }
-        }
-      }
-    },
     "Bridge disabled": {
       "comment": "A label displayed when the automation bridge is disabled.",
       "isCommentAutoGenerated": true,
@@ -23327,6 +23327,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bridge disabilitato"
+          }
+        }
+      }
+    },
+    "Muting and pausing go for dictation too, and never for a recording of your Mac's own sound.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stummschalten und Pausieren gelten auch beim Diktieren, aber nie für eine Aufnahme des Mac-Tons."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciar y pausar valen también para el dictado, y nunca para una grabación del sonido del Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couper le son et mettre en pause valent aussi pour la dictée, jamais pour un enregistrement du son du Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'audio muto e la pausa valgono anche per la dettatura, mai per una registrazione dell'audio del Mac."
           }
         }
       }
@@ -30795,6 +30824,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impossibile monitorare %@: %@"
+          }
+        }
+      }
+    },
+    "Countdown": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Countdown"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta atrás"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte à rebours"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conto alla rovescia"
           }
         }
       }
@@ -40615,31 +40673,31 @@
         }
       }
     },
-    "Input level from the selected device, so you can check it before recording.": {
+    "Say something: the bars move when Parola hears you.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eingangspegel des ausgewählten Geräts, zur Kontrolle vor der Aufnahme."
+            "value": "Sag etwas: Die Balken bewegen sich, wenn Parola dich hört."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nivel de entrada del dispositivo elegido, para comprobarlo antes de grabar."
+            "value": "Di algo: las barras se mueven cuando Parola te oye."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Niveau d'entrée de l'appareil choisi, pour le vérifier avant d'enregistrer."
+            "value": "Dites quelque chose : les barres bougent quand Parola vous entend."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il livello in ingresso del dispositivo scelto, per controllarlo prima di registrare."
+            "value": "Di' qualcosa: le barre si muovono quando Parola ti sente."
           }
         }
       }
@@ -43875,35 +43933,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sottotitoli in tempo reale"
-          }
-        }
-      }
-    },
-    "Live preview": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-Vorschau"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vista previa en directo"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aperçu en direct"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anteprima dal vivo"
           }
         }
       }
@@ -53299,31 +53328,31 @@
         }
       }
     },
-    "Pause Music, Spotify, YouTube": {
+    "Pause music and videos": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Musik, Spotify, YouTube pausieren"
+            "value": "Musik und Videos pausieren"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pausar Música, Spotify, YouTube"
+            "value": "Pausar la música y los vídeos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mettre en pause Musique, Spotify, YouTube"
+            "value": "Mettre en pause la musique et les vidéos"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Metti in pausa Music, Spotify, YouTube"
+            "value": "Metti in pausa musica e video"
           }
         }
       }
@@ -63537,31 +63566,31 @@
         }
       }
     },
-    "So playback doesn't end up in the transcript. The sound comes back when the recording stops.": {
+    "So what your Mac plays stays out of the transcript. The sound comes back afterward.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damit die Wiedergabe nicht im Transkript landet. Der Ton kommt zurück, wenn die Aufnahme stoppt."
+            "value": "So gelangt nichts, was der Mac abspielt, ins Transkript. Danach kommt der Ton zurück."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Así la reproducción no acaba en la transcripción. El sonido vuelve cuando se detiene la grabación."
+            "value": "Así lo que suena en el Mac no acaba en la transcripción. El sonido vuelve después."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour que la lecture ne se retrouve pas dans la transcription. Le son revient à l'arrêt de l'enregistrement."
+            "value": "Ainsi, ce que lit votre Mac ne finit pas dans la transcription. Le son revient ensuite."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Così la riproduzione non finisce nella trascrizione. L'audio torna quando la registrazione si ferma."
+            "value": "Così quello che suona il Mac resta fuori dalla trascrizione. L'audio torna subito dopo."
           }
         }
       }
@@ -65145,31 +65174,31 @@
         }
       }
     },
-    "Stops a microphone or system-audio recording once this many minutes pass.": {
+    "Ends a recording you forgot about.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stoppt eine Mikrofon- oder Systemaudioaufnahme nach so vielen Minuten."
+            "value": "Beendet eine vergessene Aufnahme."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detiene una grabación del micrófono o del audio del sistema cuando pasan estos minutos."
+            "value": "Termina una grabación que se te olvidó."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrête un enregistrement du micro ou de l'audio du système après ce nombre de minutes."
+            "value": "Termine un enregistrement oublié."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ferma una registrazione da microfono o audio di sistema dopo questi minuti."
+            "value": "Chiude una registrazione dimenticata."
           }
         }
       }
@@ -90802,31 +90831,31 @@
         }
       }
     },
-    "Counts down in the main window before recording starts. Press Esc to cancel.": {
+    "Counts down in Parola's window before recording starts. Esc cancels.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zählt im Hauptfenster vor dem Aufnahmestart herunter. Mit Esc abbrechen."
+            "value": "Zählt im Parola-Fenster vor dem Aufnahmestart herunter. Esc bricht ab."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hace una cuenta atrás en la ventana principal antes de empezar a grabar. Pulsa Esc para cancelar."
+            "value": "Hace una cuenta atrás en la ventana de Parola antes de grabar. Esc cancela."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche un compte à rebours dans la fenêtre principale avant le début de l'enregistrement. Appuyez sur Échap pour annuler."
+            "value": "Affiche un compte à rebours dans la fenêtre de Parola avant l'enregistrement. Échap annule."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fa il conto alla rovescia nella finestra principale prima di registrare. Premi Esc per annullare."
+            "value": "Fa il conto alla rovescia nella finestra di Parola prima di registrare. Esc annulla."
           }
         }
       }
@@ -91063,31 +91092,31 @@
         }
       }
     },
-    "Sends a pause command to whatever app is playing media when a mic recording starts, and resumes when it stops. System-audio recordings never pause media.": {
+    "They play on when the recording stops.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sendet beim Start einer Mikrofonaufnahme einen Pausenbefehl an die App, die gerade Medien abspielt, und setzt die Wiedergabe beim Stopp fort. Systemaudioaufnahmen pausieren nie Medien."
+            "value": "Nach der Aufnahme laufen sie weiter."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envía una orden de pausa a la app que esté reproduciendo contenido cuando empieza una grabación con micro, y la reanuda al terminar. Las grabaciones del audio del sistema nunca pausan el contenido."
+            "value": "Siguen cuando termina la grabación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envoie une commande de pause à l'app qui lit du contenu quand un enregistrement du micro commence, et relance la lecture à la fin. Les enregistrements de l'audio du système ne mettent jamais la lecture en pause."
+            "value": "Ils reprennent à la fin de l'enregistrement."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invia un comando di pausa all'app che sta riproducendo contenuti quando inizia una registrazione dal microfono, e la fa ripartire quando finisce. Le registrazioni dell'audio di sistema non mettono mai in pausa i contenuti."
+            "value": "Riprendono quando la registrazione finisce."
           }
         }
       }
@@ -96715,31 +96744,60 @@
         }
       }
     },
-    "“Save the audio only” skips the transcript. Apple Shortcuts and MCP always transcribe.": {
+    "A recording started from Apple Shortcuts or a connected program is always transcribed.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mit „Nur Audio sichern“ entfällt das Transkript. Die App „Kurzbefehle“ und MCP transkribieren immer."
+            "value": "Eine Aufnahme, die in der App „Kurzbefehle“ oder in einem verbundenen Programm startet, wird immer transkribiert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Guardar solo el audio” omite la transcripción. La app Atajos y MCP siempre transcriben."
+            "value": "Una grabación iniciada desde la app Atajos o desde un programa conectado siempre se transcribe."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Enregistrer l'audio uniquement » ne transcrit pas. Raccourcis et MCP transcrivent toujours."
+            "value": "Un enregistrement lancé depuis Raccourcis ou un programme connecté est toujours transcrit."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con “Salva solo l'audio” la trascrizione viene saltata. Comandi rapidi e MCP trascrivono sempre."
+            "value": "Una registrazione avviata da Comandi rapidi o da un programma collegato viene sempre trascritta."
+          }
+        }
+      }
+    },
+    "“Save the audio only” leaves the transcript for later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit „Nur Audio sichern“ kommt das Transkript später."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Guardar solo el audio” deja la transcripción para más tarde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Garder l'audio seul » laisse la transcription pour plus tard."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Salva solo l'audio” rimanda la trascrizione a dopo."
           }
         }
       }
@@ -107427,31 +107485,31 @@
         }
       }
     },
-    "Recordings, dictation and live captions use the first microphone in the list that is connected, or the system default when none is." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufnahmen, Diktat und Live-Untertitel verwenden das erste verbundene Mikrofon der Liste oder, wenn keines verbunden ist, den Systemstandard."
+    "Parola uses the first one in the list that is connected, or your Mac's own choice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola verwendet das erste verbundene in der Liste, sonst das vom Mac gewählte."
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las grabaciones, el dictado y los subtítulos en directo usan el primer micrófono de la lista que esté conectado, o el predeterminado del sistema si no hay ninguno."
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola usa el primero de la lista que esté conectado, o el que elija el Mac."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les enregistrements, la dictée et les sous-titres en direct utilisent le premier microphone connecté de la liste, ou celui par défaut du système si aucun ne l'est."
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola utilise le premier de la liste qui est connecté, ou celui que choisit votre Mac."
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Registrazioni, dettatura e sottotitoli in tempo reale usano il primo microfono dell'elenco che è collegato, o quello predefinito di sistema se nessuno lo è."
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola usa il primo dell'elenco che è collegato, oppure quello scelto dal Mac."
           }
         }
       }
