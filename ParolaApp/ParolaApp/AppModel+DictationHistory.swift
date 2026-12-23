@@ -312,6 +312,11 @@ extension AppModel {
               let audio = await dictationHistory.audioURL(for: record), !dictationHistory.transcribing.contains(id)
         else { return false }
         dictationHistory.setNotice(id, nil)
+        if let model, !modelResidency.isInstalled(model) {
+            let message = String(localized: "\(Self.modelLabel(model)) isn't installed on this Mac.")
+            if let failure { failure(message) } else { warn(message, title: .dictationNotTranscribed) }
+            return false
+        }
         dictationHistory.setTranscribing(id, true)
         defer { dictationHistory.setTranscribing(id, false) }
         let language = record.language ?? dictationBaseLanguage()
