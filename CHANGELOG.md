@@ -141,6 +141,8 @@ The changes you are most likely to notice:
 - Add Word, Add Rule and Add Phrase open what they add, and one left empty isn't kept.
 - When microphone access is off, the recording page says so in the app's language and opens Settings.
 - Pocket mode is offered on iPhone only.
+- Summarize, first in the sparkles menu, writes a summary with action items and chapters on the device. It stands beside the transcript and the notes, and a tap on a chapter plays from there.
+- A summary that came from the Mac shows on iPhone and iPad.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
