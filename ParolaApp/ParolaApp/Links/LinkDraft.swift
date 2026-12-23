@@ -20,11 +20,21 @@ final class LinkDraft {
             guard text != oldValue else { return }
             list = LinkList(text)
             readPlaylist()
+            settle()
         }
     }
     private(set) var list = LinkList()
-    private(set) var listing: Listing = .none
-    var takesWholePlaylist = true
+    private(set) var listing: Listing = .none {
+        didSet { if listing != oldValue { settle() } }
+    }
+    var takesWholePlaylist = true {
+        didSet { if takesWholePlaylist != oldValue { settle() } }
+    }
+    /// Everything Transcribe could take, in order.
+    private(set) var videos: [LinkPlaylist.Video] = []
+    /// Those of them Parola already has.
+    private(set) var known: [LinkPlaylist.Video] = []
+    @ObservationIgnored private var fresh: [LinkPlaylist.Video] = []
     /// Whether the links Parola already has run again; the setting for files it already has says where this starts.
     var repeatsKnown = false
 
@@ -51,26 +61,26 @@ final class LinkDraft {
         list.links.count == 1 ? list.links.first(where: \.isYouTubePlaylist) : nil
     }
 
-    /// Everything Transcribe could take, in order.
-    var videos: [LinkPlaylist.Video] {
-        guard playlistLink == nil else {
-            guard case .read(let playlist) = listing else { return [] }
-            return takesWholePlaylist ? playlist.videos : Array(playlist.videos.prefix(1))
-        }
-        return list.links.filter { !$0.isYouTubePlaylist && !$0.isYouTubeChannel }.map { LinkPlaylist.Video(url: $0) }
-    }
-
     /// The one link the sheet treats on its own, with its earlier transcript and its captions.
-    var single: URL? {
-        let videos = videos
-        return videos.count == 1 ? videos[0].url : nil
-    }
-
-    var known: [LinkPlaylist.Video] { videos.filter(isKnown) }
+    var single: URL? { videos.count == 1 ? videos[0].url : nil }
 
     /// What Transcribe queues: the links Parola already has only if they are to run again.
     var chosen: [LinkPlaylist.Video] {
-        repeatsKnown ? videos : videos.filter { !isKnown($0) }
+        let all = videos
+        return repeatsKnown ? all : fresh
+    }
+
+    /// Worked out once for each change, not on every redraw: a playlist can hold thousands.
+    private func settle() {
+        if playlistLink == nil {
+            videos = list.links.filter { !$0.isYouTubePlaylist && !$0.isYouTubeChannel }.map { LinkPlaylist.Video(url: $0) }
+        } else if case .read(let playlist) = listing {
+            videos = takesWholePlaylist ? playlist.videos : Array(playlist.videos.prefix(1))
+        } else {
+            videos = []
+        }
+        known = videos.filter(isKnown)
+        fresh = videos.filter { !isKnown($0) }
     }
 
     var hasChannel: Bool { list.links.contains(where: \.isYouTubeChannel) }

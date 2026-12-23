@@ -52,10 +52,10 @@ enum QueueCount {
 }
 
 extension BatchJob {
-    /// Same jobs, same order, same statuses: all the queue's mirrors and its saved snapshot are built from.
     /// What the Queue sorts and searches by: a file's whole name, or what a link's row is called.
     var listName: String { url.isWebLink ? displayName : url.lastPathComponent }
 
+    /// Same jobs, same order, same statuses: all the queue's mirrors and its saved snapshot are built from.
     static func sameQueueShape(_ lhs: [BatchJob], _ rhs: [BatchJob]) -> Bool {
         lhs.count == rhs.count
             && zip(lhs, rhs).allSatisfy { $0.id == $1.id && $0.status == $1.status && $0.url == $1.url && $0.title == $1.title }

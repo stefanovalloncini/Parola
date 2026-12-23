@@ -20,7 +20,8 @@ struct QueueNotices: View {
     private var destination: String {
         QueueOutcome.destination(
             extensions: model.batchExportPresets.map(\.spec.format.fileExtension),
-            folderName: model.queueDefaultFolder.flatMap { model.libraryFolders.folder(id: $0)?.name }
+            folderName: model.queueDefaultFolder.flatMap { model.libraryFolders.folder(id: $0)?.name },
+            links: QueueOutcome.QueuedLinks(model.batchBuckets.allRows)
         )
     }
 

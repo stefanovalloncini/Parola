@@ -35,10 +35,31 @@ struct QueueSummary: Equatable {
 
 /// Where a batch's transcripts go before it runs, and where they went once it is done.
 enum QueueOutcome {
+    /// How many of the Queue's rows are links.
+    enum QueuedLinks {
+        case none, some, all
+
+        init(_ jobs: [BatchJob]) {
+            let links = jobs.count { $0.url.isWebLink }
+            self = links == 0 ? .none : links == jobs.count ? .all : .some
+        }
+    }
+
+    /// The presets are written beside a file; a link has none, so its row promises nothing there.
     static func destination(
-        extensions: [String], folderName: String?, bundle: Bundle = .main, locale: Locale = AppFormat.locale
+        extensions: [String], folderName: String?, links: QueuedLinks = .none, bundle: Bundle = .main, locale: Locale = AppFormat.locale
     ) -> String {
-        let files = formatList(extensions, locale: locale)
+        let files = links == .all ? nil : formatList(extensions, locale: locale)
+        if links == .some, let files {
+            guard let folder = folderName else {
+                return String(
+                    localized: "Each transcript is saved to the Library. Files also get \(files) next to the original.", bundle: bundle, locale: locale
+                )
+            }
+            return String(
+                localized: "Each transcript is saved to \(folder). Files also get \(files) next to the original.", bundle: bundle, locale: locale
+            )
+        }
         switch (folderName, files) {
         case (nil, nil):
             return String(localized: "Each transcript is saved to the Library.", bundle: bundle, locale: locale)

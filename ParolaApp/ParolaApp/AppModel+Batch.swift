@@ -122,7 +122,9 @@ extension AppModel {
             guard !isCancelled(id) else { return }
             let message = error.map { FailureText.message(for: $0) } ?? FailureText.reason(reason)
             // A conversation's model or network failure would fail every job behind it too, whichever track met it.
-            if let cause = error.map({ ($0 as? ConversationTrackFailure)?.underlying ?? $0 }), Self.stopsWatchedLane(cause) {
+            linkQueue.noteFailure(error)
+            if let cause = error.map({ ($0 as? ConversationTrackFailure)?.underlying ?? $0 }),
+               Self.stopsWatchedLane(cause) || LinkQueue.stopsQueue(cause) {
                 holdBatch(after: id, saying: Self.offlineMessage(for: cause) ?? FailureText.message(for: cause))
                 return
             }

@@ -48,6 +48,7 @@ struct YouTubeURLSheet: View {
                         .lineLimit(1...8)
                         .focused($fieldFocused)
                         .fieldChrome(focused: fieldFocused)
+                        .onKeyPress(.return, phases: .down, action: breakLine)
                         .onSubmit { submit(prefersExistingSubs: false) }
                         .onChange(of: draft.text) { _, _ in model.youtubeURLError = nil }
                         .axLeaf("YouTube.TextField.URL")
@@ -191,10 +192,30 @@ struct YouTubeURLSheet: View {
                 }
             }
             .sheetPrimaryAction()
-            .keyboardShortcut(.defaultAction)
+            .keyboardShortcut(hasLines ? nil : .defaultAction)
             .disabled(disabled || needsTools)
+            .background { commandReturn }
             .axLeaf("YouTube.Button.Transcribe")
         }
+    }
+
+    /// ⌘⏎ transcribes however many lines the field has.
+    private var commandReturn: some View {
+        Button("Transcribe") { submit(prefersExistingSubs: false) }
+            .keyboardShortcut(CommandReturn.shortcut)
+            .disabled(disabled || needsTools)
+            .opacity(0)
+            .accessibilityHidden(true)
+    }
+
+    private var hasLines: Bool { draft.text.contains(where: \.isNewline) }
+
+    /// In a list of links Return starts the next line; in a field with one line it transcribes.
+    private func breakLine(_ press: KeyPress) -> KeyPress.Result {
+        guard hasLines, press.modifiers.isDisjoint(with: [.command, .control]), fieldFocused, let editor = NSApp.keyWindow?.firstResponder as? NSTextView, !editor.hasMarkedText()
+        else { return .ignored }
+        editor.insertNewlineIgnoringFieldEditor(nil)
+        return .handled
     }
 
     private var trimmed: String { draft.text.trimmingCharacters(in: .whitespacesAndNewlines) }

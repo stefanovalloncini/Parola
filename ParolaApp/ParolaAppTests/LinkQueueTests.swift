@@ -9,11 +9,13 @@ import ParolaTestSupport
 private final class ListLinkFetcher: LinkFetcher {
     let fixture: URL
     let failing: Set<String>
+    let reason: LinkDownloadFailure.Reason
     private let state = OSAllocatedUnfairLock<(asked: [String], folders: [URL])>(initialState: ([], []))
 
-    init(fixture: URL, failing: Set<String> = []) {
+    init(fixture: URL, failing: Set<String> = [], reason: LinkDownloadFailure.Reason = .unavailable(.removed)) {
         self.fixture = fixture
         self.failing = failing
+        self.reason = reason
     }
 
     var asked: [String] { state.withLock { $0.asked } }
@@ -23,7 +25,7 @@ private final class ListLinkFetcher: LinkFetcher {
         state.withLock { $0.asked.append(url.absoluteString) }
         progress(.downloading(fraction: 0.5))
         if failing.contains(url.absoluteString) {
-            throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: .unavailable(.removed), site: "YouTube"))
+            throw ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: reason, site: "YouTube"))
         }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-yt-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -83,6 +85,27 @@ extension TranscriberMockSuites {
                 #expect(Set(model.libraryEntries.compactMap(\.sourceLink)) == [Self.links[0], Self.links[2]])
                 await waitUntil { fetcher.folders.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) } }
             }
+        }
+
+        @Test("a failure the next links would meet too holds the Queue with every link in it, and says why")
+        func sharedFailureHoldsTheQueue() async throws {
+            let fetcher = ListLinkFetcher(fixture: URL(fileURLWithPath: "/tmp/never.wav"), failing: Set(Self.links), reason: .botCheck)
+            let model = makeModel(fetcher)
+
+            model.linkQueue.add(try videos(), into: nil)
+            await waitUntil { model.canResumeBatch && !fetcher.asked.isEmpty }
+
+            #expect(fetcher.asked == [Self.links[0]])
+            #expect(model.batchJobs.map(\.status) == [.pending, .pending, .pending])
+            #expect(model.exportNotice?.tone == .failure)
+        }
+
+        @Test("only a failure of this Mac or a bot check holds the Queue", arguments: [
+            (LinkDownloadFailure.Reason.diskFull, true), (.toolMissing, true), (.toolFailedToStart, true), (.botCheck, true),
+            (.unreachable, false), (.unavailable(.removed), false), (.refused(httpStatus: 403), false),
+        ])
+        func holdingFailures(reason: LinkDownloadFailure.Reason, holds: Bool) {
+            #expect(LinkQueue.stopsQueue(ParolaError.linkDownloadFailed(LinkDownloadFailure(reason: reason))) == holds)
         }
 
         @Test("links left in the Queue come back to it after a quit, waiting for Resume")
