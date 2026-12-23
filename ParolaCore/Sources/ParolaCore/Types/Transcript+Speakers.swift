@@ -27,6 +27,18 @@ public extension Transcript {
         renamingSpeakers([from: newName])
     }
 
+    /// Returns a copy whose segments in `ids` are said by `speaker`, as are their words where those name anyone; nil leaves them with no speaker.
+    func assigningSpeaker(_ speaker: String?, toSegments ids: Set<TranscriptSegment.ID>) -> Transcript {
+        var copy = self
+        for i in copy.segments.indices where ids.contains(copy.segments[i].id) {
+            copy.segments[i].speaker = speaker
+            guard var words = copy.segments[i].words, words.contains(where: { $0.speaker != nil }) else { continue }
+            for j in words.indices { words[j].speaker = speaker }
+            copy.segments[i].words = words
+        }
+        return copy
+    }
+
     /// Returns a copy with every speaker, and every owner the summary's tasks open with, rewritten through `map` in one pass. Each label is looked
     /// up once against what it was, so `["A": "B", "B": "C"]` cannot chain A into C.
     func renamingSpeakers(_ map: [String: String]) -> Transcript {
