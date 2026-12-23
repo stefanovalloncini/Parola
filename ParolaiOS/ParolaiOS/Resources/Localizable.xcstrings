@@ -7013,19 +7013,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta versión de Parola necesita una versión más reciente."
+            "value": "Esta versión de Parola necesita una versión más reciente de este modelo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette version de Parola a besoin d'une version plus récente."
+            "value": "Cette version de Parola a besoin d'une version plus récente de ce modèle."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa versione di Parola ha bisogno di una sua versione più recente."
+            "value": "Questa versione di Parola ha bisogno di una versione più recente di questo modello."
           }
         }
       }
@@ -13387,7 +13387,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gibt %@ frei. Sie können es später erneut laden."
+            "value": "Gibt %@ frei. Du kannst es später erneut laden."
           }
         },
         "es": {
@@ -19705,7 +19705,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Von Ihnen hinzugefügt"
+            "value": "Von dir hinzugefügt"
           }
         },
         "es": {
@@ -20082,7 +20082,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein WhisperKit-Modellordner, den Sie hinzugefügt haben"
+            "value": "Ein WhisperKit-Modellordner, den du hinzugefügt hast"
           }
         },
         "es": {
