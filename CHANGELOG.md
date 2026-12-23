@@ -137,6 +137,10 @@ The changes you are most likely to notice:
 - A transcript's page shows the one-line summary Apple Intelligence wrote.
 - At the largest text sizes, captions, failure messages, the player and Find are no longer cut.
 - VoiceOver says which transcripts are pinned and which lines are starred.
+- A red microphone in the library starts a recording with one tap, and + imports a file.
+- Add Word, Add Rule and Add Phrase open what they add, and one left empty isn't kept.
+- When microphone access is off, the recording page says so in the app's language and opens Settings.
+- Pocket mode is offered on iPhone only.
 
 ### Recording and meetings
 - A FaceTime call counts as a meeting: Parola offers to record it, or records it when auto-record is on, and names the recording FaceTime.
