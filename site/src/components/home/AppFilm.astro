@@ -3,6 +3,7 @@ import { filmsFor } from "../../data/films";
 import { shotsFor } from "../../data/shots";
 import { localeOf, translator } from "../../i18n";
 import ThemedPicture from "../ThemedPicture.astro";
+import SoundLine from "./SoundLine.astro";
 
 const locale = localeOf(Astro.currentLocale);
 const t = translator(locale);
@@ -24,6 +25,7 @@ const copy = t({
 ---
 
 <div class="container app" data-app data-pause={copy.pause} data-play={copy.play}>
+  <SoundLine />
   <div class="window">
     <ThemedPicture
       light={shot.light}
@@ -61,12 +63,15 @@ const copy = t({
 
 <style>
   .app {
-    margin-top: clamp(40px, 5vw, 64px);
+    --tall: clamp(36px, 28px + 1.4vw, 48px);
+    --gap: calc((clamp(64px, 24px + 5vw, 88px) - var(--tall)) / 2);
+    margin-top: var(--gap);
   }
 
   /* A little rounder than the window's own corner, so nothing outside it shows, at any size. */
   .window {
     position: relative;
+    margin-top: var(--gap);
     overflow: hidden;
     border-radius: 2% / 3.1%;
     box-shadow: var(--shot-shadow);
