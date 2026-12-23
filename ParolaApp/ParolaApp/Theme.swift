@@ -101,11 +101,6 @@ struct RGBA: Sendable, Codable, Hashable {
 
     var nsColor: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: a) }
 
-    /// White or near-black, whichever gives the higher contrast against this fill.
-    var legibleForeground: RGBA {
-        contrast(against: Self.white) >= contrast(against: Self.nearBlack) ? Self.white : Self.nearBlack
-    }
-
     static let white = RGBA(1, 1, 1)
     /// #141414 — the relative luminance crossover against this ink sits at ≈0.195, not the visual midpoint.
     static let nearBlack = RGBA(0.08, 0.08, 0.08)
@@ -601,11 +596,6 @@ enum ThemeSelection: Equatable, Sendable {
         case .preset(let preset): return preset.palette
         case .custom(let palette): return palette
         }
-    }
-
-    var isCustom: Bool {
-        if case .custom = self { return true }
-        return false
     }
 }
 

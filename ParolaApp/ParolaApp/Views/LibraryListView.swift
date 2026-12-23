@@ -220,36 +220,12 @@ enum LibraryListContent {
         return String(localized: "\(count) transcripts", bundle: bundle, locale: locale)
     }
 
-    /// The search page counts two things: the entries that matched, and the hits they hold between them.
-    static func searchTotalsLabel(
-        entries: Int,
-        matches: Int,
-        locale: Locale = AppFormat.locale
-    ) -> String? {
-        guard let transcripts = totalsLabel(for: entries, locale: locale) else { return nil }
-        guard matches > 0 else { return transcripts }
-        return "\(transcripts) · \(matchesLabel(matches, locale: locale))"
-    }
-
     /// The rows keep a column for the time so their snippets line up; a list where nothing was spoken keeps its width.
     static func showsTimestampSlot(
         for ids: [LibraryEntry.ID],
         matches: [String: LibrarySearchIndex.Match]
     ) -> Bool {
         ids.contains { matches[$0]?.firstHit != nil }
-    }
-
-    /// Reads the counts live: a query edit can leave the same entries matching a different number of times.
-    static func searchTotalsLabel(
-        for ids: [LibraryEntry.ID],
-        matches: [String: LibrarySearchIndex.Match],
-        locale: Locale = AppFormat.locale
-    ) -> String? {
-        searchTotalsLabel(
-            entries: ids.count,
-            matches: ids.reduce(0) { $0 + (matches[$1]?.matchCount ?? 0) },
-            locale: locale
-        )
     }
 
     static func matchesLabel(_ count: Int, locale: Locale = AppFormat.locale) -> String {

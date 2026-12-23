@@ -31,18 +31,6 @@ enum IntakeSummary {
         return parts
     }
 
-    static func text(
-        model: String,
-        language: String,
-        translates: Bool,
-        identifiesSpeakers: Bool,
-        bundle: Bundle = .main
-    ) -> String {
-        parts(
-            model: model, language: language, translates: translates, identifiesSpeakers: identifiesSpeakers, bundle: bundle
-        ).joined(separator: " · ")
-    }
-
     /// Translate is named only while the chosen model can translate: otherwise the run stays in its own language.
     static func parts(for model: AppModel, spellsOutAuto: Bool = false) -> [String] {
         parts(
@@ -63,10 +51,6 @@ enum IntakeSummary {
         var parts = parts(for: model)
         if !parts.isEmpty { parts[0] = compactModelLabel(parts[0]) }
         return parts
-    }
-
-    static func text(for model: AppModel) -> String {
-        parts(for: model).joined(separator: " · ")
     }
 
     static func modelLabel(for model: AppModel) -> String {

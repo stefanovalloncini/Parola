@@ -67,12 +67,6 @@ struct StageBand: View {
         return slide
     }
 
-    /// A failed take shows its overview in the band's place, drained of colour and set back behind the banner.
-    nonisolated static func greys(_ state: RecordingSession.State) -> Bool {
-        if case .failed = state { return true }
-        return false
-    }
-
     nonisolated static func height(streaming: Bool) -> CGFloat {
         streaming ? height : fileTakeHeight
     }

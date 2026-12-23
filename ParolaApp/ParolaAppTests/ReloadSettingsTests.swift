@@ -48,7 +48,7 @@ struct ReloadSettingsTests {
         let defaults = temporaryDefaults()
         let model = makeModel(defaults)
 
-        defaults.set("ocean", forKey: AppAccent.storageKey)
+        defaults.set("ocean", forKey: SettingKey.appAccentColor.rawValue)
         model.reloadSettings()
 
         #expect(model.settings.appAccentRaw == "ocean")
@@ -59,7 +59,7 @@ struct ReloadSettingsTests {
         let previous = DS.theme
         defer { DS.theme = previous }
         let defaults = temporaryDefaults()
-        #expect(defaults.string(forKey: AppAccent.storageKey) == nil)
+        #expect(defaults.string(forKey: SettingKey.appAccentColor.rawValue) == nil)
         let model = makeModel(defaults)
 
         #expect(model.settings.appAccentRaw == ThemePreset.defaultPreset.rawValue)
@@ -72,14 +72,14 @@ struct ReloadSettingsTests {
         let previous = DS.theme
         defer { DS.theme = previous }
         let defaults = temporaryDefaults()
-        defaults.set(ThemePreset.slate.rawValue, forKey: AppAccent.storageKey)
+        defaults.set(ThemePreset.slate.rawValue, forKey: SettingKey.appAccentColor.rawValue)
 
         let migrated = makeModel(defaults)
         #expect(migrated.settings.appAccentRaw == ThemePreset.sage.rawValue)
         #expect(defaults.bool(forKey: "didMigrateSlateAccentToSage"))
 
         // A user who explicitly picks Slate again afterwards keeps it: the flag stops a second migration.
-        defaults.set(ThemePreset.slate.rawValue, forKey: AppAccent.storageKey)
+        defaults.set(ThemePreset.slate.rawValue, forKey: SettingKey.appAccentColor.rawValue)
         let afterChoosingSlateAgain = makeModel(defaults)
         #expect(afterChoosingSlateAgain.settings.appAccentRaw == ThemePreset.slate.rawValue)
     }
@@ -90,7 +90,7 @@ struct ReloadSettingsTests {
         let previous = DS.theme
         defer { DS.theme = previous }
         let defaults = temporaryDefaults()
-        defaults.set(preset.rawValue, forKey: AppAccent.storageKey)
+        defaults.set(preset.rawValue, forKey: SettingKey.appAccentColor.rawValue)
         let model = makeModel(defaults)
 
         #expect(model.settings.appAccentRaw == preset.rawValue)

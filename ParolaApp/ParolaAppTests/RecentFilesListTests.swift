@@ -35,23 +35,6 @@ struct RecentFilesListTests {
         #expect(list.urls.map(\.lastPathComponent) == ["e.mp3", "d.mp3", "c.mp3"])
     }
 
-    @Test("forget removes a URL")
-    func forget() {
-        var list = RecentFilesList(capacity: 5)
-        list.note(url("a"))
-        list.note(url("b"))
-        list.forget(url("a"))
-        #expect(list.urls.map(\.lastPathComponent) == ["b.mp3"])
-    }
-
-    @Test("clear empties the list")
-    func clear() {
-        var list = RecentFilesList(capacity: 5)
-        list.note(url("a"))
-        list.clear()
-        #expect(list.urls.isEmpty)
-    }
-
     @Test("encodes and decodes to JSON strings")
     func roundTrip() throws {
         var list = RecentFilesList(capacity: 4)

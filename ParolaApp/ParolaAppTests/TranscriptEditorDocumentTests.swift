@@ -40,7 +40,7 @@ struct TranscriptEditorDocumentTests {
         _ segments: [TranscriptSegment], _ options: TranscriptParagraphBuilder.Options,
         openings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
     ) -> ([TranscriptEditorParagraph], NSAttributedString) {
-        let paragraphs = TranscriptEditorDocument.paragraphs(segments: segments, options: options, chapterOpenings: openings)
+        let paragraphs = TranscriptEditorDocument.layout(segments: segments, options: options, chapterOpenings: openings).paragraphs
         return (paragraphs, TranscriptEditorDocument.attributed(paragraphs, style: style))
     }
 
@@ -109,20 +109,19 @@ struct TranscriptEditorDocumentTests {
         #expect(outcome.retextedIDs == [1])
     }
 
-    @Test("each segment's range in the table holds its text, after the space that joins it")
-    func segmentRanges() {
-        let (paragraphs, text) = Self.built(Self.twoVoices, TranscriptParagraphBuilder.Options(showsSpeakers: true))
-        let ranges = TranscriptEditorDocument.segmentRanges(paragraphs)
-        let string = text.string as NSString
-        #expect(ranges.count == 5)
+    /// Where each segment's text stands, the space that joins it to the one before included.
+    private static func ranges(of paragraphs: [TranscriptEditorParagraph]) -> [TranscriptSegment.ID: NSRange] {
+        var ranges: [TranscriptSegment.ID: NSRange] = [:]
+        var location = 0
         for paragraph in paragraphs {
             for (index, piece) in paragraph.pieces.enumerated() {
-                let range = ranges[piece.id] ?? NSRange(location: NSNotFound, length: 0)
-                #expect(string.substring(with: range) == (index > 0 ? " " : "") + piece.text)
-                #expect(text.attribute(.parolaSegment, at: range.location, effectiveRange: nil) as? Int == piece.id)
+                let length = (index > 0 ? 1 : 0) + piece.text.utf16.count
+                ranges[piece.id] = NSRange(location: location, length: length)
+                location += length
             }
+            location += 1
         }
-        #expect(TranscriptEditorDocument.paragraphStarts(paragraphs).last == text.length)
+        return ranges
     }
 
     @Test("Find matches, counted in the stored text, land on the same words in the editor's text")
@@ -132,7 +131,7 @@ struct TranscriptEditorDocumentTests {
             Self.segment(1, "  Thanks for coming.", at: 1, "Ann"),
             Self.segment(2, "Glad to be here.", at: 3, "Bo"),
         ]
-        let paragraphs = TranscriptEditorDocument.paragraphs(segments: segments, options: .init(showsSpeakers: true))
+        let paragraphs = TranscriptEditorDocument.layout(segments: segments, options: .init(showsSpeakers: true)).paragraphs
         let string = TranscriptEditorDocument.attributed(paragraphs, style: Self.style).string as NSString
         let raw = segments[1].text as NSString
         let forMatch = TranscriptMatch(segmentID: 1, range: raw.range(of: "for").location..<NSMaxRange(raw.range(of: "for")))
@@ -140,7 +139,7 @@ struct TranscriptEditorDocumentTests {
         let stale = TranscriptMatch(segmentID: 2, range: 14..<40)
         let mapped = TranscriptEditorDocument.matchRanges(
             [forMatch, here, stale], segments: TranscriptEditorController.index(segments),
-            ranges: { TranscriptEditorDocument.segmentRanges(paragraphs)[$0] }
+            ranges: { Self.ranges(of: paragraphs)[$0] }
         )
         #expect(mapped.map(\.id) == [forMatch.id, here.id])
         #expect(mapped.map { string.substring(with: $0.range) } == ["for", "here"])
@@ -238,10 +237,5 @@ struct TranscriptEditorPatchTests {
             text.replaceCharacters(in: replacement.range, with: TranscriptEditorDocument.attributed(new[replacement.paragraphs], style: style))
         }
         #expect(text.isEqual(to: TranscriptEditorDocument.attributed(new, style: style)))
-        let newStarts = TranscriptEditorDocument.paragraphStarts(new)
-        #expect(TranscriptEditorPatch.mapped(2, through: hunks, oldStarts: oldStarts, newStarts: newStarts) == 2)
-        #expect(TranscriptEditorPatch.mapped(oldStarts[1] + 2, through: hunks, oldStarts: oldStarts, newStarts: newStarts) == newStarts[1])
-        #expect(TranscriptEditorPatch.mapped(oldStarts[2] + 1, through: hunks, oldStarts: oldStarts, newStarts: newStarts) == newStarts[2] + 1)
-        #expect(TranscriptEditorPatch.mapped(oldStarts[3] + 1, through: hunks, oldStarts: oldStarts, newStarts: newStarts) == newStarts[4] + 1)
     }
 }

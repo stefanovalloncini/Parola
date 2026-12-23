@@ -353,11 +353,6 @@ final class UserSettings {
 
     var appAccentRaw: String = SettingKey.appAccentColor.defaultString { didSet { defaults.set(appAccentRaw, for: .appAccentColor) } }
 
-    var appAccent: AppAccent {
-        get { AppAccent(rawValue: appAccentRaw) ?? .defaultAccent }
-        set { appAccentRaw = newValue.rawValue }
-    }
-
     var themeIsCustom: Bool = SettingKey.themeIsCustom.defaultBool { didSet { defaults.set(themeIsCustom, for: .themeIsCustom) } }
     var themeCustomPaletteJSON: String = SettingKey.themeCustomPaletteJSON.defaultString { didSet { defaults.set(themeCustomPaletteJSON, for: .themeCustomPaletteJSON) } }
 

@@ -185,14 +185,6 @@ struct SurfaceContrastTests {
         #expect(fill.dark.contrast(against: RGBA(0.157, 0.157, 0.157)) >= 3.0)
     }
 
-    /// Amber is the pale accent white collapses on: 1.6:1 against the near-black the token picks instead.
-    @Test("a pale accent takes a dark label")
-    func paleAccentTakesADarkLabel() throws {
-        let amber = try #require(Self.pair(ThemePreset.yellow.palette.accent)).light
-        #expect(amber.legibleForeground.relativeLuminance < amber.relativeLuminance)
-        #expect(amber.legibleForeground.contrast(against: amber) >= Self.minimum)
-    }
-
     @Test("the readout fill still carries accent rather than collapsing into the surface",
           arguments: ThemePreset.allCases)
     func accentWashStaysTinted(preset: ThemePreset) throws {

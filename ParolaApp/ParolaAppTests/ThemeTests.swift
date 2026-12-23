@@ -245,7 +245,6 @@ struct ThemePaletteTests {
     func selectionPreset() {
         let selection = ThemeSelection.preset(.mint)
         #expect(selection.palette == ThemePreset.mint.palette)
-        #expect(selection.isCustom == false)
     }
 
     @Test("selection passes a custom palette through untouched")
@@ -253,42 +252,6 @@ struct ThemePaletteTests {
         let palette = ThemePreset.purple.palette
         let selection = ThemeSelection.custom(palette)
         #expect(selection.palette == palette)
-        #expect(selection.isCustom)
-    }
-
-    @Test("legible foreground picks whichever ink wins the direct contrast comparison, not a fixed luminance line")
-    func legibleForegroundPicksTheHigherContrastInk() throws {
-        guard case .dynamic(let amberLight, _) = ThemePreset.yellow.accent,
-              case .dynamic(_, let terracottaDark) = ThemePreset.terracotta.accent,
-              case .dynamic(_, let graphiteDark) = ThemePreset.graphite.accent,
-              case .dynamic(_, let slateDark) = ThemePreset.slate.accent else {
-            Issue.record("preset accents are expected to be dynamic colors")
-            return
-        }
-        let white = RGBA(1, 1, 1)
-        let black = RGBA(0.08, 0.08, 0.08)
-        for (name, rgba) in [("amber light", amberLight), ("terracotta dark", terracottaDark), ("graphite dark", graphiteDark)] {
-            let chosen = rgba.legibleForeground
-            let alternative = chosen.hex == white.hex ? black : white
-            #expect(chosen.contrast(against: rgba) >= alternative.contrast(against: rgba), "\(name)")
-        }
-
-        // Slate-dark's luminance (~0.356) sits above the true white/black crossover (~0.195 for #141414).
-        #expect(slateDark.relativeLuminance < 0.55)
-        #expect(slateDark.legibleForeground.hex == black.hex)
-        #expect(slateDark.legibleForeground.contrast(against: slateDark) >= 4.5)
-    }
-
-    /// Terracotta light's raw contrast is white 3.75 / black 4.90 — `legibleForeground` must pick the higher one.
-    @Test("light terracotta's raw accent takes a dark foreground, clearing full text AA")
-    func lightTerracottaTakesADarkForeground() throws {
-        guard case .dynamic(let terracottaLight, _) = ThemePreset.terracotta.accent else {
-            Issue.record("terracotta's accent is expected to be a dynamic color")
-            return
-        }
-        let chosen = terracottaLight.legibleForeground
-        #expect(chosen.hex == RGBA(0.08, 0.08, 0.08).hex)
-        #expect(chosen.contrast(against: terracottaLight) >= 4.5)
     }
 
     @Test("the default accent keeps a white foreground on the fill a chosen row draws")

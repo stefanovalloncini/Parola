@@ -92,24 +92,6 @@ struct AppModelBatchTests {
         #expect(model.batchJobs[2].id == p1.id)
     }
 
-    @Test("moveBatchJobToTop reorders within pending slice and is a no-op for non-pending")
-    func moveJobToTop() {
-        let model = makeModel()
-        let p1 = Self.makeJob("p1")
-        let p2 = Self.makeJob("p2")
-        let p3 = Self.makeJob("p3")
-        model.batchJobs = [p1, p2, p3]
-
-        model.moveBatchJobToTop(p3.id)
-
-        #expect(model.batchJobs.map(\.id) == [p3.id, p1.id, p2.id])
-
-        let frozen = Self.makeJob("done", status: .done)
-        model.batchJobs = [frozen, p1, p2]
-        model.moveBatchJobToTop(frozen.id)
-        #expect(model.batchJobs.map(\.id) == [frozen.id, p1.id, p2.id])
-    }
-
     @Test("Move to Top sends the waiting rows first in their own order, and loses and repeats none")
     func moveToTopKeepsEveryJob() {
         let model = makeModel()
@@ -127,19 +109,6 @@ struct AppModelBatchTests {
 
         model.moveBatchJobsToTop([second.id])
         #expect(model.batchJobs.map(\.id) == [done.id, running.id, second.id, third.id, first.id])
-    }
-
-    @Test("moveBatchJob(before:) places a pending job ahead of the target")
-    func moveJobBefore() {
-        let model = makeModel()
-        let a = Self.makeJob("a")
-        let b = Self.makeJob("b")
-        let c = Self.makeJob("c")
-        model.batchJobs = [a, b, c]
-
-        model.moveBatchJob(c.id, before: a.id)
-
-        #expect(model.batchJobs.map(\.id) == [c.id, a.id, b.id])
     }
 
     @Test("retryBatchJob resets a failed job to pending and clears its error")

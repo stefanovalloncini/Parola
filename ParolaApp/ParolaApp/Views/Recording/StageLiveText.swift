@@ -167,13 +167,6 @@ struct StageLiveText: View {
     nonisolated static func caretBlinks(isOnScreen: Bool, take: RecordingSession?) -> Bool {
         isOnScreen && take?.state == .recording
     }
-
-    /// The newest segments, broken where the finished transcript will break them, so nothing reflows when the take lands.
-    static func settledText(_ segments: [TranscriptSegment]) -> String {
-        LiveParagraphs.make(from: Array(segments.suffix(recentSegments)))
-            .map(\.text)
-            .joined(separator: "\n")
-    }
 }
 
 /// What a live take says under its words once its session has stopped; nothing while it runs.

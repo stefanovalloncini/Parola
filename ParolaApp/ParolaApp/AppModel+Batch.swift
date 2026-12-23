@@ -758,16 +758,6 @@ extension AppModel {
         batchJobs = jobs
     }
 
-    func moveBatchJobToTop(_ id: BatchJob.ID) {
-        guard let idx = batchJobs.firstIndex(where: { $0.id == id }) else { return }
-        guard batchJobs[idx].status == .pending else { return }
-        let firstPending = batchJobs.firstIndex(where: { $0.status == .pending }) ?? idx
-        if idx != firstPending {
-            let job = batchJobs.remove(at: idx)
-            batchJobs.insert(job, at: firstPending)
-        }
-    }
-
     /// The waiting ones among `ids` go first, in the order they already had; the running job and the finished ones stay where they are.
     func moveBatchJobsToTop(_ ids: Set<BatchJob.ID>) {
         let moving = batchJobs.filter { ids.contains($0.id) && $0.status == .pending }
@@ -778,18 +768,6 @@ extension AppModel {
         jobs.insert(contentsOf: moving, at: firstPending)
         guard jobs.map(\.id) != batchJobs.map(\.id) else { return }
         batchJobs = jobs
-    }
-
-    func moveBatchJob(_ id: BatchJob.ID, before targetID: BatchJob.ID) {
-        guard id != targetID else { return }
-        guard let sourceIdx = batchJobs.firstIndex(where: { $0.id == id }),
-              batchJobs[sourceIdx].status == .pending else { return }
-        let job = batchJobs.remove(at: sourceIdx)
-        guard let targetIdx = batchJobs.firstIndex(where: { $0.id == targetID }) else {
-            batchJobs.append(job)
-            return
-        }
-        batchJobs.insert(job, at: targetIdx)
     }
 }
 

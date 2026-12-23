@@ -45,23 +45,12 @@ struct StatisticsTiles: View {
 }
 
 enum TileGrid {
-    static let count = 4
     static let tileMinimum: CGFloat = DS.Library.statTileMinimum
     static let spacing = DS.Spacing.regular
     static let wrappedColumns = Array(
         repeating: GridItem(.flexible(minimum: tileMinimum), spacing: spacing),
         count: 2
     )
-
-    /// What `ViewThatFits` picks: the single row when its ideal width fits, else the two-column grid.
-    static func columns(fitting width: CGFloat) -> Int {
-        CGFloat(count) * tileMinimum + CGFloat(count - 1) * spacing <= width ? count : wrappedColumns.count
-    }
-
-    static func leavesLoneTile(width: CGFloat) -> Bool {
-        let columns = columns(fitting: width)
-        return count > columns && count % columns == 1
-    }
 }
 
 /// A label, its figure, and a line under it that every tile keeps, so tiles with and without a note stay one height.

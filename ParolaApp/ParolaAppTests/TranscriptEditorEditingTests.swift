@@ -202,9 +202,9 @@ struct TranscriptEditorCommitTests {
         #expect(committed.segments[1].words?.map(\.word) == ["Thanks", "for", "all", "coming."])
         #expect(undo.undoActionName == "Typing")
         #expect(text(controller) == typed)
-        #expect(controller.paragraphs == TranscriptEditorDocument.paragraphs(
+        #expect(controller.paragraphs == TranscriptEditorDocument.layout(
             segments: committed.segments, options: TranscriptParagraphBuilder.Options(showsSpeakers: true)
-        ))
+        ).paragraphs)
 
         let caret = controller.textView.selectedRange()
         update(controller)

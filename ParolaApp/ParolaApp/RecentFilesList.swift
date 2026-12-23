@@ -16,14 +16,6 @@ struct RecentFilesList: Equatable {
         }
     }
 
-    mutating func forget(_ url: URL) {
-        urls.removeAll { $0 == url }
-    }
-
-    mutating func clear() {
-        urls.removeAll()
-    }
-
     var encoded: String {
         let paths = urls.map(\.absoluteString)
         let data = (try? JSONEncoder().encode(paths)) ?? Data()

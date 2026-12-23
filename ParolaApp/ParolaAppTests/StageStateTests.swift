@@ -546,14 +546,12 @@ struct StageStateTests {
     }
 
     @MainActor
-    @Test("a failed take offers Reveal in Finder once its failure saved the audio, and its band greys")
+    @Test("a failed take offers Reveal in Finder once its failure saved the audio")
     func failedTakeLook() {
         var take = RecordingSession(
             takeID: 1, source: .microphone, category: .transcription, title: "R", isStreaming: false, arming: .startingCapture
         )
-        #expect(!StageBand.greys(take.state))
         take.fail("Nothing was recorded.")
-        #expect(StageBand.greys(take.state))
         #expect(!ErrorBanner.revealsTakeInFinder(take), "nothing was recorded, so there is nothing to reveal")
         take.failure = RecordingSession.Failure(
             audioURL: URL(fileURLWithPath: "/tmp/parola-stage-failed.wav"),
