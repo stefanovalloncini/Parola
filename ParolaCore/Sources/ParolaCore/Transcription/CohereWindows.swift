@@ -88,6 +88,12 @@ enum CohereWindows {
         var spaceless = false
     }
 
+    /// Seconds from the last word a filled decoder placed to the end of its window: what was said there is missing. The whole window when no word has a time.
+    static func lostEnd(of chunk: Decoded) -> Double {
+        let heard = chunk.timings.map(\.endTime).max().map { chunk.timeOffset + $0 } ?? chunk.start
+        return max(0, chunk.end - max(chunk.start, heard))
+    }
+
     /// Punctuation standing alone has no time from the heads, so it sits where the word before it ends; an unaligned chunk shares its span.
     static func words(in chunk: Decoded, spaceless: Bool) -> [Word] {
         let timed = chunk.timings.map { timing in

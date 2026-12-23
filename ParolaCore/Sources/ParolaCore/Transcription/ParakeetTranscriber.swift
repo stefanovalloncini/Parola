@@ -131,10 +131,12 @@ actor ParakeetTranscriber: Transcriber {
 
         handlers.onStage?(.preparingAudio)
         let result: ASRResult
+        let lost = LostAudio()
         let startedAt = ContinuousClock.now
         do {
             let audio = try Self.decodedAudio(from: url)
             defer { audio.cleanup() }
+            lost.noteShortRead(Double(audio.sampleCount) / Double(ParakeetWindows.sampleRate), of: FileAudioSource(url: url).synchronousDuration())
             let levels = try Self.levels(of: audio)
             handlers.onStage?(.transcribing)
             result = try await Self.recognize(
@@ -163,7 +165,8 @@ actor ParakeetTranscriber: Transcriber {
             language: resolved.language,
             modelName: modelName,
             sourceURL: url,
-            languageDetection: resolved.detection
+            languageDetection: resolved.detection,
+            skippedAudio: lost.skipped
         )
     }
 

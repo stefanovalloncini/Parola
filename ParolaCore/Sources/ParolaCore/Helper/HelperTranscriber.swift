@@ -59,7 +59,8 @@ final class HelperTranscriber: Transcriber {
         handlers.onStage?(.preparingAudio)
         handlers.onPreparing?(0)
         let preparing = handlers.onPreparing
-        let audio = try await HelperAudio.copy(of: url, into: link.audioFolder) { preparing?($0 * Self.copyShare) }
+        let lost = LostAudio()
+        let audio = try await HelperAudio.copy(of: url, into: link.audioFolder, lost: lost) { preparing?($0 * Self.copyShare) }
         defer { HelperAudio.discard(audio) }
         let work = HelperWork.transcribe(owner: owner, engine: engine, model: model, models: store.directory, file: audio, options: options)
         do {
@@ -67,6 +68,7 @@ final class HelperTranscriber: Transcriber {
             state.withLock { $0.loaded = (model, outcome.channel) }
             guard var transcript = outcome.transcript else { throw ParolaError.transcriptionFailed(FixedFailureText.noResults) }
             if transcript.sourceURL == audio { transcript.sourceURL = url }
+            transcript.skippedAudio = SkippedAudio.joined(transcript.skippedAudio, lost.skipped)
             return transcript
         } catch is HelperUnavailable {
             let local = useLocal()
