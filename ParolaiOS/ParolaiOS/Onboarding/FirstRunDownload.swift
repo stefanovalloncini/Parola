@@ -17,22 +17,20 @@ final class FirstRunDownload {
 
     private(set) var modelID: String?
     private(set) var phase: Phase = .idle
-    @ObservationIgnored private let fetch: Fetch
+    @ObservationIgnored private let fetch: Fetch?
     @ObservationIgnored private let isInstalled: (String) -> Bool
     @ObservationIgnored private var ticket = 0
     @ObservationIgnored private var transfer: Task<Void, any Error>?
 
     init(
-        fetch: @escaping Fetch = { id, progress in
-            _ = try await ScreenAwake.during { try await ModelStore.shared.download(variant: id, progress: progress) }
-        },
+        fetch: Fetch? = nil,
         isInstalled: @escaping (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) {
         self.fetch = fetch
         self.isInstalled = isInstalled
     }
 
-    func run(_ id: String) async {
+    func run(_ id: String, through model: AppModel? = nil) async {
         guard !isDownloading(id) else { return }
         dropOtherTransfer(for: id)
         ticket &+= 1
@@ -43,7 +41,10 @@ final class FirstRunDownload {
             return
         }
         phase = .downloading(0)
-        let fetch = fetch
+        let fetch = fetch ?? { id, progress in
+            guard let model else { return _ = try await ModelStore.shared.download(variant: id, progress: progress) }
+            try await model.fetchModel(id, progress: progress)
+        }
         let report: @Sendable (Double) -> Void = { [weak self] fraction in
             Task { @MainActor in self?.advance(to: fraction, ticket: current) }
         }
@@ -52,6 +53,8 @@ final class FirstRunDownload {
         do {
             try await task.value
             if current == ticket { phase = .finished }
+        } catch is CancellationError {
+            if current == ticket { phase = .declined }
         } catch {
             if current == ticket { phase = .failed(FailureText.message(for: error)) }
         }
@@ -116,7 +119,7 @@ enum DownloadCardState: Equatable {
 extension FirstRunDownload {
     /// Runs the download, then tells the app: a failure after the introduction has closed goes to the app's error banner.
     func run(_ id: String, for model: AppModel) async {
-        await run(id)
+        await run(id, through: model)
         model.refreshModelList()
         if case .failed(let message) = phase, modelID == id, model.settings.onboardingComplete {
             model.lastError = message
