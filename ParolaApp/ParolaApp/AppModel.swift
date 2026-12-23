@@ -5703,7 +5703,7 @@ final class AppModel {
             let title = given.title(for: category)
             do {
                 let url = try await source.prepare()
-                let micFile = await finishMicTrack(mic)
+                let micFile = await finishMicTrack(mic, macMeter: (source as? any LiveAudioSource)?.levelMeter)
                 mute.release()
                 clearTakeReadouts(of: take?.id)
                 if unheard, await Self.holdsNoAudio(url) {
@@ -6826,7 +6826,7 @@ final class AppModel {
         } catch {
             prepared = nil
         }
-        let micFile = await finishMicTrack(mic)
+        let micFile = await finishMicTrack(mic, macMeter: (source as? any LiveAudioSource)?.levelMeter)
         mute.release()
         clearTakeReadouts(of: take?.id)
         var heardNothing = false

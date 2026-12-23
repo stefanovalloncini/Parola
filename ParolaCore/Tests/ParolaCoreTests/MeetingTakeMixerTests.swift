@@ -162,6 +162,32 @@ struct MeetingTakeMixerTests {
         }
     }
 
+    @Test("when Stop timed both ends, a microphone whose clock ran fast or slow for three hours is paced to the Mac audio, its last words kept",
+          arguments: [60e-6, -60e-6])
+    func timedDriftIsPaced(clock: Double) {
+        let rate = 16_000.0, take = 3 * 3_600.0, ranOn = 0.3
+        func plan(ranOn: Double?, trims: Bool = true) -> MixPlan {
+            MixPlan(
+                macFrames: Int(take * rate), rate: rate, micFrames: Int((take + 0.3) * rate * (1 + clock)), micRate: rate, offset: 0,
+                tolerance: MeetingTakeMixer.driftTolerance, trimsOverrun: trims, ranOn: ranOn
+            )
+        }
+        let heard = (take - 1) * (1 + clock)
+        #expect(abs(landing(of: heard, in: plan(ranOn: ranOn), rate: rate) - (take - 1)) < 0.001, "what was said a second before Stop is a second before the end")
+        #expect(plan(ranOn: ranOn).outputFrames == Int(take * rate))
+        #expect(plan(ranOn: 600).outputFrames >= Int(take * rate), "a time no clock explains is not believed")
+    }
+
+    @Test("a Mac capture that ended ten minutes before the take keeps all of your side when both ends were timed")
+    func timedEndKeepsALongRest() {
+        let rate = 16_000.0
+        let plan = MixPlan(
+            macFrames: Int(3_600 * rate), rate: rate, micFrames: Int(4_200 * rate * (1 + 60e-6)), micRate: rate, offset: 0,
+            tolerance: MeetingTakeMixer.driftTolerance, trimsOverrun: true, ranOn: 600
+        )
+        #expect(plan.outputFrames == Int(4_200 * rate))
+    }
+
     @Test("Stop's mix ends with the Mac audio and drops what the microphone heard after it, never compressing the rest")
     func stopTrimsTheOverrun() throws {
         let dir = try folder()

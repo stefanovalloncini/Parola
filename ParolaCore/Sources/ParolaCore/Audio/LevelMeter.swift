@@ -15,6 +15,7 @@ public final class LevelMeter: Sendable {
         var lastReadingAt: ContinuousClock.Instant?
         var lastSignalAt: ContinuousClock.Instant?
         var missesSound = false
+        var endedAt: ContinuousClock.Instant?
     }
 
     private let reading = OSAllocatedUnfairLock(initialState: Reading())
@@ -85,8 +86,13 @@ public final class LevelMeter: Sendable {
         reading.withLock { $0.missesSound = misses }
     }
 
+    /// When the last reading before the capture stopped came in, which a reset keeps: where a finished take's track ends.
+    public var endedAt: ContinuousClock.Instant? {
+        reading.withLock(\.endedAt)
+    }
+
     public func reset() {
-        reading.withLock { $0 = Reading() }
+        reading.withLock { $0 = Reading(endedAt: $0.lastReadingAt ?? $0.endedAt) }
     }
 
     /// Returns `seconds` after the first reading, which a live take can get long before its model is ready, or once

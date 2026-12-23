@@ -5,6 +5,20 @@ import Testing
 
 @Suite("Level meter")
 struct LevelMeterTests {
+    @Test("a reset clears the readings and keeps when the last one came in, through a second reset too")
+    func resetKeepsTheEnd() {
+        let meter = LevelMeter()
+        meter.reset()
+        #expect(meter.endedAt == nil)
+        meter.record(0.4)
+        let last = meter.lastReadingAt
+        meter.reset()
+        meter.reset()
+        #expect(meter.endedAt == last && last != nil)
+        #expect(meter.lastReadingAt == nil)
+        #expect(meter.level == 0)
+    }
+
     @Test("it holds the latest level, the peak since the last read, and when sound was last heard")
     func latestPeakAndLastSound() {
         let meter = LevelMeter()

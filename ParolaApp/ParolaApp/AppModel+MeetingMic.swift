@@ -61,6 +61,8 @@ struct StoppedMicTrack {
     let file: URL
     let offset: TimeInterval
     var stoppedEarly = false
+    /// How long it recorded after the Mac audio ended, when Stop timed both ends.
+    var ranOn: TimeInterval?
     /// Mixes of it that failed; a fold that found no room doesn't count.
     var failedMixes = 0
 }
@@ -351,7 +353,7 @@ extension AppModel {
     }
 
     /// Stops the microphone track and hands back what it recorded; a write that failed partway still keeps what landed.
-    func finishMicTrack(_ track: MicTrack?) async -> StoppedMicTrack? {
+    func finishMicTrack(_ track: MicTrack?, macMeter: LevelMeter? = nil) async -> StoppedMicTrack? {
         guard let track, let capture = track.capture else { return nil }
         let finish = await AsyncTimeout.run(micTrackFinishLimit, clock: clock) { () -> MicTrackFinish in
             do {
@@ -364,7 +366,9 @@ extension AppModel {
         }
         switch finish {
         case .finished(let file)?:
-            return StoppedMicTrack(file: file, offset: track.offset ?? 0, stoppedEarly: track.stoppedEarly)
+            var stopped = StoppedMicTrack(file: file, offset: track.offset ?? 0, stoppedEarly: track.stoppedEarly)
+            if let mac = macMeter?.endedAt, let mic = capture.levelMeter.endedAt { stopped.ranOn = mac.duration(to: mic) / .seconds(1) }
+            return stopped
         case .cutShort(let file)?:
             return StoppedMicTrack(file: file, offset: track.offset ?? 0, stoppedEarly: true)
         case .failed?, nil:
@@ -625,14 +629,14 @@ extension AppModel {
             defer { meetingScratchInUse.remove(scratch) }
             let folder = inflightRecordingsURL
             do {
-                try await OffMain.io { [offset = mic.offset, micFile = mic.file, stoppedEarly = mic.stoppedEarly] in
+                try await OffMain.io { [offset = mic.offset, micFile = mic.file, stoppedEarly = mic.stoppedEarly, ranOn = mic.ranOn] in
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     WAVHeaderRepair.makeReadable(mac)
                     WAVHeaderRepair.makeReadable(micFile)
                     let start = Date(timeIntervalSinceReferenceDate: 0)
                     try MeetingTakeMixer.mix(
                         mac: mac, mic: micFile, macStart: start, micStart: start.addingTimeInterval(offset), into: scratch, mono: mono,
-                        micStoppedEarly: stoppedEarly, trimsMicOverrun: trimsOverrun
+                        micStoppedEarly: stoppedEarly, trimsMicOverrun: trimsOverrun, micRanOn: ranOn
                     )
                 }
             } catch {
