@@ -141,7 +141,7 @@ struct StatisticsViewTests {
 
             let restated = words.contains { $0.contains(" · ") && $0.hasSuffix(" transcribed") }
             #expect(!restated, "\(words)")
-            #expect(words.contains("Average speed"), "\(words)")
+            #expect(words.contains { $0.contains("Average speed") }, "\(words)")
         }
     }
 

@@ -85,5 +85,6 @@ struct StatTile: View {
         .wellBackground()
         // The ideal width is what `ViewThatFits` measures; the text inside scales down rather than widening the tile.
         .frame(minWidth: TileGrid.tileMinimum, idealWidth: TileGrid.tileMinimum, maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
