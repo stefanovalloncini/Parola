@@ -189,7 +189,7 @@ struct WatchedFolderOptionsTests {
             "Folder Depth", "This Folder Only", "Include Subfolders", "Save to Library",
             "Off: the transcript is only exported.", "Choose an export format first.", "Export Formats", "Export To",
             "Next to the File", "Auto-Export Folder", "Choose an Auto-Export folder in Auto-Export settings.",
-            "Copies a recording or meeting's audio to the Auto-Export folder, as it was saved.",
+            "Copies the audio of recordings and meetings to this folder.",
             "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready.",
             "Also Export the Recording", "Also Export the AI Summary", "Open Queue",
             "Copies each new file to the Auto-Export folder.", "Only files saved to the library are copied.",

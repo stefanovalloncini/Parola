@@ -20832,30 +20832,31 @@
         }
       }
     },
-    "Also write": {
+    "Write": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auch schreiben"
+            "value": "Schreiben"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribir también"
+            "value": "Escribir"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Écrire aussi"
+            "value": "Écrire"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrivi anche"
+            "value": "Scrivi"
           }
         }
       }
@@ -24301,60 +24302,60 @@
         }
       }
     },
-    "Copies a recording or meeting's audio to the Auto-Export folder, as it was saved.": {
+    "Copies the audio of recordings and meetings to this folder.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopiert das Audio einer Aufnahme oder eines Meetings unverändert in den Ordner für automatischen Export."
+            "value": "Kopiert das Audio von Aufnahmen und Meetings in diesen Ordner."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia el audio de una grabación o reunión en la carpeta de exportación automática, tal como se guardó."
+            "value": "Copia el audio de grabaciones y reuniones a esta carpeta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copie l'audio d'un enregistrement ou d'une réunion dans le dossier d'exportation automatique, tel qu'il a été enregistré."
+            "value": "Copie l'audio des enregistrements et des réunions dans ce dossier."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia l'audio di una registrazione o di una riunione nella cartella di esportazione automatica, così com'è stato salvato."
+            "value": "Copia l'audio di registrazioni e riunioni in questa cartella."
           }
         }
       }
     },
-    "Saves each new transcript with its audio to the Auto-Export folder, as a document Parola can open.": {
+    "One file with the transcript and its audio, which Parola can open again.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sichert jedes neue Transkript samt Audio im Ordner für automatischen Export, als Dokument, das Parola öffnen kann."
+            "value": "Eine Datei mit Transkript und Audio, die Parola wieder öffnen kann."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda cada transcripción nueva con su audio en la carpeta de exportación automática, como un documento que Parola puede abrir."
+            "value": "Un archivo con la transcripción y su audio, que Parola puede volver a abrir."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistre chaque nouvelle transcription avec son audio dans le dossier d'exportation automatique, sous forme de document que Parola peut ouvrir."
+            "value": "Un fichier avec la transcription et son audio, que Parola peut rouvrir."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salva ogni nuova trascrizione con il suo audio nella cartella di esportazione automatica, come documento che Parola può aprire."
+            "value": "Un file con la trascrizione e il suo audio, che Parola può riaprire."
           }
         }
       }
@@ -49556,31 +49557,31 @@
         }
       }
     },
-    "Not chosen: recordings and links skip Auto-Export.": {
+    "Not chosen yet, so nothing is saved for recordings and links.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicht ausgewählt: Aufnahmen und Links werden nicht automatisch exportiert."
+            "value": "Noch nicht gewählt, daher wird für Aufnahmen und Links nichts gesichert."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin elegir: las grabaciones y los enlaces no se exportan automáticamente."
+            "value": "Aún sin elegir, así que no se guarda nada de grabaciones y enlaces."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non choisi : les enregistrements et les liens ne sont pas exportés automatiquement."
+            "value": "Pas encore choisi : rien n'est enregistré pour les enregistrements et les liens."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non scelta: registrazioni e link saltano l'esportazione automatica."
+            "value": "Non ancora scelta, quindi per registrazioni e link non viene salvato nulla."
           }
         }
       }
@@ -80191,31 +80192,31 @@
         }
       }
     },
-    "When a transcription finishes, each rule writes its presets next to the source file, or into the Auto-Export folder for recordings and links.": {
+    "Each rule writes its files next to the one you transcribed. For recordings and links they go to the folder below.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wenn eine Transkription fertig ist, schreibt jede Regel ihre Vorgaben neben die Quelldatei oder, bei Aufnahmen und Links, in den Ordner für automatischen Export."
+            "value": "Jede Regel schreibt ihre Dateien neben die transkribierte. Bei Aufnahmen und Links kommen sie in den Ordner unten."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando termina una transcripción, cada regla escribe sus preajustes junto al archivo de origen, o en la carpeta de exportación automática si son grabaciones o enlaces."
+            "value": "Cada regla escribe sus archivos junto al que transcribiste. Los de grabaciones y enlaces van a la carpeta de abajo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand une transcription se termine, chaque règle écrit ses préréglages à côté du fichier source, ou dans le dossier d'exportation automatique pour les enregistrements et les liens."
+            "value": "Chaque règle écrit ses fichiers à côté de celui que vous avez transcrit. Pour les enregistrements et les liens, ils vont dans le dossier ci-dessous."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando una trascrizione finisce, ogni regola scrive i suoi preset accanto al file sorgente, o nella cartella di esportazione automatica per registrazioni e link."
+            "value": "Ogni regola scrive i suoi file accanto a quello trascritto. Per registrazioni e link vanno nella cartella qui sotto."
           }
         }
       }
@@ -80249,30 +80250,31 @@
         }
       }
     },
-    "When source is": {
+    "When the file is": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei Quelle"
+            "value": "Wenn die Datei ist"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando el origen es"
+            "value": "Cuando el archivo es"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand la source est"
+            "value": "Quand le fichier est"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando la sorgente è"
+            "value": "Quando il file è"
           }
         }
       }
@@ -81288,6 +81290,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrive ogni riassunto nella cartella di esportazione automatica come file Markdown, appena è pronto."
+          }
+        }
+      }
+    },
+    "As a Markdown file, when it is ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Markdown-Datei, sobald sie fertig ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como archivo Markdown, cuando está listo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous forme de fichier Markdown, quand il est prêt."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come file Markdown, quando è pronto."
           }
         }
       }

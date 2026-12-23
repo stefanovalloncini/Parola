@@ -40,33 +40,33 @@ struct AutoExportPane: View {
                 }
             }
 
-            SettingHelper(text: "When a transcription finishes, each rule writes its presets next to the source file, or into the Auto-Export folder for recordings and links.")
+            SettingHelper(text: "Each rule writes its files next to the one you transcribed. For recordings and links they go to the folder below.")
 
             SettingsSection {
                 SettingRow(
                     "Auto-Export folder",
                     descriptionVerbatim: model.settings.autoExportFolder.map { ($0.path as NSString).abbreviatingWithTildeInPath }
-                        ?? String(localized: "Not chosen: recordings and links skip Auto-Export.")
+                        ?? String(localized: "Not chosen yet, so nothing is saved for recordings and links.")
                 ) {
                     Button("Choose…") { model.chooseAutoExportFolder() }
                         .axLeaf("AutoExport.Button.ChooseFolder")
                 }
                 SettingRow(
                     "Also export the recording",
-                    description: "Copies a recording or meeting's audio to the Auto-Export folder, as it was saved."
+                    description: "Copies the audio of recordings and meetings to this folder."
                 ) {
                     extraToggle($settings.autoExportRecording, leaf: "AutoExport.Toggle.Recording", hasFolder: hasFolder)
                 }
                 SettingRow(
                     "Also export a Parola document",
-                    description: "Saves each new transcript with its audio to the Auto-Export folder, as a document Parola can open."
+                    description: "One file with the transcript and its audio, which Parola can open again."
                 ) {
                     extraToggle($settings.autoExportDocument, leaf: "AutoExport.Toggle.Document", hasFolder: hasFolder)
                 }
                 if model.features.isEnabled(.ai) {
                     SettingRow(
                         "Also export the AI summary",
-                        description: "Writes each summary to the Auto-Export folder as a Markdown file, when it is ready."
+                        description: "As a Markdown file, when it is ready."
                     ) {
                         extraToggle($settings.autoExportSummary, leaf: "AutoExport.Toggle.Summary", hasFolder: hasFolder)
                     }
@@ -147,7 +147,7 @@ private struct AutoExportRuleRow: View {
                 Spacer()
             }
             HStack {
-                Text("When source is").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
+                Text("When the file is").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
                 TextField("Any file", text: $extensionsText, prompt: Text("Any file"))
                     .labelsHidden()
                     .ruleRowField(isEmpty: extensionsText.isEmpty)
@@ -161,7 +161,7 @@ private struct AutoExportRuleRow: View {
                     }
             }
             HStack(alignment: .top) {
-                Text("Also write").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
+                Text("Write").font(DS.Font.secondary).foregroundStyle(DS.Color.secondaryText)
                 ExportPresetChecks(
                     presets: presets,
                     leafPrefix: "AutoExport",
