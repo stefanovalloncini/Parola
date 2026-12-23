@@ -53,8 +53,8 @@ struct FluidAudioLocalOnlyTests {
         }
         let before = FileManager.default.subpaths(atPath: folder.path)?.sorted()
 
-        try await IncrementalSpeakerLabeler.downloadModels(store: store)
-        try await IncrementalSpeakerLabeler.downloadModels(store: store)
+        try await store.download(.live)
+        try await store.download(.live)
 
         #expect(FileManager.default.subpaths(atPath: folder.path)?.sorted() == before)
     }

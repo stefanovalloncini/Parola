@@ -361,9 +361,16 @@ public final class ModelStore: Sendable {
     }
 
     private func incompleteModel(_ id: String, _ reason: IncompleteModel.Reason) -> IncompleteModel {
-        IncompleteModel(
-            reason: reason, heldBytes: Int64(directorySize(installedURL(for: id)) ?? 0), isComing: downloadGate.isBusy(with: id)
-        )
+        incompleteModel(id, reason, at: installedURL(for: id))
+    }
+
+    private func incompleteModel(_ id: String, _ reason: IncompleteModel.Reason, at folder: URL) -> IncompleteModel {
+        IncompleteModel(reason: reason, heldBytes: Int64(directorySize(folder) ?? 0), isComing: downloadGate.isBusy(with: id))
+    }
+
+    /// For a download that has a folder of its own and no row in the catalog.
+    func incomplete(at folder: URL, id: String) -> IncompleteModel? {
+        HuggingFaceDownloader.incompleteReason(at: folder).map { incompleteModel(id, $0, at: folder) }
     }
 
     private func scanRoots() -> ScanRoots {
@@ -707,14 +714,14 @@ public final class ModelStore: Sendable {
     }
 
     /// Tells other programs that share the models folder that this one writes into `folder`, until the descriptor is closed.
-    private static func hold(_ folder: URL) -> Int32 {
+    static func hold(_ folder: URL) -> Int32 {
         let descriptor = open(folder.path, O_RDONLY | O_CLOEXEC)
         if descriptor >= 0 { _ = flock(descriptor, LOCK_SH | LOCK_NB) }
         return descriptor
     }
 
     /// Asked from within the gate, so no download of this program's own holds it.
-    private static func isHeldByAnotherProgram(_ folder: URL) -> Bool {
+    static func isHeldByAnotherProgram(_ folder: URL) -> Bool {
         let descriptor = open(folder.path, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
@@ -1016,7 +1023,7 @@ package actor DownloadGate {
 
     package init() {}
 
-    nonisolated func isBusy(with key: String) -> Bool {
+    package nonisolated func isBusy(with key: String) -> Bool {
         busyNow.withLock { $0.contains(key) }
     }
 

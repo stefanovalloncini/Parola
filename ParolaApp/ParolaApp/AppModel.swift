@@ -2803,6 +2803,7 @@ final class AppModel {
             await self?.refreshDictationTriggerPrompts()
         }
         observeTranscriptEditorDefault()
+        if !sideEffects.isEmpty { fetchSpeakerModelsInTheLane() }
         if bootstrap.mode == .normal, !sideEffects.isEmpty, !store.folderIsAway { resumeUnfinishedDownloads() }
     }
 
@@ -3138,6 +3139,14 @@ final class AppModel {
         }
     }
 
+    private func fetchSpeakerModelsInTheLane() {
+        let speakers = modelDownload.speakers
+        speakerVoices.sampling = ModelSpeakerVoiceSampling(fetch: { try await speakers.fetch(.live) })
+        Task { [session] in
+            await session.useSpeakerModelFetch(ahead: true) { onActivity in try await speakers.fetch(.file, onActivity: onActivity) }
+        }
+    }
+
     /// Goes on with what was coming down when Parola quit; one the person had paused stays where it is, and so do all on an expensive
     /// or limited connection.
     func resumeUnfinishedDownloads() {
@@ -3157,6 +3166,7 @@ final class AppModel {
                     localModels.download(model)
                 }
             }
+            modelDownload.speakers.resumeUnfinished()
         }
     }
 
@@ -5387,9 +5397,7 @@ final class AppModel {
         if IncrementalSpeakerLabeler.modelsInstalled() {
             return IncrementalSpeakerLabeler.sharedInstalled()
         }
-        if mode == .normal {
-            Task.detached { try? await IncrementalSpeakerLabeler.downloadModels() }
-        }
+        if mode == .normal, !activeSideEffects.isEmpty { modelDownload.speakers.start(.live) }
         return nil
     }
 

@@ -20,6 +20,8 @@ final class Download: Identifiable {
     nonisolated let id: String
     let title: String
     let bytes: Int64
+    /// Small and needed by something that waits, so it doesn't stand in line behind the big ones.
+    let runsBeside: Bool
     fileprivate(set) var fraction: Double
     fileprivate(set) var state = State.waiting
     private(set) var secondsLeft: TimeInterval?
@@ -32,10 +34,11 @@ final class Download: Identifiable {
     @ObservationIgnored fileprivate var hold: Task<Bool, Never>?
     @ObservationIgnored private var turn: CheckedContinuation<Void, Never>?
 
-    fileprivate init(id: String, title: String, bytes: Int64, fraction: Double, usesAnyLine: Bool) {
+    fileprivate init(id: String, title: String, bytes: Int64, runsBeside: Bool, fraction: Double, usesAnyLine: Bool) {
         self.id = id
         self.title = title
         self.bytes = bytes
+        self.runsBeside = runsBeside
         self.fraction = fraction
         self.usesAnyLine = usesAnyLine
     }
@@ -135,9 +138,10 @@ final class DownloadLane {
     /// Waits for its turn, does `work` and returns when it is done. A pause ends `work` and starts it again on Resume, so `work` must go
     /// on from what it left. Throws `CancellationError` once cancelled, and what `work` threw when it failed for good.
     func run(
-        _ id: String, title: String, bytes: Int64, from fraction: Double = 0, onAnyLine: Bool = false, work: @escaping Work
+        _ id: String, title: String, bytes: Int64, from fraction: Double = 0, beside: Bool = false, onAnyLine: Bool = false,
+        work: @escaping Work
     ) async throws {
-        let download = Download(id: id, title: title, bytes: bytes, fraction: fraction, usesAnyLine: onAnyLine)
+        let download = Download(id: id, title: title, bytes: bytes, runsBeside: beside, fraction: fraction, usesAnyLine: onAnyLine)
         downloads.append(download)
         startNext()
         defer {
@@ -254,12 +258,14 @@ final class DownloadLane {
         return wasAway
     }
 
-    /// One at a time. A download that waits for Wi-Fi lets one pass that the person agreed to have now.
+    /// One at a time, but for the small ones. A download that waits for Wi-Fi lets one pass that the person agreed to have now.
     private func startNext() {
-        if !downloads.contains(where: { $0.state == .running || $0.work != nil }) {
-            let held = downloads.first(where: \.isHeldUp)
+        for download in downloads where download.runsBeside && download.state == .waiting && download.work == nil { download.begin() }
+        let line = downloads.filter { !$0.runsBeside }
+        if !line.contains(where: { $0.state == .running || $0.work != nil }) {
+            let held = line.first(where: \.isHeldUp)
             if held == nil || held?.state == .metered {
-                downloads.first { $0.state == .waiting && (held == nil || $0.usesAnyLine) }?.begin()
+                line.first { $0.state == .waiting && (held == nil || $0.usesAnyLine) }?.begin()
             }
         }
         defaults.set(downloads.filter { $0.state != .paused && !$0.isCancelled }.map(\.id), forKey: Self.underWayKey)

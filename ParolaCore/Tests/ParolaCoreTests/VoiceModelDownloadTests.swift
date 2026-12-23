@@ -28,7 +28,7 @@ struct VoiceModelDownloadTests {
     func refusedByPolicy() throws {
         let store = try makeStore(downloadsDisabled: true)
         #expect(throws: ParolaError.self) {
-            try store.checkSpeakerLabelerDownload()
+            try store.checkDownload(of: .live)
         }
         #expect(SpeakerVoiceSampler.modelInstalled(store: store) == false)
     }
@@ -38,7 +38,7 @@ struct VoiceModelDownloadTests {
         let store = try makeStore(freeBytes: 10_000_000)
         var refused = false
         do {
-            try store.checkSpeakerLabelerDownload()
+            try store.checkDownload(of: .live)
         } catch ParolaError.notEnoughDiskSpace {
             refused = true
         }
@@ -49,7 +49,7 @@ struct VoiceModelDownloadTests {
     func installedPasses() throws {
         let store = try makeStore(freeBytes: 10_000_000, downloadsDisabled: true)
         try seedInstalled(store)
-        try store.checkSpeakerLabelerDownload()
+        try store.checkDownload(of: .live)
         #expect(SpeakerVoiceSampler.modelInstalled(store: store))
     }
 }

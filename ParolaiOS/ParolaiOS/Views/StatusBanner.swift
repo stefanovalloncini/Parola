@@ -34,6 +34,13 @@ enum StatusBannerCopy {
         }
     }
 
+    /// A run that has got to its speakers before their models have.
+    @MainActor
+    static func waiting(for speakers: Download, bundle: Bundle = .main) -> String {
+        let step = DownloadText.speakerStep(speakers, bundle: bundle)
+        return speakers.state == .running ? step + " · " + AppFormat.percent(speakers.fraction) : step
+    }
+
     static func waiting(_ files: Int, bundle: Bundle = .main) -> String? {
         switch files {
         case ..<1: nil
@@ -139,16 +146,29 @@ private func bannerButton(_ title: LocalizedStringKey, action: @escaping () -> V
 
 /// The step a run is at. Alone in reading the run's percent, so nothing around it redraws.
 struct RunWords: View {
+    @Environment(AppModel.self) private var model
     let phase: TranscriptionCoordinator.Phase
     let progress: FileRunProgress
 
     var body: some View {
+        if let speakers = model.speakerModels.awaited(by: progress) {
+            Text(verbatim: StatusBannerCopy.waiting(for: speakers)).monospacedDigit()
+            if speakers.state == .metered {
+                Button("Download Anyway") { model.downloadAnyway(speakers.id) }
+            }
+        } else {
+            step
+        }
+    }
+
+    private var step: some View {
         Text(StatusBannerCopy.text(for: phase, stage: progress.stage, fraction: progress.fraction) ?? "").monospacedDigit()
     }
 }
 
 /// The step a run is at, with a bar once there is something to count.
 struct RunStep: View {
+    @Environment(AppModel.self) private var model
     let phase: TranscriptionCoordinator.Phase
     let progress: FileRunProgress
 
@@ -167,7 +187,8 @@ struct RunStep: View {
     }
 
     private var fraction: Double? {
-        switch phase {
+        if let speakers = model.speakerModels.awaited(by: progress) { return speakers.fraction }
+        return switch phase {
         case .downloadingModel(_, let fraction): fraction
         case .transcribing: progress.fraction
         default: nil
@@ -227,5 +248,12 @@ private extension View {
             .glassEffect(.regular, in: .rect(cornerRadius: DS.Radius.card))
             .padding(.horizontal, DS.Layout.screenMargin)
             .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+extension SpeakerModelDownloads {
+    /// The speaker models still on their way when a run needs them.
+    func awaited(by progress: FileRunProgress) -> Download? {
+        progress.stage == .detectingSpeakers ? forFiles : nil
     }
 }

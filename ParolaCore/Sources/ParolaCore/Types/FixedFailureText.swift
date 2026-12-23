@@ -47,6 +47,7 @@ public enum FixedFailureText {
     public static let appAudioDidNotStart = "Parola couldn't start recording that app's audio. Try again."
     public static let downloadOffline = "The network isn't reachable."
     public static let downloadDiskFull = "The disk is full."
+    public static let downloadCancelled = "The download was canceled."
     public static let modelFetchedElsewhere = "Another program is downloading this model. Stop it there, or wait until it is done."
     public static let modelsFolderAway = "The models folder can't be reached. Connect the disk it is on, or choose another folder."
     public static let recordingDiskFull = "the disk is full"

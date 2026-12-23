@@ -32,7 +32,7 @@ struct SpeakerDetectionTests {
         let config = DiarizationService.speakerKitConfig(downloadBase: store.directory)
         let location = ModelDownloader(config: config.modelDownloadConfig).localRepoLocation()
 
-        #expect(location.standardizedFileURL.path == store.speakerKitDirectory.standardizedFileURL.path)
+        #expect(location.standardizedFileURL.path == store.directory(of: .file).standardizedFileURL.path)
     }
 
     @Test("a first run checks for room before SpeakerKit fetches anything, then hands it the models folder")

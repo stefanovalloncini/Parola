@@ -214,9 +214,9 @@ actor StreamingModelCache {
         entries = entries.filter { $0.key == modelName }
         if let entry = entries[modelName], entry.isResident { return entry.payload }
         if let pending = inFlight[modelName], pending.units == computeUnits {
-            return try await Self.awaitCancellable(pending.task)
+            return try await pending.task.valueUnlessCancelled()
         }
-        return try await Self.awaitCancellable(startLoad(modelName, store: store))
+        return try await startLoad(modelName, store: store).valueUnlessCancelled()
     }
 
     private func startLoad(_ modelName: String, store: ModelStore) -> Task<StreamingModelPayload, Error> {
@@ -312,38 +312,6 @@ actor StreamingModelCache {
     private func unloadUnderPressure() {
         for name in unloadUnleased() {
             ParolaLog.notice(.streaming, "model unloaded under memory pressure", [.model: .safe(ModelToken(name))])
-        }
-    }
-
-    /// Awaits the load task but lets the borrower's own cancellation end the wait: releasing
-    /// the dictation key mid-load shouldn't sit out a multi-second (or hung) model load.
-    /// The continuation is taken exactly once, by whichever side gets there first.
-    private static func awaitCancellable(
-        _ task: Task<StreamingModelPayload, Error>
-    ) async throws -> StreamingModelPayload {
-        let pending = OSAllocatedUnfairLock<CheckedContinuation<StreamingModelPayload, Error>?>(initialState: nil)
-        @Sendable func take() -> CheckedContinuation<StreamingModelPayload, Error>? {
-            pending.withLock { held in
-                defer { held = nil }
-                return held
-            }
-        }
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                pending.withLock { $0 = continuation }
-                // Checked after the store: a cancel that came before it found nothing to resume.
-                if Task.isCancelled {
-                    take()?.resume(throwing: CancellationError())
-                    return
-                }
-                Task {
-                    let result: Result<StreamingModelPayload, Error>
-                    do { result = .success(try await task.value) } catch { result = .failure(error) }
-                    take()?.resume(with: result)
-                }
-            }
-        } onCancel: {
-            take()?.resume(throwing: CancellationError())
         }
     }
 

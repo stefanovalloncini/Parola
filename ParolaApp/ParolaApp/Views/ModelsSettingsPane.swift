@@ -62,6 +62,7 @@ struct ModelsSettingsPane: View {
         .task {
             model.refreshModelList()
             model.refreshVoicesOnDisk()
+            model.modelDownload.speakers.refresh()
         }
         .task(id: model.libraryEntries.count) {
             let entries = model.libraryEntries
@@ -156,11 +157,11 @@ struct ModelsSettingsPane: View {
     @ViewBuilder
     private var comingSection: some View {
         let lane = model.modelDownload.lane
-        let stopped = model.modelDownload.stoppedIDs
+        let stopped = StoppedDownload.all(in: model)
         if !lane.downloads.isEmpty || !stopped.isEmpty {
             Section {
                 ForEach(lane.downloads) { ComingRow(download: $0, lane: lane) }
-                ForEach(stopped, id: \.self) { StoppedRow(id: $0) }
+                ForEach(stopped) { StoppedRow(download: $0) }
             } header: {
                 Text("Downloads")
             }
@@ -231,7 +232,7 @@ struct ModelsSettingsPane: View {
 
     @ViewBuilder
     private var speakerModelsUsageRow: some View {
-        if let bytes = model.speakerModelsBytes {
+        if let bytes = model.speakerModelsBytes, !SpeakerModel.allCases.contains(where: { model.modelDownload.lane.download($0.id) != nil }) {
             UsageRow(
                 icon: DS.Symbol.people,
                 label: "Speaker detection",

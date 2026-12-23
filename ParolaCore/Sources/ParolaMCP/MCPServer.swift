@@ -325,6 +325,7 @@ public actor MCPServer {
         )
         let reporter = progress.reporter()
         let current = OSAllocatedUnfairLock<TranscribeStage?>(initialState: nil)
+        await session.reportSpeakerModelDownload { _ in reporter.report(map.downloadingSpeakerModels) }
         do {
             let transcript = try await session.transcribe(
                 source: source,

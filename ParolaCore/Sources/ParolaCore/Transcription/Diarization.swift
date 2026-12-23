@@ -3,6 +3,9 @@ import os
 @preconcurrency import WhisperKit
 @preconcurrency import SpeakerKit
 
+/// Brings the models for a finished file's speakers to disk, or returns at once when they are there. `onActivity` is called as bytes land.
+public typealias SpeakerModelFetch = @Sendable (_ onActivity: @escaping @Sendable () -> Void) async throws -> Void
+
 /// Loads SpeakerKit, runs diarization on an audio file, and labels a transcript's segments
 /// with speaker IDs. Invoked by ``TranscriptionSession`` when diarization is requested.
 actor DiarizationService {
@@ -11,6 +14,8 @@ actor DiarizationService {
 
     private let store: ModelStore
     private let loadKit: KitLoader
+    private var fetchModels: SpeakerModelFetch
+    private var fetchesAhead = false
     private var speakerKit: SpeakerKit?
     private var kitLoad: Task<SpeakerKit, any Error>?
     private let loadActivity = LoadActivity()
@@ -18,22 +23,57 @@ actor DiarizationService {
     private var unloadsWhenIdle = false
     private(set) var unloadCount = 0
 
-    init(store: ModelStore = .shared, loadKit: @escaping KitLoader = DiarizationService.loadSpeakerKit) {
+    init(store: ModelStore = .shared) {
+        self.init(store: store, fetchModels: Self.fetch(into: store), loadKit: Self.loadSpeakerKit)
+    }
+
+    private static func fetch(into store: ModelStore, report: @escaping @Sendable (Double) -> Void = { _ in }) -> SpeakerModelFetch {
+        { onActivity in
+            guard !store.isInstalled(.file) else { return }
+            try await store.download(.file) { fraction in
+                onActivity()
+                report(fraction)
+            }
+        }
+    }
+
+    func reportDownload(to report: @escaping @Sendable (Double) -> Void) {
+        fetchModels = Self.fetch(into: store, report: report)
+    }
+
+    init(store: ModelStore, fetchModels: @escaping SpeakerModelFetch = { _ in }, loadKit: @escaping KitLoader) {
         self.store = store
+        self.fetchModels = fetchModels
         self.loadKit = loadKit
     }
 
-    /// `onActivity` fires whenever the step moves on: a download, the decode, each stretch the diarizer finishes.
+    func useFetch(ahead: Bool, _ fetch: @escaping SpeakerModelFetch) {
+        fetchesAhead = ahead
+        fetchModels = fetch
+    }
+
+    /// Starts bringing the models down for a run that needs them at its end. Nil when they are here, may not be fetched, or nobody
+    /// asked for it. A run that is cancelled leaves the download to finish.
+    func fetchAhead() -> Task<Void, any Error>? {
+        guard fetchesAhead, !store.isInstalled(.file), (try? store.checkDownload(of: .file)) != nil else { return nil }
+        let fetchModels = fetchModels, activity = loadActivity
+        return Task { try await fetchModels { activity.fire() } }
+    }
+
+    /// `onActivity` fires whenever the step moves on: a download, the decode, each stretch the diarizer finishes. `models` is what
+    /// `fetchAhead` began for this run.
     func diarize(
         transcript: Transcript,
         audioURL: URL,
         numberOfSpeakers: Int? = nil,
+        models: Task<Void, any Error>? = nil,
         onActivity: @escaping @Sendable () -> Void = {}
     ) async throws -> Transcript {
         guard !transcript.segments.isEmpty else { return transcript }
         running += 1
         let result: Result<Transcript, any Error>
         do {
+            if let models { try await wait(for: models, onActivity: onActivity) }
             result = .success(try await labelled(
                 transcript, audioURL: audioURL, numberOfSpeakers: numberOfSpeakers, onActivity: onActivity
             ))
@@ -43,6 +83,12 @@ actor DiarizationService {
         running -= 1
         if running == 0, unloadsWhenIdle { await unload() }
         return try result.get()
+    }
+
+    private func wait(for models: Task<Void, any Error>, onActivity: @escaping @Sendable () -> Void) async throws {
+        let listener = loadActivity.add(onActivity)
+        defer { loadActivity.remove(listener) }
+        try await models.valueUnlessCancelled()
     }
 
     private func labelled(
@@ -103,6 +149,8 @@ actor DiarizationService {
                 if load.isCancelled, !Task.isCancelled { continue }
                 if isCancellation(error) { throw CancellationError() }
                 ParolaLog.error(.models, "the speaker models failed to load", [.error: .error(error)])
+                // A file that went bad since the download is marked, so the next run fetches it again.
+                if !(error is ParolaError) { try? store.recheck(.file) }
                 throw Self.loadFailure(error)
             }
         }
@@ -110,6 +158,9 @@ actor DiarizationService {
 
     /// The models are fetched by the first run that needs them, so a load can also fail for want of a network or of room.
     static func loadFailure(_ error: any Error) -> any Error {
+        if case ParolaError.modelDownloadFailed(_, let underlying) = error {
+            return ParolaError.modelDownloadFailed(ModelStore.speakerDetectionName, underlying: underlying)
+        }
         let reason = ModelDownloadFailure.reason(for: error)
         if [FixedFailureText.downloadOffline, FixedFailureText.downloadDiskFull].contains(reason) {
             return ParolaError.modelDownloadFailed(ModelStore.speakerDetectionName, underlying: reason)
@@ -118,18 +169,22 @@ actor DiarizationService {
     }
 
     private func startKitLoad() throws -> Task<SpeakerKit, any Error> {
-        try store.checkSpeakerKitDownload()
-        let loadKit = loadKit, directory = store.directory, activity = loadActivity
-        let load = Task { try await loadKit(directory) { activity.fire() } }
+        try store.checkDownload(of: .file)
+        let fetchModels = fetchModels, loadKit = loadKit, directory = store.directory, activity = loadActivity
+        let load = Task {
+            try await fetchModels { activity.fire() }
+            return try await loadKit(directory) { activity.fire() }
+        }
         kitLoad = load
         return load
     }
 
     /// With no download base SpeakerKit's Hub falls back to ~/Documents/huggingface, and reading it raises the Documents privacy prompt.
+    /// Its files are there by now, so it never fetches one itself.
     static func speakerKitConfig(downloadBase: URL, diarizer: SpeakerKitDiarizer? = nil) -> PyannoteConfig {
         PyannoteConfig(
             downloadBase: downloadBase.path,
-            download: diarizer == nil,
+            download: false,
             verbose: false,
             logLevel: .none,
             diarizer: diarizer

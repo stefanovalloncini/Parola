@@ -516,6 +516,12 @@ final class TranscriptionCoordinator {
         reportProgress(band.lowerBound + (band.upperBound - band.lowerBound) * min(max(read, 0), 1), token: token)
     }
 
+    func fetchSpeakerModels(through speakers: SpeakerModelDownloads) {
+        Task { [session] in
+            await session.useSpeakerModelFetch(ahead: true) { onActivity in try await speakers.fetch(.file, onActivity: onActivity) }
+        }
+    }
+
     func runStageReported(_ stage: TranscribeStage, token: Int) {
         guard activeRun?.token == token else { return }
         progress.enter(stage)

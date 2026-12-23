@@ -21,12 +21,7 @@ struct DownloadProgress: View {
                     .foregroundStyle(DS.Color.secondaryText)
                     .lineLimit(1)
                     .axLeaf("\(leaf).Text.DownloadStatus")
-                if download.state == .metered {
-                    Button("Download Anyway") { lane.useAnyLine(download.id) }
-                        .buttonStyle(.link)
-                        .help("Uses the connection you have now, a hotspot or one in Low Data Mode")
-                        .axLeaf("\(leaf).Button.DownloadAnyway")
-                }
+                DownloadAnywayButton(download: download, lane: lane)
             }
             .font(DS.Font.secondary)
         }
@@ -52,5 +47,20 @@ struct DownloadProgress: View {
         .buttonStyle(.borderless)
         .help(help)
         .axLeaf("\(leaf).Button.\(name)")
+    }
+}
+
+/// The way on for a download that waits for Wi-Fi; nothing for any other.
+struct DownloadAnywayButton: View {
+    let download: Download
+    let lane: DownloadLane
+
+    var body: some View {
+        if download.state == .metered {
+            Button("Download Anyway") { lane.useAnyLine(download.id) }
+                .buttonStyle(.link)
+                .help("Uses the connection you have now, a hotspot or one in Low Data Mode")
+                .axLeaf("Download.Button.Anyway")
+        }
     }
 }

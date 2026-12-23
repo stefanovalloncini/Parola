@@ -52,6 +52,14 @@ struct RunStatus: Equatable {
     }
 }
 
+extension RunStatus {
+    /// A run that has got to its speakers before their models have.
+    @MainActor
+    static func waiting(for speakers: Download, bundle: Bundle = .main) -> RunStatus {
+        RunStatus(step: DownloadText.speakerStep(speakers, bundle: bundle), fraction: speakers.state == .running ? speakers.fraction : nil)
+    }
+}
+
 extension AppModel.Phase {
     /// A file, a link or a Transcribe Again on its way to its text.
     var isRun: Bool {

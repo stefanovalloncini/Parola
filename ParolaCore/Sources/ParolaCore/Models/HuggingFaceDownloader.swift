@@ -134,6 +134,20 @@ package enum HuggingFaceDownloader {
         }
     }
 
+    package static func isUnfinished(at destination: URL) -> Bool {
+        FileManager.default.fileExists(atPath: destination.appendingPathComponent(sidecarFilename).path)
+    }
+
+    /// Why a folder that isn't a whole install still has something to go on from; nil when it holds nothing.
+    package static func incompleteReason(at destination: URL) -> IncompleteModel.Reason? {
+        if let sidecar = try? DownloadSidecar.read(at: destination.appendingPathComponent(sidecarFilename)) {
+            if sidecar.repairs == true { return .damaged }
+            return sidecar.files.isEmpty && !holdsParts(at: destination) ? nil : .interrupted
+        }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: destination.path)) ?? []
+        return names.contains { !$0.hasPrefix(".") } ? .damaged : nil
+    }
+
     /// Whether a file that was under way when its download stopped has bytes here.
     package static func holdsParts(at destination: URL) -> Bool {
         let parts = destination.appendingPathComponent(partsDirectoryName, isDirectory: true)
