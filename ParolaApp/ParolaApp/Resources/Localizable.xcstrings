@@ -78535,6 +78535,35 @@
         }
       }
     },
+    "Links have no file to write next to. Their exports follow the Auto-Export rules.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links haben keine Datei, neben die etwas geschrieben werden kann. Ihre Exporte folgen den Regeln für automatischen Export."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los enlaces no tienen un archivo junto al que escribir. Sus exportaciones siguen las reglas de exportación automática."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les liens n'ont pas de fichier à côté duquel écrire. Leurs exportations suivent les règles d'exportation automatique."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I link non hanno un file accanto a cui scrivere. Le loro esportazioni seguono le regole di esportazione automatica."
+          }
+        }
+      }
+    },
     "Written next to each file as it finishes.": {
       "extractionState": "manual",
       "localizations": {
