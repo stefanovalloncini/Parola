@@ -48,7 +48,8 @@ struct NoteLines: View {
     private func line(_ row: Row) -> some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Spacing.hair))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DS.Spacing.regular))
+            // An empty field has no baseline to sit the pencil on.
+            : AnyLayout(HStackLayout(alignment: row.note == nil ? .center : .firstTextBaseline, spacing: DS.Spacing.regular))
         return layout {
             time(row.note)
                 .font(.subheadline.monospacedDigit())
