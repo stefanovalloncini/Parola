@@ -14,6 +14,7 @@ struct ChatSheet: View {
     @State private var isSending: Bool = false
     @State private var displayedHistory: [ChatMessage] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -29,6 +30,7 @@ struct ChatSheet: View {
                 } else {
                     messages
                         .safeAreaBar(edge: .bottom) { composer }
+                        .scrollEdgeEffectStyle(.hard, for: .bottom)
                 }
             }
             .navigationTitle("Chat")
@@ -99,7 +101,7 @@ struct ChatSheet: View {
                 .padding(.top, DS.Spacing.regular)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: DS.Spacing.small) { suggestionChips }
-                VStack(spacing: 0) { suggestionChips }
+                VStack(spacing: typeSize.isAccessibilitySize ? DS.Spacing.small : 0) { suggestionChips }
             }
             .padding(.top, DS.Spacing.large)
             .padding(.horizontal, DS.Layout.screenMargin)

@@ -9,6 +9,7 @@ struct FilterChip: View {
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: action) {
@@ -19,6 +20,7 @@ struct FilterChip: View {
                 Text(title)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 1)
                 if isSelected, showsClear {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .bold))
