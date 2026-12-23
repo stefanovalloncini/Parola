@@ -115,8 +115,8 @@ struct DictationCleanupReportTests {
         #expect(odd == .unknown)
         let reasons: [DictationCleanupFailure] = [
             .timedOut, .modelUnavailable, .fallbackUnavailable, .modelStopped, .serviceFailed(service: "Groq"),
-            .serviceFailed(service: nil), .emptyReply, .snippetNotKept, .replyCutOff, .unknown,
-            .notTranslated(.languagesMissing(source: "it", target: "en")), .notTranslated(.serviceFailed(service: nil)),
+            .serviceFailed(service: nil), .emptyReply, .snippetNotKept, .factsNotKept, .replyCutOff, .unknown,
+            .notTranslated(.languagesMissing(source: "it", target: "en")), .notTranslated(.serviceFailed(service: nil)), .notTranslated(.numbersNotKept),
         ]
         let again = try decoder.decode([DictationCleanupFailure].self, from: JSONEncoder().encode(reasons))
         #expect(again == reasons)

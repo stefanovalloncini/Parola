@@ -543,7 +543,8 @@ extension AppModel {
         )
         prompt.scopedContext = { DictationContextProvider(source: MacContextSource(targetProcessID: $0)) }
         prompt.translation = translation
-        prompt.translation?.kept = FindReplaceRule.keptInTranslation(ruleLists.dictationWordRules)
+        prompt.names = FindReplaceRule.keptInTranslation(ruleLists.dictationWordRules)
+        prompt.translation?.kept = prompt.names
         prompt.fitsApp = settings.dictationCleanupPromptID == DictationModePreset.fitsAppID
         prompt.canCleanUp = dictationCanCleanUp
         var before: [any TextPostProcessor] = []

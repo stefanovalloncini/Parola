@@ -29,6 +29,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
     public var snippets: SnippetExpander?
     /// Set for a take that goes in in another language. It runs after the style and before the snippets go in.
     public var translation: DictationTranslation?
+    /// Words that must come back from a clean-up as they are written, such as the names the Words list writes.
+    public var names: [String] = []
     /// The default style is Fits the app, in place of `defaultPrompt`.
     public var fitsApp = false
     /// Off when no model can clean up: Fits the app then runs as Voice.
@@ -186,7 +188,11 @@ public struct PromptDictationProcessor: TextPostProcessor {
                   !translation.isInTarget(MarkedSnippets.withoutMarks(text), ratherThan: source) else { return self }
             let kept = MarkedSnippets.marking(translation.kept, in: text)
             let result = await AsyncTimeout.run(limit, clock: clock) { () async -> Result<String?, any Error> in
-                do { return .success(try await DictationTranslation.whole(kept.text, with: translate)) } catch { return .failure(error) }
+                do {
+                    return .success(try await DictationTranslation.whole(kept.text, from: source, to: translation.target, with: translate))
+                } catch {
+                    return .failure(error)
+                }
             }
             if Task.isCancelled { return self }
             switch result {
@@ -194,6 +200,7 @@ public struct PromptDictationProcessor: TextPostProcessor {
                 var copy = self
                 copy.text = kept.filled(whole)
                 return copy
+            case .failure(is DictationTranslation.NumbersChanged)?: return leftAsSpoken(.numbersNotKept)
             case .success(nil)?, .failure?: return leftAsSpoken(.incomplete)
             case nil: return leftAsSpoken(.timedOut)
             }
@@ -239,12 +246,20 @@ public struct PromptDictationProcessor: TextPostProcessor {
         let kept = MarkedSnippets.marking(answers ? [] : translation?.kept ?? [], in: spoken)
         let input = kept.text
         let (sent, end) = answers ? (marked.filled(input), "") : MarkedSnippets.splittingEnd(of: input)
-        let prompt = translation.map { chosen.writing(in: $0.targetName) } ?? chosen
+        let spokenLanguage = StatedFacts.language(of: MarkedSnippets.withoutMarks(sent), expecting: language)
+        let prompt = translation.map { chosen.writing(in: $0.targetName) } ?? chosen.naming(language: spokenLanguage)
+        let promise = chosen.promise == .everyFact ? translation.map { .numbers(into: $0.target) } ?? .everyFact : chosen.promise
+        let check = answers ? nil : ReplyCheck(of: sent, language: spokenLanguage, names: names, promise: promise)
         let context = await gatheredContext(leavingOut: answers ? MarkedSnippets(text: "") : marked)
         let situated = contextualizing(answers ? prompt : MarkedSnippets.prompt(prompt, for: sent), with: take.app?.appName, context: context, input: sent)
         let runner = cleanupRunner
         let result = await AsyncTimeout.run(cleanupTimeout, clock: cleanupClock) { () async -> Result<String?, any Error> in
-            do { return .success(try await runner(situated, sent)) } catch { return .failure(error) }
+            do {
+                guard let check else { return .success(try await runner(situated, sent)) }
+                return .success(try await check.reply(to: situated, from: runner))
+            } catch {
+                return .failure(error)
+            }
         }
         switch result {
         case nil:
@@ -255,7 +270,8 @@ public struct PromptDictationProcessor: TextPostProcessor {
             if answers { return Written(spoken: spoken).cleaned(trimmed, by: chosen, holdsMarks: false) }
             let holdsMarks = !marked.isEmpty || !kept.isEmpty
             if holdsMarks, !MarkedSnippets.areKept(from: sent, in: trimmed) { return Written(spoken: spoken, failure: .snippetNotKept) }
-            return Written(spoken: spoken).cleaned(kept.filled(MarkedSnippets.joining(trimmed, end: end)), by: chosen)
+            let written = chosen.id == Prompt.professionalToneID ? EmailLayout.laidOut(trimmed) : trimmed
+            return Written(spoken: spoken).cleaned(kept.filled(MarkedSnippets.joining(written, end: end)), by: chosen)
         case .failure(let error)?:
             let failure = Self.failure(for: error)
             if take.isFitted, !isTriggered, translation == nil, failure == .modelUnavailable || failure == .fallbackUnavailable { return voice }
