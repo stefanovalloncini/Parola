@@ -1,3 +1,4 @@
+import CryptoKit
 import EventKit
 import Foundation
 import ParolaCore
@@ -36,6 +37,11 @@ enum ReminderLink {
         components.queryItems = [URLQueryItem(name: entryName, value: entry)]
         if let task { components.queryItems?.append(URLQueryItem(name: taskName, value: task)) }
         return components.url
+    }
+
+    /// What names a task whose words are hidden: the same every time, so its reminder is still found again.
+    static func digest(of task: String, entry: LibraryEntry.ID) -> String {
+        SHA256.hash(data: Data("\(entry)\n\(task)".utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
     /// The task `url` names, when it is a link Parola made for that entry.

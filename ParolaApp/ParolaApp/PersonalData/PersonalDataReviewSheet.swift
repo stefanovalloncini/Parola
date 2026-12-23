@@ -127,7 +127,7 @@ struct PersonalDataSettings: View {
                 "Hide personal data",
                 description: hider.isManaged
                     ? "Your organization hides personal data."
-                    : "Replaces names, phone numbers and the like in exports, Copy, Share, Print and Send To. Your library keeps every word."
+                    : "Replaces names, phone numbers and the like in exports, Copy, Share, Print, Reminders and Send To. Your library keeps every word."
             ) {
                 Toggle("", isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData)
                     .labelsHidden()

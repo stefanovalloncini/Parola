@@ -28,6 +28,7 @@ final class FakeReminders: ReminderStore {
     }
 
     var requests: Int { state.withLock { $0.requests } }
+    var written: [NewReminder] { state.withLock { $0.added.map(\.reminder) } }
     var titles: [String] { state.withLock { $0.added.map(\.reminder.title) } }
     var days: [DateComponents?] { state.withLock { $0.added.map(\.reminder.day) } }
     var usedLists: Set<ReminderList.ID> { state.withLock { Set($0.added.map(\.list)) } }
@@ -76,6 +77,30 @@ struct TaskRemindersTests {
         let entry = try await model.library.add(transcript: transcript, audioSource: nil, title: "Budget review", source: .microphone)
         await model.refreshLibraryAndWait()
         return (model, try #require(model.libraryEntry(id: entry.id)))
+    }
+
+    @Test("with personal data hidden, no part of a reminder holds it, and the task is still known as added")
+    func hidesPersonalData() async throws {
+        let (model, entry) = try await makeEntry("hidden")
+        model.settings.hidesPersonalData = true
+        model.settings.personalDataWords = "Budget review"
+        let store = FakeReminders(access: .granted)
+        let reminders = model.delivery.reminders
+        reminders.store = store
+        let items = [ActionItem(assignee: "Marco", task: "Call Ana Ruiz on 212 555 0147"), ActionItem(task: "Book the room")]
+
+        await reminders.open(items, of: entry.id, from: .inspector)?.value
+        #expect(reminders.ask?.hides == true)
+        reminders.tick(0, true)
+        await reminders.add()?.value
+        let reminder = try #require(store.written.first)
+        let whole = reminder.title + reminder.note + (reminder.link.absoluteString.removingPercentEncoding ?? "")
+        for words in ["Ana", "Ruiz", "0147", "Budget review"] { #expect(!whole.contains(words), "\(whole)") }
+        #expect(reminder.title == "Call [NAME 1] on [PHONE]")
+        #expect(reminders.outcome?.hidden?.byKind[.name] == 1)
+
+        await reminders.open(items, of: entry.id, from: .inspector)?.value
+        #expect(reminders.ask?.tasks.map(\.isAdded) == [true, false])
     }
 
     @Test("only the ticked tasks are written, once, and access is asked at the first Add")

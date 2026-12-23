@@ -79,7 +79,7 @@ struct AskLibraryTurnView: View {
                         .foregroundStyle(DS.Color.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    AskLibraryAnswerView(answer: answer)
+                    AskLibraryAnswerView(answer: answer, isAboutSelection: turn.isAboutSelection)
                 }
             } else if let failure = turn.failure {
                 ChatTurnFailure(failure: failure)
@@ -111,6 +111,8 @@ private struct ArrivingAnswer: View {
 /// A finished answer, then the recordings it cites and Copy.
 struct AskLibraryAnswerView: View {
     let answer: LibraryAnswer
+    /// It answers a question about text another app showed, not about the library.
+    var isAboutSelection = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.medium) {
@@ -134,7 +136,7 @@ struct AskLibraryAnswerView: View {
                 }
                 VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                     ForEach(AskSource.all(in: answer)) { AskSourceRow(source: $0) }
-                    CopyAnswerButton(answer: answer)
+                    CopyAnswerButton(answer: answer, isAboutSelection: isAboutSelection)
                         .padding(.top, DS.Spacing.hair)
                 }
                 .padding(.horizontal, -DS.Spacing.snug)
@@ -201,13 +203,16 @@ private struct AskSourceRow: View {
 
 private struct CopyAnswerButton: View {
     let answer: LibraryAnswer
+    let isAboutSelection: Bool
     @Environment(AppModel.self) private var model
     @State private var copied = false
     @State private var reset: Task<Void, Never>?
 
     var body: some View {
         Button {
-            PersonalDataHider.copy(AskLibraryModel.copyText(answer, title: model.citedTitle), from: model)
+            let text = AskLibraryModel.copyText(answer, title: model.citedTitle)
+            // An answer about text another app showed goes back as it came.
+            if isAboutSelection { TranscriptPasteboard.write(text) } else { PersonalDataHider.copy(text, from: model) }
             copied = true
             reset?.cancel()
             reset = Task {

@@ -12,6 +12,9 @@ protocol SpokenQuestionHost: AnyObject {
     // MARK: - Ask Library
     var askLibrary: AskLibraryModel { get }
     func openAskLibrary(_ scope: AskLibraryModel.ScopeChoice?)
+    // MARK: - Personal data
+    var hiddenOnline: PersonalDataRules? { get }
+    func outgoingAnswer(_ answer: String) async -> String
     // MARK: - Windows
     var openSceneWindowAction: ((String) -> Void)? { get }
     func bringMainWindowForward(activate: () -> Void)
@@ -206,7 +209,8 @@ final class SpokenQuestionController {
             entryID: nil, hasTranscript: false,
             model: host?.resolvedLanguageModelChoice(for: .dictationCleanup) ?? .onDevice,
             remoteAllowed: host?.allowsRemoteAIServices ?? false,
-            servicesRevision: host?.aiServicesRevision ?? 0
+            servicesRevision: host?.aiServicesRevision ?? 0,
+            hidden: host?.hiddenOnline
         )
     }
 
@@ -349,7 +353,9 @@ final class SpokenQuestionController {
             looking?.cancel()
             replaces = found
             guard saidSo || !found else { return }
-            await host?.dictationController.insertAnswer(words)?.value
+            let outgoing = await self.outgoing(words, of: card)
+            guard isUp, self.card?.id == card.id else { return }
+            await host?.dictationController.insertAnswer(outgoing)?.value
         }
     }
 
@@ -372,8 +378,15 @@ final class SpokenQuestionController {
     }
 
     func copy() {
-        guard case .answered(let words)? = card?.ending else { return }
-        host?.copyDictationText(words)
+        guard let card, case .answered(let words)? = card.ending else { return }
+        Task { host?.copyDictationText(await outgoing(words, of: card)) }
+    }
+
+    /// What the library says leaves it with personal data hidden, when it is to be. An answer about the text another app has selected goes
+    /// back to that app as it came.
+    private func outgoing(_ words: String, of card: Card) async -> String {
+        guard card.selection == nil, let host else { return words }
+        return await host.outgoingAnswer(words)
     }
 
     func tryAgain() {

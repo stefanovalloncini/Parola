@@ -73,6 +73,7 @@ struct PersonalDataHiderTests {
             await copied { await model.copySavedTake(entry.id, to: $0) },
             await copied { _ = await model.copyExportToPasteboard(pasteboard: $0)?.value },
             await copied { await PersonalDataHider.copy(Self.transcript.summary?.page() ?? "", from: model, to: $0).value },
+            await model.outgoingAnswer("Tunde Oyelaran calls Giulia Ferri on 347 555 0123 about Falcon."),
         ]
         for text in texts {
             #expect(!text.isEmpty)

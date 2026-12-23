@@ -53,9 +53,7 @@ struct ReminderTask: Identifiable, Equatable {
 
 /// What adding tasks to Reminders reads of the app, each an existing member of `AppModel`.
 @MainActor
-protocol TaskRemindersHost: AnyObject {
-    var settings: UserSettings { get }
-    var peopleController: PeopleController { get }
+protocol TaskRemindersHost: PersonalDataSource {
     var meetingMeLabel: String { get }
     func libraryEntry(id: LibraryEntry.ID) -> LibraryEntry?
 }
@@ -89,6 +87,8 @@ final class TaskReminders {
         let place: Place
         var tasks: [ReminderTask]
         var access: ReminderAccess
+        /// Personal data is hidden in what is written, which the sheet says before Add.
+        var hides: Bool
         /// Empty until Parola may read them.
         var lists: [ReminderList] = []
         var listID: ReminderList.ID?
@@ -105,6 +105,8 @@ final class TaskReminders {
         let place: Place
         let count: Int
         let list: String
+        /// How much was hidden in them; nil when nothing was to be.
+        var hidden: PersonalDataCount?
     }
 
     var ask: Ask?
@@ -145,7 +147,7 @@ final class TaskReminders {
         ask = Ask(
             entryID: entryID,
             transcript: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: host.settings.showAITitles),
-            place: place, tasks: tasks, access: store.access()
+            place: place, tasks: tasks, access: store.access(), hides: PersonalDataHider(host).isOn
         )
         return read()
     }
@@ -189,7 +191,8 @@ final class TaskReminders {
         guard var ask else { return }
         ask.lists = lists
         if ask.list == nil { ask.listID = lists.first?.id }
-        for index in ask.tasks.indices where added.contains(ask.tasks[index].text) {
+        for index in ask.tasks.indices
+        where added.contains(ask.tasks[index].text) || added.contains(ReminderLink.digest(of: ask.tasks[index].text, entry: ask.entryID)) {
             ask.tasks[index].isAdded = true
             ask.tasks[index].isTicked = false
         }
@@ -223,11 +226,12 @@ final class TaskReminders {
             // The list picked is gone, and the one now shown wasn't picked.
             guard chosen == nil || chosen == self.ask?.listID else { return self.stop(.notAdded) }
             guard let ask = self.ask, let list = ask.list else { return self.stop(.noList) }
-            let reminders = ask.ticked.compactMap { Self.reminder(for: $0, in: ask) }
+            let (reminders, hidden) = await self.reminders(of: ask)
+            guard self.ask?.id == id else { return }
             guard !reminders.isEmpty else { return self.stop(nil) }
             do {
                 try await store.add(reminders, to: list.id)
-                self.finish(id, Outcome(entryID: entryID, place: ask.place, count: reminders.count, list: list.name))
+                self.finish(id, Outcome(entryID: entryID, place: ask.place, count: reminders.count, list: list.name, hidden: hidden))
             } catch {
                 ParolaLog.error(.export, "action items could not be added to Reminders", [.error: .error(error)])
                 if self.ask?.id == id { self.stop(.notAdded) }
@@ -253,11 +257,35 @@ final class TaskReminders {
         announce(Self.line(for: outcome))
     }
 
-    private nonisolated static func reminder(for task: ReminderTask, in ask: Ask) -> NewReminder? {
-        guard let link = ReminderLink.url(task: task.text, entry: ask.entryID) else { return nil }
+    /// The ticked tasks as they are written. Reminders syncs and shares its lists, so with hiding on the titles, the transcript's name in
+    /// the note and the task named in the link are hidden like any other text that leaves.
+    private func reminders(of ask: Ask) async -> (reminders: [NewReminder], hidden: PersonalDataCount?) {
+        let tasks = ask.ticked
+        guard let host, ask.hides || PersonalDataHider(host).isOn else {
+            return (tasks.compactMap { Self.reminder(for: $0, titled: $0.title, linked: $0.text, from: ask.transcript, in: ask) }, nil)
+        }
+        let items = tasks.map { ActionItem(assignee: $0.owner, task: $0.title) }
+        let content = PersonalDataContent(
+            transcript: Transcript(segments: [], language: "", modelName: "", actionItems: items), title: ask.transcript
+        )
+        let search = await PersonalDataHider(host).readyFinder.search(content)
+        let hidden = search.mask().hiding(content)
+        let titles = hidden.transcript.actionItems?.map(\.task) ?? []
+        let written = zip(tasks, titles).compactMap { task, title in
+            Self.reminder(
+                for: task, titled: title, linked: ReminderLink.digest(of: task.text, entry: ask.entryID), from: hidden.title ?? "", in: ask
+            )
+        }
+        return (written, search.count())
+    }
+
+    private nonisolated static func reminder(
+        for task: ReminderTask, titled title: String, linked name: String, from transcript: String, in ask: Ask
+    ) -> NewReminder? {
+        guard let link = ReminderLink.url(task: name, entry: ask.entryID) else { return nil }
         // Reminders doesn't show the link of a reminder another app made, so the note has one to click.
-        let note = [ask.transcript, ReminderLink.url(task: nil, entry: ask.entryID)?.absoluteString].compactMap { $0 }.joined(separator: "\n")
-        return NewReminder(title: task.title, note: note, link: link, day: task.day.map(day))
+        let note = [transcript, ReminderLink.url(task: nil, entry: ask.entryID)?.absoluteString].compactMap { $0 }.joined(separator: "\n")
+        return NewReminder(title: title, note: note, link: link, day: task.day.map(day))
     }
 
     private nonisolated static func day(_ date: Date) -> DateComponents {
@@ -274,7 +302,8 @@ final class TaskReminders {
     }
 
     nonisolated static func line(for outcome: Outcome, bundle: Bundle = .main) -> String {
-        String(localized: "\(outcome.count) tasks added to “\(outcome.list)”", bundle: bundle)
+        let added = String(localized: "\(outcome.count) tasks added to “\(outcome.list)”", bundle: bundle)
+        return outcome.hidden.map { added + ". " + PersonalDataText.hidden($0, bundle: bundle) } ?? added
     }
 
     nonisolated static func accessOffMessage(bundle: Bundle = .main) -> String {

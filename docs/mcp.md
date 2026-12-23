@@ -23,6 +23,9 @@ cd ParolaCore
 swift build          # .build/debug/parola, .build/debug/parola-mcp
 ```
 
+Connected programs read transcripts as they are. "Hide personal data" in
+Parola's settings doesn't apply to them or to the `parola` command.
+
 ## Setup
 
 Once a program is connected, ask it in plain words: "transcribe
