@@ -32,6 +32,7 @@ struct TakeOverview: View {
         .accessibilityRepresentation {
             let spoken = Self.spoken(elapsed: layout.elapsed, progress: progress, stage: model.takeTranscribeStage)
             Text(verbatim: spoken.value)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel(Text(verbatim: spoken.label))
                 .accessibilityValue(Text(verbatim: spoken.value))
         }
