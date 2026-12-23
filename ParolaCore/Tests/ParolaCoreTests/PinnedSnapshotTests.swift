@@ -512,6 +512,8 @@ struct PinnedSnapshotTests {
 final class HubStub: Sendable {
     enum Reply: Sendable {
         case respond(status: Int, body: Data, headers: [String: String])
+        /// Sends these bytes and then nothing more.
+        case stall(status: Int, body: Data, headers: [String: String])
         case hang
 
         static func ok(_ text: String, headers: [String: String] = [:]) -> Reply {
@@ -567,11 +569,20 @@ private final class HubStubProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        guard case .respond(let status, let body, let headers) = stub.reply(to: request) else { return }
+        switch stub.reply(to: request) {
+        case .hang: return
+        case .stall(let status, let body, let headers):
+            send(status, body, headers, from: url)
+        case .respond(let status, let body, let headers):
+            send(status, body, headers, from: url)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    private func send(_ status: Int, _ body: Data, _ headers: [String: String], from url: URL) {
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
-        client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}

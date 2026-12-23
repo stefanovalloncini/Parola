@@ -117,6 +117,13 @@ public struct VoiceStore: Sendable {
         }
     }
 
+    /// Gives back the space of a download the person gave up on, once it has let go of the folders.
+    public func discardUnfinishedDownload(_ pack: VoicePack) async throws {
+        try await gate.serialized(pack.id) {
+            for part in pack.parts { try HuggingFaceDownloader.discardUnfinished(at: contentURL(of: part)) }
+        }
+    }
+
     public func delete(_ pack: VoicePack) async throws {
         guard !pack.parts.isEmpty else { return }
         try await gate.serialized(pack.id) {
@@ -178,11 +185,12 @@ public struct VoiceStore: Sendable {
             .readAloud, "voice download failed for \(VoicePackToken(pack))",
             [.engine: .safe(pack.engine), .error: .error(error)]
         )
-        return .downloadFailed(pack: pack.id, reason: String(describing: error))
+        return .downloadFailed(pack: pack.id, reason: ModelDownloadFailure.reason(for: error))
     }
 
     private func checkSpace(for pack: VoicePack) throws {
-        let needed = pack.sizeBytes + Int64(Double(pack.sizeBytes) * Self.spaceMargin)
+        let held = min(pack.sizeBytes, Int64(sizeOnDisk(pack)))
+        let needed = pack.sizeBytes - held + Int64(Double(pack.sizeBytes) * Self.spaceMargin)
         guard let available = freeSpace(root), available < needed else { return }
         ParolaLog.notice(
             .readAloud, "voice download refused for lack of space: \(VoicePackToken(pack))",
@@ -268,7 +276,8 @@ public struct VoiceStore: Sendable {
 
     private func hasInstalled(_ part: VoiceDownloadPart) -> Bool {
         let content = contentURL(of: part)
-        guard HuggingFaceDownloader.installedRevision(at: content) == part.revision else { return false }
+        guard HuggingFaceDownloader.installedRevision(at: content) == part.revision,
+              HuggingFaceDownloader.holdsEveryFile(at: content) else { return false }
         return part.include.allSatisfy { Self.isPresent($0, under: content) }
     }
 

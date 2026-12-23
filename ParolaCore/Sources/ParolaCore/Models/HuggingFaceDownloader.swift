@@ -3,12 +3,16 @@ import Foundation
 
 /// Minimal HuggingFace snapshot downloader for non-WhisperKit engines.
 /// Fetches the file tree for a public repo, downloads each file with a per-file
-/// progress aggregate, and writes to `destination/<filename>`. Cancellation tears down
-/// the current request; partial state lives in a `.parola-download.json` sidecar so
-/// the next attempt can resume.
+/// progress aggregate, and writes to `destination/<filename>`. Until every file has landed a
+/// `.parola-download.json` sidecar says which ones have, and `.parola-parts` holds the one under
+/// way, so the next attempt goes on from there. A file already in place that matches the listing
+/// is kept, which makes a download over a damaged or older install fetch only what differs.
 package enum HuggingFaceDownloader {
     package static let sidecarFilename = ".parola-download.json"
     static let revisionFilename = ".parola-revision"
+    /// The files a finished download left, with their sizes, so one that goes missing later is noticed.
+    static let manifestFilename = ".parola-files.json"
+    static let partsDirectoryName = ".parola-parts"
 
     /// `include` keeps the files it names, relative to `subpath`: a folder when an entry ends in "/", else one file.
     package static func snapshot(
@@ -23,7 +27,7 @@ package enum HuggingFaceDownloader {
         var files = try await listFiles(repo: repo, path: subpath, revision: revision, urlSession: urlSession)
         if let include {
             let named = try included(
-                files.map { ListedFile(path: $0.relativeName, relativeName: $0.relativeName, size: $0.size, expectedSHA256: nil) },
+                files.map { ListedFile(path: $0.relativeName, relativeName: $0.relativeName, size: $0.size, expectedSHA256: nil, blobID: nil) },
                 by: include, repo: repo, revision: revision
             )
             let kept = Set(named.map(\.relativeName))
@@ -45,7 +49,7 @@ package enum HuggingFaceDownloader {
             urlSession: urlSession,
             progress: progress
         )
-        try? FileManager.default.removeItem(at: sidecarURL)
+        try finish(at: destination)
     }
 
     /// Downloads the files of `repo` at commit `revision` that `include` names (a subtree when an entry ends in "/", else one file) to their repo paths under `destination`, then marks it with the revision.
@@ -70,9 +74,10 @@ package enum HuggingFaceDownloader {
         do {
             try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
             let sidecarURL = destination.appendingPathComponent(sidecarFilename)
-            let sidecar = resumableSidecar(at: sidecarURL, in: destination, repo: repo, revision: revision)
-            try sidecar.write(to: sidecarURL)
+            var sidecar = resumableSidecar(at: sidecarURL, in: destination, repo: repo, revision: revision)
             let markerURL = destination.appendingPathComponent(revisionFilename)
+            if FileManager.default.fileExists(atPath: markerURL.path) { sidecar.repairs = true }
+            try sidecar.write(to: sidecarURL)
             if FileManager.default.fileExists(atPath: markerURL.path) {
                 try FileManager.default.removeItem(at: markerURL)
             }
@@ -87,7 +92,7 @@ package enum HuggingFaceDownloader {
                 progress: progress
             )
             try Data(revision.utf8).write(to: markerURL, options: .atomic)
-            try? FileManager.default.removeItem(at: sidecarURL)
+            try finish(at: destination)
             progress?(1.0)
         } catch let error where isCancellation(error) {
             throw CancellationError()
@@ -103,6 +108,52 @@ package enum HuggingFaceDownloader {
               !revision.isEmpty
         else { return nil }
         return revision
+    }
+
+    /// Every file is in place: the sidecar becomes the list a later look at the folder is held against, and what only the
+    /// earlier list named goes.
+    private static func finish(at destination: URL) throws {
+        let fm = FileManager.default
+        let sidecarURL = destination.appendingPathComponent(sidecarFilename)
+        let manifestURL = destination.appendingPathComponent(manifestFilename)
+        let landed = try DownloadSidecar.read(at: sidecarURL).files
+        if let earlier = try? DownloadSidecar.read(at: manifestURL) {
+            for name in earlier.files.keys where landed[name] == nil && isPlainRepoPath(name) {
+                try? fm.removeItem(at: destination.appendingPathComponent(name))
+            }
+            try fm.removeItem(at: manifestURL)
+        }
+        try fm.moveItem(at: sidecarURL, to: manifestURL)
+        try? fm.removeItem(at: destination.appendingPathComponent(partsDirectoryName))
+    }
+
+    /// False when a file the finished download left is gone or shorter than it was. A folder from before the list was kept passes.
+    package static func holdsEveryFile(at destination: URL) -> Bool {
+        guard let manifest = try? DownloadSidecar.read(at: destination.appendingPathComponent(manifestFilename)) else { return true }
+        return manifest.files.allSatisfy { name, record in
+            fileSize(at: destination.appendingPathComponent(name)).map { $0 >= record.size } ?? false
+        }
+    }
+
+    /// Whether a file that was under way when its download stopped has bytes here.
+    package static func holdsParts(at destination: URL) -> Bool {
+        let parts = destination.appendingPathComponent(partsDirectoryName, isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: parts.path)) ?? []
+        return names.contains { (fileSize(at: parts.appendingPathComponent($0)) ?? 0) > 0 }
+    }
+
+    /// Marks a finished folder as unproven: its next download checks every file against the listing and fetches the ones that fail.
+    package static func markForRepair(at destination: URL, repo: String, revision: String) throws {
+        try DownloadSidecar(repo: repo, revision: revision, files: [:], repairs: true)
+            .write(to: destination.appendingPathComponent(sidecarFilename))
+    }
+
+    /// Removes what a download given up on had fetched. A repair's folder stays: most of it was the person's before.
+    package static func discardUnfinished(at destination: URL) throws {
+        let fm = FileManager.default
+        guard let sidecar = try? DownloadSidecar.read(at: destination.appendingPathComponent(sidecarFilename)) else { return }
+        let gone = sidecar.repairs == true ? destination.appendingPathComponent(partsDirectoryName) : destination
+        if fm.fileExists(atPath: gone.path) { try fm.removeItem(at: gone) }
     }
 
     /// A sidecar left by another revision is dropped with the files it recorded, so a pin bump never resumes into a mixed install.
@@ -132,6 +183,7 @@ package enum HuggingFaceDownloader {
     ) async throws {
         var sidecar = sidecar
         let sidecarURL = destination.appendingPathComponent(sidecarFilename)
+        try sidecar.write(to: sidecarURL)
         let totalBytes = files.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
         var downloadedBytes = files.reduce(Int64(0)) { acc, entry in
             sidecar.files[entry.relativeName]?.complete == true ? acc + (entry.size ?? 0) : acc
@@ -140,99 +192,28 @@ package enum HuggingFaceDownloader {
             progress?(min(1.0, Double(downloadedBytes) / Double(totalBytes)))
         }
 
+        let parts = destination.appendingPathComponent(partsDirectoryName, isDirectory: true)
         for entry in files {
             try Task.checkCancellation()
 
             let localURL = destination.appendingPathComponent(entry.relativeName)
-            if let record = sidecar.files[entry.relativeName],
-               record.complete,
-               FileManager.default.fileExists(atPath: localURL.path) {
-                continue
+            if let record = sidecar.files[entry.relativeName], record.complete {
+                if let size = fileSize(at: localURL), size >= record.size { continue }
+                sidecar.files[entry.relativeName] = nil
+                downloadedBytes -= entry.size ?? 0
             }
-
-            try FileManager.default.createDirectory(
-                at: localURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-
-            let baseDone = downloadedBytes
-            let fileURL = try resolveURL(repo: repo, path: entry.path, revision: revision)
-            let (tmp, response): (URL, URLResponse)
-            do {
-                (tmp, response) = try await fetchFile(
-                    at: fileURL, resuming: sidecar.files[entry.relativeName]?.resumeData, urlSession: urlSession
-                ) { written in
+            if try !isWhole(localURL, as: entry) {
+                try await fetch(
+                    entry, repo: repo, revision: revision, to: localURL, through: parts, urlSession: urlSession
+                ) { [downloadedBytes] written in
                     guard totalBytes > 0 else { return }
-                    progress?(min(1.0, Double(baseDone + written) / Double(totalBytes)))
+                    progress?(min(1.0, Double(downloadedBytes + written) / Double(totalBytes)))
                 }
-            } catch let error where isCancellation(error) {
-                try? sidecar.write(to: sidecarURL)
-                throw CancellationError()
-            } catch {
-                sidecar.files[entry.relativeName] = (error as? URLError)?.downloadTaskResumeData.map {
-                    .init(size: entry.size ?? 0, sha256: entry.expectedSHA256, complete: false, resumeData: $0)
-                }
-                try? sidecar.write(to: sidecarURL)
-                throw error
             }
-            let httpStatus = (response as? HTTPURLResponse)?.statusCode
-            guard let httpStatus, (200..<300).contains(httpStatus) else {
-                try? FileManager.default.removeItem(at: tmp)
-                ParolaLog.error(
-                    .models,
-                    "file download returned HTTP \(httpStatus ?? -1)",
-                    [.count: .int(sidecar.files.values.filter(\.complete).count)]
-                )
-                throw ParolaError.modelDownloadFailed(
-                    repo,
-                    underlying: "HTTP \(httpStatus ?? -1) for \(entry.path)"
-                )
-            }
-            defer { try? FileManager.default.removeItem(at: tmp) }
 
-            if let expected = entry.expectedSHA256 {
-                let actual = try sha256Hex(of: tmp)
-                if actual.caseInsensitiveCompare(expected) != .orderedSame {
-                    ParolaLog.fault(
-                        .models,
-                        "checksum mismatch, file discarded",
-                        [.bytes: .bytes(fileSize(at: tmp))]
-                    )
-                    try? FileManager.default.removeItem(at: localURL)
-                    sidecar.files[entry.relativeName] = nil
-                    try? sidecar.write(to: sidecarURL)
-                    throw ParolaError.modelChecksumMismatch(
-                        file: entry.relativeName,
-                        expected: expected,
-                        got: actual
-                    )
-                }
-            } else if let expected = entry.size {
-                // Non-LFS files carry no checksum, so a truncated download would otherwise be
-                // recorded complete. Reject a short file and keep the sidecar so it re-fetches.
-                let actual = (try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? Int64) ?? -1
-                if actual != expected {
-                    ParolaLog.error(.models, "short file rejected", [.bytes: .bytes(actual)])
-                    try? FileManager.default.removeItem(at: localURL)
-                    sidecar.files[entry.relativeName] = nil
-                    try? sidecar.write(to: sidecarURL)
-                    throw ParolaError.modelDownloadFailed(
-                        repo,
-                        underlying: "Short file \(entry.relativeName): \(actual)/\(expected) bytes"
-                    )
-                }
-            }
-            try Self.install(from: tmp, to: localURL)
-
-            let size = entry.size
-                ?? (try? FileManager.default.attributesOfItem(atPath: localURL.path)[.size] as? Int64)
-                ?? 0
+            let size = entry.size ?? fileSize(at: localURL) ?? 0
             downloadedBytes += size
-            sidecar.files[entry.relativeName] = .init(
-                size: size,
-                sha256: entry.expectedSHA256,
-                complete: true
-            )
+            sidecar.files[entry.relativeName] = .init(size: size, sha256: entry.expectedSHA256, complete: true)
             try sidecar.write(to: sidecarURL)
 
             if totalBytes > 0 {
@@ -241,35 +222,103 @@ package enum HuggingFaceDownloader {
         }
     }
 
-    /// A lost connection goes on from the bytes already here; a place the server turns down starts the file again.
-    static func fetchFile(
-        at url: URL,
-        resuming saved: Data?,
-        urlSession: URLSession,
-        onWritten: @escaping @Sendable (Int64) -> Void
-    ) async throws -> (URL, URLResponse) {
-        var place = saved.flatMap { isResumeData($0) ? $0 : nil }
-        var triesLeft = 3
+    /// Fetches one file through its part, checks it and moves it into place. Nothing that fails the check is ever put there.
+    private static func fetch(
+        _ entry: ListedFile, repo: String, revision: String, to localURL: URL, through parts: URL,
+        urlSession: URLSession, onWritten: @escaping @Sendable (Int64) -> Void
+    ) async throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: localURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: parts, withIntermediateDirectories: true)
+        let part = parts.appendingPathComponent(partName(of: entry, revision: revision))
+        let url = try resolveURL(repo: repo, path: entry.path, revision: revision)
+        var wentOn = (fileSize(at: part) ?? 0) > 0
         while true {
+            let status: Int
             do {
-                let (file, response) = try await CountedDownload.run(
-                    URLRequest(url: url), resuming: place, session: urlSession, onWritten: onWritten
-                )
-                let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-                if place == nil || (200..<300).contains(status) { return (file, response) }
-                try? FileManager.default.removeItem(at: file)
-                place = nil
-            } catch let error as URLError where error.code == .networkConnectionLost && triesLeft > 0 {
-                guard let next = error.downloadTaskResumeData else { throw error }
-                place = next
-                triesLeft -= 1
+                status = try await fetchFile(at: url, into: part, size: entry.size, urlSession: urlSession, onWritten: onWritten)
+            } catch {
+                // What a full disk has room for again is better given back than kept half done.
+                if ModelDownloadFailure.isDiskFull(error) { try? fm.removeItem(at: parts) }
+                throw error
             }
+            guard (200..<300).contains(status) else {
+                ParolaLog.error(.models, "file download returned HTTP \(status)")
+                throw ParolaError.modelDownloadFailed(repo, underlying: "HTTP \(status) for \(entry.path)")
+            }
+            guard let got = try mismatch(of: part, with: entry) else { break }
+            ParolaLog.fault(.models, "checksum mismatch, file discarded", [.bytes: .bytes(fileSize(at: part) ?? 0)])
+            try? fm.removeItem(at: part)
+            // Bytes from two tries may not belong together, so the file gets one try from its start.
+            guard wentOn else {
+                try? fm.removeItem(at: localURL)
+                throw ParolaError.modelChecksumMismatch(file: entry.relativeName, expected: entry.expectedSHA256 ?? "", got: got)
+            }
+            wentOn = false
         }
+        if let expected = entry.size, let size = fileSize(at: part), size != expected {
+            ParolaLog.error(.models, "short file rejected", [.bytes: .bytes(size)])
+            try? fm.removeItem(at: part)
+            try? fm.removeItem(at: localURL)
+            throw ParolaError.modelDownloadFailed(repo, underlying: "Short file \(entry.relativeName): \(size)/\(expected) bytes")
+        }
+        try install(from: part, to: localURL)
     }
 
-    /// URLSession raises an exception, not an error, on resume data that isn't a property list.
-    private static func isResumeData(_ data: Data) -> Bool {
-        (try? PropertyListSerialization.propertyList(from: data, format: nil)) is [String: Any]
+    /// The part's checksum when the listing names another; nil when they agree or the listing names none.
+    private static func mismatch(of part: URL, with entry: ListedFile) throws -> String? {
+        guard let expected = entry.expectedSHA256 else { return nil }
+        let got = try sha256Hex(of: part)
+        return got.caseInsensitiveCompare(expected) == .orderedSame ? nil : got
+    }
+
+    /// Whether the file in place is the listed one, so it needn't come down again. One that isn't goes at once.
+    private static func isWhole(_ file: URL, as entry: ListedFile) throws -> Bool {
+        guard let size = fileSize(at: file) else { return false }
+        if size == entry.size {
+            if let expected = entry.expectedSHA256 {
+                if try sha256Hex(of: file).caseInsensitiveCompare(expected) == .orderedSame { return true }
+            } else if let expected = entry.blobID, let data = try? Data(contentsOf: file), gitBlobID(of: data) == expected {
+                return true
+            }
+        }
+        try? FileManager.default.removeItem(at: file)
+        return false
+    }
+
+    /// Named for the exact file, so a part never goes on as another revision's.
+    private static func partName(of entry: ListedFile, revision: String) -> String {
+        hex(SHA256.hash(data: Data("\(revision)/\(entry.path)/\(entry.expectedSHA256 ?? entry.blobID ?? "")".utf8)))
+    }
+
+    /// A lost connection goes on at once while bytes keep coming; one that brings none is tried three times.
+    static func fetchFile(
+        at url: URL, into part: URL, size: Int64?, urlSession: URLSession, onWritten: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int {
+        var triesLeft = 3
+        while true {
+            let before = fileSize(at: part) ?? 0
+            if let size, size > 0, before == size { return 200 }
+            if let size, before > size { try? FileManager.default.removeItem(at: part) }
+            var lost: URLError?
+            do {
+                let status = try await PartDownload.run(url, into: part, session: urlSession, onWritten: onWritten)
+                if status == 416 {
+                    try? FileManager.default.removeItem(at: part)
+                } else if !(200..<300).contains(status) || size == nil || (fileSize(at: part) ?? 0) >= size ?? 0 {
+                    return status
+                }
+            } catch let error as URLError where error.code == .networkConnectionLost || error.code == .timedOut {
+                lost = error
+            }
+            let gained = (fileSize(at: part) ?? 0) > before
+            if lost?.code == .timedOut, !gained, let lost { throw lost }
+            triesLeft = gained ? 3 : triesLeft - 1
+            guard triesLeft > 0 else {
+                if let lost { throw lost }
+                return 200
+            }
+        }
     }
 
     private static func included(
@@ -301,8 +350,17 @@ package enum HuggingFaceDownloader {
         revision.count == 40 && revision.allSatisfy { $0.isASCII && $0.isHexDigit }
     }
 
-    private static func fileSize(at url: URL) -> Int64 {
-        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
+    private static func fileSize(at url: URL) -> Int64? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int64
+    }
+
+    /// The name git gives a file's contents, which the listing carries for the small files that have no checksum.
+    static func gitBlobID(of data: Data) -> String {
+        hex(Insecure.SHA1.hash(data: Data("blob \(data.count)\0".utf8) + data))
+    }
+
+    private static func hex(_ digest: some Sequence<UInt8>) -> String {
+        digest.map { String(format: "%02x", $0) }.joined()
     }
 
     private struct LFSMeta: Decodable {
@@ -313,6 +371,7 @@ package enum HuggingFaceDownloader {
         let type: String
         let path: String
         let size: Int64?
+        let oid: String?
         let lfs: LFSMeta?
     }
 
@@ -321,6 +380,8 @@ package enum HuggingFaceDownloader {
         let relativeName: String
         let size: Int64?
         let expectedSHA256: String?
+        /// Git's name for the contents, for a file the listing gives no checksum.
+        let blobID: String?
     }
 
     private static func listFiles(
@@ -363,7 +424,8 @@ package enum HuggingFaceDownloader {
                     path: entry.path,
                     relativeName: entry.path.deletingPathPrefix(basePath.isEmpty ? "" : basePath + "/"),
                     size: entry.size,
-                    expectedSHA256: entry.lfs.flatMap(extractSHA256)
+                    expectedSHA256: entry.lfs.flatMap(extractSHA256),
+                    blobID: entry.lfs == nil ? entry.oid : nil
                 )
             }
     }
@@ -441,7 +503,7 @@ package enum HuggingFaceDownloader {
             }
             if !more { break }
         }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return hex(hasher.finalize())
     }
 }
 
@@ -450,25 +512,25 @@ package struct DownloadSidecar: Codable, Equatable, Sendable {
         package var size: Int64
         package var sha256: String?
         package var complete: Bool
-        /// Where a file that broke off can go on from.
-        package var resumeData: Data?
 
-        package init(size: Int64, sha256: String?, complete: Bool, resumeData: Data? = nil) {
+        package init(size: Int64, sha256: String?, complete: Bool) {
             self.size = size
             self.sha256 = sha256
             self.complete = complete
-            self.resumeData = resumeData
         }
     }
 
     package var repo: String
     package var revision: String
     package var files: [String: FileRecord]
+    /// The folder held a finished install before, damaged or of an earlier revision, so giving up leaves it there.
+    package var repairs: Bool?
 
-    package init(repo: String, revision: String, files: [String: FileRecord]) {
+    package init(repo: String, revision: String, files: [String: FileRecord], repairs: Bool? = nil) {
         self.repo = repo
         self.revision = revision
         self.files = files
+        self.repairs = repairs
     }
 
     package static func read(at url: URL) throws -> DownloadSidecar {

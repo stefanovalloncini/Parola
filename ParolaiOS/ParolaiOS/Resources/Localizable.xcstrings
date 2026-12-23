@@ -15917,31 +15917,31 @@
         }
       }
     },
-    "Parola couldn't download %@ because the device is full. Free up some space, then try again. The download picks up where it stopped.": {
+    "Parola couldn't download %@ because the device is full. Free up some space, then try again.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola konnte %@ nicht herunterladen, da das Gerät voll ist. Speicherplatz freigeben, dann erneut versuchen. Der Download setzt dort fort, wo er aufgehört hat."
+            "value": "Parola konnte %@ nicht herunterladen, da das Gerät voll ist. Speicherplatz freigeben, dann erneut versuchen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no ha podido descargar %@ porque el dispositivo está lleno. Libera espacio y vuelve a intentarlo. La descarga continúa donde se quedó."
+            "value": "Parola no ha podido descargar %@ porque el dispositivo está lleno. Libera espacio y vuelve a intentarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola n'a pas pu télécharger %@, car l'appareil est plein. Libérez de l'espace, puis réessayez. Le téléchargement reprend là où il s'est arrêté."
+            "value": "Parola n'a pas pu télécharger %@, car l'appareil est plein. Libérez de l'espace, puis réessayez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola non è riuscita a scaricare %@ perché il dispositivo è pieno. Libera spazio, poi riprova. Il download riprende da dove si era fermato."
+            "value": "Parola non è riuscita a scaricare %@ perché il dispositivo è pieno. Libera spazio, poi riprova."
           }
         }
       }
