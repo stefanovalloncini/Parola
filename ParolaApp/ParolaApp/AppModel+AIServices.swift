@@ -385,11 +385,18 @@ extension AppModel {
     /// The one place a call site gets a language model: the selection, the managed policy and the
     /// key store are applied here and nowhere else. The AI job registry counts each of its calls.
     func makeLanguageModel(for task: LanguageModelTask, instructions: String?) async throws -> any LanguageModel {
+        try await makeLanguageModel(for: task, instructions: instructions, about: nil)
+    }
+
+    /// `transcript` is the one the job is about: it goes to an online service in parts, and one part can say who another part names.
+    func makeLanguageModel(
+        for task: LanguageModelTask, instructions: String?, about transcript: Transcript?
+    ) async throws -> any LanguageModel {
         let choice = resolvedLanguageModelChoice(for: task)
         if choice == .onDevice, languageModelSelection[task] != .onDevice {
             ParolaLog.notice(.ai, "\(task) answers on device: its service is gone, refused by policy or waiting for the remote AI notice")
         }
-        return aiJobs.counted(try await makeLanguageModel(choice: choice, task: task, instructions: instructions))
+        return aiJobs.counted(try await makeLanguageModel(choice: choice, task: task, instructions: instructions, about: transcript))
     }
 
     /// Builds one given choice — what Test uses, with the typed key it hasn't saved yet.
@@ -397,7 +404,8 @@ extension AppModel {
         choice: LanguageModelProviderChoice,
         task: LanguageModelTask,
         instructions: String?,
-        keyStore: (any APIKeyStore)? = nil
+        keyStore: (any APIKeyStore)? = nil,
+        about transcript: Transcript? = nil
     ) async throws -> any LanguageModel {
         if case .localModel(let id) = choice {
             return try localModels.languageModel(id: id, instructions: instructions ?? LanguageModelFactory.defaultInstructions)
@@ -405,7 +413,7 @@ extension AppModel {
         var selection = LanguageModelSelection()
         selection[task] = choice
         // Chat hands its transcript over in the instructions, so they are hidden like any other text.
-        let exchange = choice.isRemote ? PersonalDataHider(self).onlineExchange() : nil
+        let exchange = choice.isRemote ? await PersonalDataHider(self).onlineExchange(about: transcript) : nil
         let model = try await LanguageModelFactory.make(
             for: task,
             selection: selection,
@@ -476,7 +484,7 @@ extension AppModel {
             features: features,
             makeModel: { [weak self] instructions in
                 guard let self else { throw CancellationError() }
-                return try await self.makeLanguageModel(for: .chat, instructions: instructions)
+                return try await self.makeLanguageModel(for: .chat, instructions: instructions, about: transcript)
             }
         )
     }
@@ -531,11 +539,13 @@ extension AppModel {
 
     /// The summariser for the current selection, or nil when summaries stay on device and the
     /// service's own on-device path (structured output included) should run.
-    func summaryModelMaker(for task: LanguageModelTask = .summary) -> (@Sendable (String?) async throws -> any LanguageModel)? {
+    func summaryModelMaker(
+        for task: LanguageModelTask = .summary
+    ) -> (@Sendable (String?, _ about: Transcript) async throws -> any LanguageModel)? {
         guard resolvedLanguageModelChoice(for: task) != .onDevice else { return nil }
-        return { [weak self] instructions in
+        return { [weak self] instructions, transcript in
             guard let self else { throw CancellationError() }
-            return try await self.makeLanguageModel(for: task, instructions: instructions)
+            return try await self.makeLanguageModel(for: task, instructions: instructions, about: transcript)
         }
     }
 }

@@ -98,7 +98,9 @@ extension AppModel {
         guard !flags.isEmpty else { return }
         let chapters = session.map { $0.transcript?.chapters ?? [] } ?? smartChapters
         let segments = session.map { $0.transcript?.segments ?? [] } ?? transcript?.segments ?? []
-        PersonalDataHider.copy(FlagTimestamps.text(for: flags, chapters: chapters, segments: segments), from: self, to: pasteboard)
+        PersonalDataHider.copy(
+            FlagTimestamps.text(for: flags, chapters: chapters, segments: segments), of: session.map(\.transcript) ?? transcript, from: self, to: pasteboard
+        )
     }
 
     // MARK: - Times

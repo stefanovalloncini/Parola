@@ -21403,31 +21403,31 @@
         }
       }
     },
-    "Also in Copy, Share, Print and Send To. Names and addresses can be missed.": {
+    "Also in Copy, Share, Print and Send To. Names, addresses and numbers can be missed. Look it over before you send it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auch beim Kopieren, Teilen, Drucken und Senden. Namen und Anschriften können übersehen werden."
+            "value": "Auch beim Kopieren, Teilen, Drucken und Senden. Namen, Anschriften und Nummern können übersehen werden. Sieh es durch, bevor du es sendest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "También al copiar, compartir, imprimir y enviar. Se puede escapar algún nombre o dirección."
+            "value": "También al copiar, compartir, imprimir y enviar. Se pueden escapar nombres, direcciones y números. Revísalo antes de enviarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aussi pour copier, partager, imprimer et envoyer. Des noms et des adresses peuvent échapper."
+            "value": "Aussi pour copier, partager, imprimer et envoyer. Des noms, des adresses et des numéros peuvent échapper. Relisez avant d'envoyer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anche in Copia, Condividi, Stampa e Invia a. Qualche nome o indirizzo può sfuggire."
+            "value": "Anche in Copia, Condividi, Stampa e Invia a. Nomi, indirizzi e numeri possono sfuggire. Rileggi prima di inviare."
           }
         }
       }
@@ -43085,31 +43085,31 @@
         }
       }
     },
-    "Names, numbers and addresses are hidden in the reminders. You can change that in Settings › Export Presets.": {
+    "Names, addresses and numbers can be missed. Look it over before you send it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Namen, Nummern und Adressen werden in den Erinnerungen verborgen. Das änderst du unter Einstellungen › Exportvorgaben."
+            "value": "Namen, Anschriften und Nummern können übersehen werden. Sieh es durch, bevor du es sendest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En los recordatorios se ocultan nombres, números y direcciones. Puedes cambiarlo en Ajustes › Preajustes de exportación."
+            "value": "Se pueden escapar nombres, direcciones y números. Revísalo antes de enviarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les noms, les numéros et les adresses sont masqués dans les rappels. Vous pouvez changer cela dans Réglages › Préréglages d'exportation."
+            "value": "Des noms, des adresses et des numéros peuvent échapper. Relisez avant d'envoyer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nei promemoria nomi, numeri e indirizzi vengono nascosti. Puoi cambiarlo in Impostazioni › Preset di esportazione."
+            "value": "Nomi, indirizzi e numeri possono sfuggire. Rileggi prima di inviare."
           }
         }
       }
@@ -48150,35 +48150,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nome già usato"
-          }
-        }
-      }
-    },
-    "Names and street addresses can be missed. Read the text before you pass it on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Namen und Anschriften können übersehen werden. Lies den Text, bevor du ihn weitergibst."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se puede escapar algún nombre o dirección. Lee el texto antes de pasarlo."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Des noms et des adresses peuvent échapper. Relisez le texte avant de le transmettre."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualche nome o indirizzo può sfuggire. Rileggi il testo prima di passarlo ad altri."
           }
         }
       }
@@ -59670,6 +59641,64 @@
         }
       }
     },
+    "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Some can be missed. The audio of a file transcribed online goes out as it is, with every voice; your vocabulary stays here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzt Namen, Nummern und Adressen, bevor der Text hinausgeht, und setzt sie auf diesem Mac wieder in die Antwort ein. Etwas davon kann übersehen werden. Die Audiodaten einer Datei, die online transkribiert wird, gehen mit allen Stimmen hinaus, wie sie sind; dein Vokabular bleibt hier."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Algo se puede escapar. El audio de un archivo transcrito en línea sale tal cual, con todas las voces; tu vocabulario se queda aquí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Certains peuvent échapper. L'audio d'un fichier transcrit en ligne part tel quel, avec toutes les voix ; votre vocabulaire reste ici."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisce nomi, numeri e indirizzi prima che il testo esca, e li rimette nella risposta su questo Mac. Qualcosa può sfuggire. L'audio di un file trascritto online esce così com'è, con tutte le voci; il tuo vocabolario resta qui."
+          }
+        }
+      }
+    },
+    "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Some can be missed. The audio of a file transcribed online goes out as it is, with every voice; your vocabulary stays here. Choose what to hide in Export Presets.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzt Namen, Nummern und Adressen, bevor der Text hinausgeht, und setzt sie auf diesem Mac wieder in die Antwort ein. Etwas davon kann übersehen werden. Die Audiodaten einer Datei, die online transkribiert wird, gehen mit allen Stimmen hinaus, wie sie sind; dein Vokabular bleibt hier. Was verborgen wird, wählst du unter „Exportvorgaben“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Algo se puede escapar. El audio de un archivo transcrito en línea sale tal cual, con todas las voces; tu vocabulario se queda aquí. Elige qué ocultar en «Preajustes de exportación»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Certains peuvent échapper. L'audio d'un fichier transcrit en ligne part tel quel, avec toutes les voix ; votre vocabulaire reste ici. Choisissez ce qu'il faut masquer dans « Préréglages d'exportation »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisce nomi, numeri e indirizzi prima che il testo esca, e li rimette nella risposta su questo Mac. Qualcosa può sfuggire. L'audio di un file trascritto online esce così com'è, con tutte le voci; il tuo vocabolario resta qui. Scegli cosa nascondere in «Preset di esportazione»."
+          }
+        }
+      }
+    },
     "Replaces names, phone numbers and the like in exports, Copy, Share, Print, Reminders and Send To. Your library keeps every word.": {
       "extractionState": "manual",
       "localizations": {
@@ -59695,64 +59724,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sostituisce nomi, numeri di telefono e simili quando esporti, copi, condividi, stampi o invii, e in Promemoria. La libreria tiene ogni parola."
-          }
-        }
-      }
-    },
-    "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Names and addresses can be missed. Choose what to hide in Export Presets.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ersetzt Namen, Nummern und Adressen, bevor der Text hinausgeht, und setzt sie auf diesem Mac wieder in die Antwort ein. Namen und Anschriften können übersehen werden. Was verborgen wird, wählst du unter „Exportvorgaben“."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Se puede escapar algún nombre o dirección. Elige qué ocultar en «Preajustes de exportación»."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Des noms et des adresses peuvent échapper. Choisissez ce qu'il faut masquer dans « Préréglages d'exportation »."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sostituisce nomi, numeri e indirizzi prima che il testo esca, e li rimette nella risposta su questo Mac. Qualche nome o indirizzo può sfuggire. Scegli cosa nascondere in «Preset di esportazione»."
-          }
-        }
-      }
-    },
-    "Replaces names, numbers and addresses before the text goes out, and puts them back in the answer on this Mac. Names and addresses can be missed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ersetzt Namen, Nummern und Adressen, bevor der Text hinausgeht, und setzt sie auf diesem Mac wieder in die Antwort ein. Namen und Anschriften können übersehen werden."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Se puede escapar algún nombre o dirección."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remplace les noms, les numéros et les adresses avant l'envoi du texte, puis les remet dans la réponse sur ce Mac. Des noms et des adresses peuvent échapper."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sostituisce nomi, numeri e indirizzi prima che il testo esca, e li rimette nella risposta su questo Mac. Qualche nome o indirizzo può sfuggire."
           }
         }
       }
@@ -69374,31 +69345,31 @@
         }
       }
     },
-    "This Mac can't look up names in this language, so more can be missed. Read the text before you pass it on.": {
+    "This Mac can't look up names in this language, so more can be missed. Look it over before you send it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Mac kann in dieser Sprache keine Namen nachschlagen, es kann also mehr übersehen werden. Lies den Text, bevor du ihn weitergibst."
+            "value": "Dieser Mac kann in dieser Sprache keine Namen nachschlagen, es kann also mehr übersehen werden. Sieh es durch, bevor du es sendest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este Mac no puede buscar nombres en este idioma, así que se pueden escapar más. Lee el texto antes de pasarlo."
+            "value": "Este Mac no puede buscar nombres en este idioma, así que se pueden escapar más. Revísalo antes de enviarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce Mac ne peut pas rechercher les noms dans cette langue : davantage peuvent échapper. Relisez le texte avant de le transmettre."
+            "value": "Ce Mac ne peut pas rechercher les noms dans cette langue : davantage peuvent échapper. Relisez avant d'envoyer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo Mac non può cercare i nomi in questa lingua, quindi ne possono sfuggire di più. Rileggi il testo prima di passarlo ad altri."
+            "value": "Questo Mac non può cercare i nomi in questa lingua, quindi ne possono sfuggire di più. Rileggi prima di inviare."
           }
         }
       }
@@ -85477,6 +85448,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voci"
+          }
+        }
+      }
+    },
+    "Personal data is hidden in the reminders, as set in Settings › Export Presets. Names, addresses and numbers can be missed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In den Erinnerungen werden persönliche Daten verborgen, wie unter Einstellungen › Exportvorgaben festgelegt. Namen, Anschriften und Nummern können übersehen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En los recordatorios se ocultan los datos personales, según Ajustes › Preajustes de exportación. Se pueden escapar nombres, direcciones y números."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les données personnelles sont masquées dans les rappels, selon Réglages › Préréglages d'exportation. Des noms, des adresses et des numéros peuvent échapper."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nei promemoria i dati personali vengono nascosti, come scelto in Impostazioni › Preset di esportazione. Nomi, indirizzi e numeri possono sfuggire."
           }
         }
       }
@@ -101765,6 +101765,35 @@
         }
       }
     },
+    "It reads them as they are: personal data isn't hidden from it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es liest sie, wie sie sind: Persönliche Daten werden dort nicht verborgen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las lee tal como están: ahí no se ocultan los datos personales."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il les lit telles quelles : les données personnelles n'y sont pas masquées."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le legge così come sono: lì i dati personali non vengono nascosti."
+          }
+        }
+      }
+    },
     "It runs in Activity, with %@ and your current Settings. The transcript is replaced, and its summary, chapters, action items, favorites, segment notes, translation, chat and speaker assignments are removed.": {
       "extractionState": "manual",
       "localizations": {
@@ -111868,6 +111897,35 @@
         }
       }
     },
+    "Clears the saved settings on this pane. Personal data is no longer hidden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löscht die gesicherten Einstellungen dieses Bereichs. Persönliche Daten werden dann nicht mehr verborgen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borra los ajustes guardados de este panel. Los datos personales dejarán de ocultarse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efface les réglages enregistrés de cette sous-fenêtre. Les données personnelles ne seront plus masquées."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella le impostazioni salvate in questo pannello. I dati personali non verranno più nascosti."
+          }
+        }
+      }
+    },
     "Click a mouse button…": {
       "extractionState": "manual",
       "localizations": {
@@ -117024,31 +117082,31 @@
         }
       }
     },
-    "Parola looks on this Mac only. Names and street addresses can be missed, so read the text before you pass it on. Words you select and copy yourself, audio, videos, Parola documents, the command line tool and connected programs aren't covered.": {
+    "Parola looks on this Mac only. Names, addresses and numbers can be missed. Look it over before you send it. Audio, videos, Parola documents and the command line tool keep every word, and a program you connect to Parola reads your transcripts as they are. While personal data is hidden, words you select can be copied but not dragged out.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola sucht nur auf diesem Mac. Namen und Anschriften können übersehen werden, lies den Text also, bevor du ihn weitergibst. Nicht abgedeckt sind Wörter, die du selbst auswählst und kopierst, Audio, Videos, Parola-Dokumente, das Befehlszeilenprogramm und verbundene Programme."
+            "value": "Parola sucht nur auf diesem Mac. Namen, Anschriften und Nummern können übersehen werden. Sieh es durch, bevor du es sendest. Audio, Videos, Parola-Dokumente und das Befehlszeilenprogramm behalten jedes Wort, und ein Programm, das du mit Parola verbindest, liest deine Transkripte, wie sie sind. Solange persönliche Daten verborgen werden, lassen sich ausgewählte Wörter kopieren, aber nicht herausziehen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola busca solo en este Mac. Se puede escapar algún nombre o dirección, así que lee el texto antes de pasarlo. No incluye las palabras que seleccionas y copias tú, el audio, los vídeos, los documentos de Parola, la herramienta de línea de comandos ni los programas conectados."
+            "value": "Parola busca solo en este Mac. Se pueden escapar nombres, direcciones y números. Revísalo antes de enviarlo. El audio, los vídeos, los documentos de Parola y la herramienta de línea de comandos conservan todas las palabras, y un programa que conectes a Parola lee tus transcripciones tal como están. Mientras se ocultan los datos personales, las palabras que seleccionas se pueden copiar, pero no arrastrar fuera."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola cherche uniquement sur ce Mac. Des noms et des adresses peuvent échapper : relisez le texte avant de le transmettre. Les mots que vous sélectionnez et copiez vous-même, l'audio, les vidéos, les documents Parola, l'outil en ligne de commande et les programmes connectés ne sont pas concernés."
+            "value": "Parola cherche uniquement sur ce Mac. Des noms, des adresses et des numéros peuvent échapper. Relisez avant d'envoyer. L'audio, les vidéos, les documents Parola et l'outil en ligne de commande gardent tous les mots, et un programme que vous connectez à Parola lit vos transcriptions telles quelles. Tant que les données personnelles sont masquées, les mots sélectionnés peuvent être copiés, mais pas glissés hors de Parola."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola cerca solo su questo Mac. Qualche nome o indirizzo può sfuggire, quindi rileggi il testo prima di passarlo ad altri. Restano fuori le parole che selezioni e copi tu, l'audio, i video, i documenti Parola, lo strumento da riga di comando e i programmi collegati."
+            "value": "Parola cerca solo su questo Mac. Nomi, indirizzi e numeri possono sfuggire. Rileggi prima di inviare. L'audio, i video, i documenti Parola e lo strumento da riga di comando tengono ogni parola, e un programma che colleghi a Parola legge le tue trascrizioni così come sono. Finché i dati personali vengono nascosti, le parole che selezioni si possono copiare ma non trascinare fuori."
           }
         }
       }

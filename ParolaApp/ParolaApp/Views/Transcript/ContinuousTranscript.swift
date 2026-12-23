@@ -319,7 +319,8 @@ struct ContinuousChunks: View {
                     host.playback.chooseSegment(id: id)
                 },
                 onDoubleClick: { host.requestEditHint() },
-                seeksOnDoubleClick: model.settings.seeksOnDoubleClick
+                seeksOnDoubleClick: model.settings.seeksOnDoubleClick,
+                copying: .hiding(of: { [host] in host.transcript }, from: model)
             ),
             selection: !translated && handedSelection?.chunkID == chunk.id ? handedSelection?.selection : nil
         )

@@ -41,7 +41,7 @@ extension AppModel {
         startPromptJob(named: prompt.displayName(), failure: .prompt) { [weak self] in
             try await PromptRunner.answer(prompt, on: transcript, budget: budget, features: features) { [weak self] instructions in
                 guard let self else { throw CancellationError() }
-                return try await self.makeLanguageModel(for: .prompts, instructions: instructions)
+                return try await self.makeLanguageModel(for: .prompts, instructions: instructions, about: transcript)
             }
         }
     }
@@ -57,7 +57,7 @@ extension AppModel {
         let budget = tokenBudget(for: .summary)
         startPromptJob(named: String(localized: "YouTube Chapters"), failure: .chapterGeneration) { [weak self] in
             guard let self else { throw CancellationError() }
-            let model = try await self.makeLanguageModel(for: .summary, instructions: nil)
+            let model = try await self.makeLanguageModel(for: .summary, instructions: nil, about: transcript)
             return PromptRunner.Answer(text: try await YouTubeChapters.generate(for: transcript, model: model, budget: budget))
         }
     }
@@ -101,7 +101,7 @@ extension AppModel {
             for: entryID,
             work: { [weak self] in
                 guard let self else { throw CancellationError() }
-                let model = try await self.makeLanguageModel(for: .prompts, instructions: prompt.instructions)
+                let model = try await self.makeLanguageModel(for: .prompts, instructions: prompt.instructions, about: transcript)
                 let result = try await PromptRunner.run(
                     prompt, on: transcript, model: model, budget: budget, answer: .brief, features: features
                 )
@@ -245,7 +245,7 @@ extension AppModel {
             for: entryID,
             work: { [weak self] in
                 guard let self else { throw CancellationError() }
-                let model = try await self.makeLanguageModel(for: .summary, instructions: nil)
+                let model = try await self.makeLanguageModel(for: .summary, instructions: nil, about: transcript)
                 return try await SmartChapters.generate(for: transcript, model: model, budget: budget)
             },
             land: { [weak self] chapters, entryID in
@@ -452,7 +452,8 @@ extension AppModel {
             title: Self.resolvedPrompt(settings.customTitlePrompt),
             summary: Self.resolvedPrompt(settings.customSummaryPrompt)
         )
-        let taskModel = summaryModelMaker(for: .cardMetadata)
+        var taskModel: (@Sendable (String?) async throws -> any LanguageModel)?
+        if let make = summaryModelMaker(for: .cardMetadata) { taskModel = { try await make($0, transcript) } }
         do {
             let meta = try await CardMetadataService.generate(
                 for: transcript,

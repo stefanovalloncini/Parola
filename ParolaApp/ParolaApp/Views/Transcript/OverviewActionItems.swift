@@ -171,7 +171,7 @@ struct ActionItemActions: View {
                 .axLeaf("ActionItems.Button.Reextract")
         }
         Button {
-            PersonalDataHider.copy(OverviewActionItems.copyText(model), from: model)
+            PersonalDataHider.copy(OverviewActionItems.copyText(model), of: model.transcript, from: model)
         } label: {
             Label("Copy", systemImage: "doc.on.doc")
         }

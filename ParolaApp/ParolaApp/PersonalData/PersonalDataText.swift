@@ -49,13 +49,15 @@ enum PersonalDataText {
     }
 
     /// The same in one line with the caution, for a notice that has something else to say first.
-    static func hiddenWithCaution(_ count: PersonalDataCount) -> String { hidden(count) + ". " + caution(count) }
+    static func hiddenWithCaution(_ count: PersonalDataCount, bundle: Bundle = .main) -> String {
+        hidden(count, bundle: bundle) + ". " + caution(count, bundle: bundle)
+    }
 
     /// Said every time, since a person trusts the copy with it.
     static func caution(_ count: PersonalDataCount, bundle: Bundle = .main) -> String {
         count.looksUpNames
-            ? String(localized: "Names and street addresses can be missed. Read the text before you pass it on.", bundle: bundle)
-            : String(localized: "This Mac can't look up names in this language, so more can be missed. Read the text before you pass it on.", bundle: bundle)
+            ? String(localized: "Names, addresses and numbers can be missed. Look it over before you send it.", bundle: bundle)
+            : String(localized: "This Mac can't look up names in this language, so more can be missed. Look it over before you send it.", bundle: bundle)
     }
 
     /// Where a finding is: its time in the recording, or the part of the transcript.

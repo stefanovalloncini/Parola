@@ -69,7 +69,7 @@ extension AppModel {
             guard let self else { return false }
             var spec = rendering
             spec.options.takeNotes = await storedTakeNotes(of: entryID)
-            let outgoing = await PersonalDataHider(self).outgoing(transcript, as: spec)
+            let outgoing = await PersonalDataHider(self).outgoing(transcript, of: self.transcript, as: spec)
             do {
                 let text = try await OffMain.io { try Exporters.exporter(for: outgoing.spec).renderText(outgoing.transcript) }
                 pasteboard.clearContents()
@@ -103,7 +103,7 @@ extension AppModel {
         var spec = spec
         spec.options.documentTitle = currentTranscriptTitle
         spec.options.takeNotes = await storedTakeNotes(of: selectedEntryID)
-        return await PersonalDataHider(self).outgoing(transcript, as: spec)
+        return await PersonalDataHider(self).outgoing(transcript, of: self.transcript, as: spec)
     }
 
     private static func write(_ spec: ExportSpec, of transcript: Transcript, to url: URL) async throws {
@@ -434,7 +434,9 @@ extension AppModel {
             if favoritesOnly {
                 chosen.segments = chosen.segments.filter { favorites.contains($0.id) }
             }
-            let outgoing = await PersonalDataHider(self).outgoing(chosen)
+            let outgoing = await PersonalDataHider(self).outgoing(
+                PersonalDataContent(transcript: chosen), within: favoritesOnly ? PersonalDataContent(transcript: transcript) : nil
+            )
             do {
                 let text = try await OffMain.io({
                     withTimestamps ? TranscriptTimestampedText.render(outgoing.transcript) : outgoing.transcript.text

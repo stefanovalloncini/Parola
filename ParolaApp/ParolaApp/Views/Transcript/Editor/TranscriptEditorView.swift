@@ -1007,6 +1007,7 @@ struct TranscriptEditorActions {
     var commit: (TranscriptEditorCommit) -> TranscriptTextReconcile.Outcome? = { _ in nil }
     var attach: (TranscriptEditorController) -> Void = { _ in }
     var scrolled: () -> Void = {}
+    var copying: TranscriptCopying?
 }
 
 struct TranscriptEditorView: NSViewRepresentable {
@@ -1046,7 +1047,8 @@ struct TranscriptEditorView: NSViewRepresentable {
             seek: handlers.seek,
             menu: { [weak controller] context, id, ids in
                 handlers.menu(context, id, ids, id.flatMap { controller?.turnText(containing: $0) } ?? "")
-            }
+            },
+            copying: handlers.copying
         )
         controller.commit = handlers.commit
         controller.userScrolled = handlers.scrolled
@@ -1194,7 +1196,8 @@ struct TranscriptEditorPane: View {
                     if model.transcriptTextFlush?.owner == owner { model.transcriptTextFlush = nil }
                 }
             },
-            scrolled: { host.playback.suspendFollowing() }
+            scrolled: { host.playback.suspendFollowing() },
+            copying: .hiding(of: { host.transcript }, from: model)
         )
     }
 

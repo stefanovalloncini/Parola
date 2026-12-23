@@ -45,7 +45,8 @@ final class PersonalDataReview {
     /// Short enough to feel at once, long enough that a word being typed is searched for once.
     static let pause = Duration.milliseconds(300)
 
-    func search(for key: Key?, with finder: PersonalDataFinder?) async {
+    /// `whole` finds what the whole transcript holds, for an export of part of it.
+    func search(for key: Key?, with finder: PersonalDataFinder?, after whole: () async -> PersonalDataMask? = { nil }) async {
         copying?.cancel()
         guard let key, let finder else {
             (self.key, found, findings, count, copy) = (nil, nil, [], nil, nil)
@@ -55,7 +56,7 @@ final class PersonalDataReview {
             try? await Task.sleep(for: Self.pause)
             guard !Task.isCancelled else { return }
         }
-        let result = await key.spec.hidingPersonalData(in: key.transcript, with: finder).search
+        let result = await key.spec.hidingPersonalData(in: key.transcript, with: finder, after: await whole()).search
         guard !Task.isCancelled else { return }
         self.key = key
         found = result

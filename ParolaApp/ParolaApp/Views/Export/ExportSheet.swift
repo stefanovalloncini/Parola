@@ -21,7 +21,13 @@ struct ExportSheet: View {
         .sheetSize(width: 760, minHeight: 460, maxHeight: 620)
         .footerHasCancel()
         .task { takeNotes = await model.storedTakeNotes(of: model.selectedEntryID) }
-        .task(id: personalDataKey) { await personalData.search(for: personalDataKey, with: hider.finder) }
+        .task(id: personalDataKey) {
+            let whole = spec.options.favoritesOnly ? model.transcript : nil
+            let hider = hider
+            await personalData.search(for: personalDataKey, with: hider.finder) {
+                if let whole { await hider.found(in: whole) } else { nil }
+            }
+        }
         .onDisappear { copiedReset?.cancel() }
         .sheet(isPresented: $reviewsPersonalData) { PersonalDataReviewSheet(review: personalData) }
         .alert("Save as Preset", isPresented: $namingPreset) {
@@ -151,7 +157,7 @@ struct ExportSheet: View {
     private var personalDataRow: some View {
         @Bindable var settings = model.settings
         Toggle(isOn: hider.isManaged ? .constant(true) : $settings.hidesPersonalData) {
-            ExportOptionLabel(title: "Hide personal data", detail: "Also in Copy, Share, Print and Send To. Names and addresses can be missed.")
+            ExportOptionLabel(title: "Hide personal data", detail: "Also in Copy, Share, Print and Send To. Names, addresses and numbers can be missed. Look it over before you send it.")
         }
         .toggleStyle(.checkbox)
         .disabled(hider.isManaged)
@@ -171,6 +177,14 @@ struct ExportSheet: View {
                     .axLeaf("Export.Button.ReviewPersonalData")
             }
             .padding(.leading, DS.Spacing.large)
+            if let count = personalData.count, !count.looksUpNames {
+                Text(verbatim: PersonalDataText.caution(count))
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, DS.Spacing.large)
+                    .axLeaf("Export.Text.PersonalDataCaution")
+            }
         }
     }
 

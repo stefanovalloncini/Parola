@@ -204,6 +204,7 @@ final class AppModel {
                 transcriptTextVersion &+= 1
             }
             peopleController.openTranscriptChanged(transcript)
+            personalDataFindings.forget()
             if hasTranscript != (transcript != nil) { hasTranscript = transcript != nil }
             if hasTranslation != (transcript?.translation != nil) { hasTranslation = transcript?.translation != nil }
             transcriptVersion &+= 1
@@ -2087,6 +2088,7 @@ final class AppModel {
     @ObservationIgnored let audioRemoval: AudioRemovalController
     @ObservationIgnored let burn: BurnController
     @ObservationIgnored let delivery: DeliveryController
+    @ObservationIgnored let personalDataFindings = PersonalDataFindings()
     @ObservationIgnored let ruleLists: RuleListsController
     @ObservationIgnored let peopleController: PeopleController
     /// Test seam: runs before a landing's library add, and a throw fails the save.
@@ -3695,13 +3697,14 @@ final class AppModel {
         cloud: CloudTranscriptionTarget? = nil
     ) -> TranscriptionOptions {
         // Translate and speaker labels would fail the run; the session drops a prompt or word timings itself.
+        let hidesVocabulary = cloud != nil && PersonalDataHider(self).hidesOnline
         let caps = cloud == nil ? ModelCatalog.staticCapabilities(forID: modelName) ?? .whisperKitDefaults : .cloudDefaults
         return TranscriptionOptions(
             model: modelName,
             language: language,
             task: (task == .translate && !caps.supportsTranslate) ? .transcribe : task,
             wordTimestamps: settings.wordTimestamps,
-            initialPrompt: settings.initialPrompt.isEmpty ? nil : settings.initialPrompt,
+            initialPrompt: settings.initialPrompt.isEmpty || hidesVocabulary ? nil : settings.initialPrompt,
             diarize: (detectsSpeakers ?? self.detectsSpeakers(for: source)) && caps.supportsDiarization,
             expectedSpeakers: settings.expectedSpeakersRaw > 0 ? settings.expectedSpeakersRaw : nil,
             filtersHallucinations: settings.removesRepeatedLines,

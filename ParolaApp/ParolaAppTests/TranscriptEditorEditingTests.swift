@@ -344,6 +344,27 @@ struct TranscriptEditorCommitTests {
         #expect(controller.textView.selectedRange() == NSRange(location: caret(controller, before: "coming."), length: 0))
     }
 
+    @Test("with personal data hidden, words cut from the transcript leave Parola hidden and come back into it as they were")
+    func cutAndPasteWhileHiding() async {
+        model.transcript = Self.transcript()
+        model.settings.hidesPersonalData = true
+        model.settings.personalDataWords = "coming"
+        let (controller, window) = editor()
+        defer { window.close() }
+        let board = NSPasteboard(name: NSPasteboard.Name("parola-editor-cut-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        controller.textView.pasteboard = board
+        controller.textView.handlers.copying = .hiding(of: { [model] in model.transcript }, from: model)
+        let before = text(controller)
+        controller.textView.setSelectedRange((before as NSString).range(of: "coming"))
+        controller.textView.cut(nil)
+        #expect(!text(controller).contains("coming"))
+        await waitUntil { board.string(forType: .string) != nil }
+        #expect(board.string(forType: .string) == "[HIDDEN]")
+        controller.textView.paste(nil)
+        #expect(text(controller) == before)
+    }
+
     @Test("a word glued across two segments merges them and shows the merged hint")
     func mergeNotice() throws {
         model.transcript = Self.transcript()

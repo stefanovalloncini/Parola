@@ -191,6 +191,8 @@ struct ResetPaneButton: View {
                     } message: {
                         if scope == .ignoredSegments {
                             Text("Replaces your phrases with the suggested ones.")
+                        } else if scope == .exportFormats, model.settings.hidesPersonalData, !PersonalDataHider(model).isManaged {
+                            Text("Clears the saved settings on this pane. Personal data is no longer hidden.")
                         } else if scope.sharesKeysWithAnotherPane(features: model.features) {
                             Text("Clears the saved settings on this pane, including any of them shown on another pane too.")
                         } else {

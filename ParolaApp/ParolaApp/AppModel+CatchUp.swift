@@ -19,7 +19,7 @@ extension AppModel {
         guard canCatchUp, catchUp != .working else { return }
         let segments = liveSegments
         let budget = tokenBudget(for: .libraryQuestions)
-        let makeModel = libraryQuestionModelMaker()
+        let makeModel = libraryQuestionModelMaker(about: Transcript(segments: segments, language: "", modelName: ""))
         catchUpTask?.cancel()
         catchUp = .working
         catchUpTask = Task { [weak self] in

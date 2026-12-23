@@ -385,11 +385,11 @@ extension AppModel {
     }
 
     /// Builds the model for each question: on device unless the user picked a service for Library Questions.
-    func libraryQuestionModelMaker() -> @Sendable (String) async throws -> any LanguageModel {
+    func libraryQuestionModelMaker(about transcript: Transcript? = nil) -> @Sendable (String) async throws -> any LanguageModel {
         { [weak self] instructions in
             guard let self else { throw CancellationError() }
             try await MainActor.run { try self.features.require(.ai) }
-            return try await self.makeLanguageModel(for: .libraryQuestions, instructions: instructions)
+            return try await self.makeLanguageModel(for: .libraryQuestions, instructions: instructions, about: transcript)
         }
     }
 

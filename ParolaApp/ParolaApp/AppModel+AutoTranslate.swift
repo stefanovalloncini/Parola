@@ -86,7 +86,7 @@ extension AppModel {
         guard !units.isEmpty else { return .skipped }
         let translator: any TranscriptTranslating
         let batchSize: Int
-        switch await autoTranslator(for: job, source: source) {
+        switch await autoTranslator(for: job, of: transcript, source: source) {
         case .finished(let outcome):
             return outcome
         case .ready(let ready, let size):
@@ -129,7 +129,7 @@ extension AppModel {
         return .landed(landed)
     }
 
-    private func autoTranslator(for job: AutoTranslateJob, source: String?) async -> AutoTranslator {
+    private func autoTranslator(for job: AutoTranslateJob, of transcript: Transcript, source: String?) async -> AutoTranslator {
         switch job.engine {
         case .apple:
             guard let source else { return .finished(.skipped) }
@@ -147,7 +147,7 @@ extension AppModel {
             return .ready(installed, batchSize: TranslationBatcher.maxBatchSize)
         case .ai:
             do {
-                let model = try await makeLanguageModel(for: .translation, instructions: LanguageModelTranslator.instructions)
+                let model = try await makeLanguageModel(for: .translation, instructions: LanguageModelTranslator.instructions, about: transcript)
                 let name = languageModelServiceName(for: resolvedLanguageModelChoice(for: .translation)) ?? "apple-intelligence"
                 return .ready(LanguageModelTranslator(model: model, providerName: name), batchSize: LanguageModelTranslator.batchSize)
             } catch {

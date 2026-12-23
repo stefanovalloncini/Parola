@@ -22,6 +22,8 @@ struct TranscriptTextHandlers {
     var takesModifiedClicks = false
     /// Off where a container around the text already lists the same menu to VoiceOver, as a segment card does.
     var listsMenuAsActions = true
+    /// How a selection is copied; as it is when nil.
+    var copying: TranscriptCopying?
 }
 
 /// The spoken word's wash: the text view moves it as the clock moves, so a tick marks other characters and lays nothing out.
@@ -365,7 +367,19 @@ final class TranscriptNSTextView: NSTextView {
 
     func copySelection(to pasteboard: NSPasteboard) {
         guard let selectedText else { return }
-        TranscriptPasteboard.write(selectedText, to: pasteboard)
+        if let copying = handlers.copying {
+            copying.copy(selectedText, pasteboard)
+        } else {
+            TranscriptPasteboard.write(selectedText, to: pasteboard)
+        }
+    }
+
+    override func dragSelection(with event: NSEvent, offset mouseOffset: NSSize, slideBack: Bool) -> Bool {
+        handlers.copying?.hides() != true && super.dragSelection(with: event, offset: mouseOffset, slideBack: slideBack)
+    }
+
+    override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        sendType != nil && handlers.copying?.hides() == true ? nil : super.validRequestor(forSendType: sendType, returnType: returnType)
     }
 
     func clear() {

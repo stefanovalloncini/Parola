@@ -63,7 +63,10 @@ struct AutomationPane: View {
                         .axLeaf("Automation.Picker.Program")
                     }
                     if let programs {
-                        ProgramConnectionRow(programs: programs, program: program, bridgeIsOn: model.automationBridgeRunning)
+                        ProgramConnectionRow(
+                            programs: programs, program: program, bridgeIsOn: model.automationBridgeRunning,
+                            hidesPersonalData: PersonalDataHider(model).isOn || PersonalDataHider(model).hidesOnline
+                        )
                     }
                     SettingsFold("Set it up by hand", leaf: "Automation.Fold.ByHand") {
                         byHand(path: path)

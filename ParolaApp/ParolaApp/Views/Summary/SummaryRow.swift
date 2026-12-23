@@ -76,6 +76,6 @@ struct SummaryRow: View {
             text += "\n\n" + String(localized: "Action items:") + "\n"
             text += summary.actionItems.map { "- \($0)" }.joined(separator: "\n")
         }
-        PersonalDataHider.copy(text, from: model)
+        PersonalDataHider.copy(text, of: model.transcript, from: model)
     }
 }

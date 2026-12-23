@@ -21,7 +21,7 @@ protocol SpeakerNameSuggesterHost: AnyObject {
     func languageModelIsLoaded(_ choice: LanguageModelProviderChoice) -> Bool
     func tokenBudget(for task: LanguageModelTask) -> TokenBudget
     func makeLanguageModel(
-        choice: LanguageModelProviderChoice, task: LanguageModelTask, instructions: String?, keyStore: (any APIKeyStore)?
+        choice: LanguageModelProviderChoice, task: LanguageModelTask, instructions: String?, keyStore: (any APIKeyStore)?, about transcript: Transcript?
     ) async throws -> any LanguageModel
 }
 
@@ -322,7 +322,7 @@ final class SpeakerNameSuggester {
         let request = SpeakerNameRequest(
             transcript: source.transcript, unnamed: source.unnamed, guests: source.guests, dismissed: source.kept.dismissed
         )
-        let reader = self.reader(host: host)
+        let reader = self.reader(host: host, transcript: source.transcript)
         guard !localOnly || !reader.choice.isRemote else {
             stoppedOffThisMac.insert(entryID)
             return
@@ -331,21 +331,23 @@ final class SpeakerNameSuggester {
     }
 
     /// Summary's model as it is now, built without counting its calls as the app's other AI work.
-    private func reader(host: any SpeakerNameSuggesterHost) -> Reader {
+    private func reader(host: any SpeakerNameSuggesterHost, transcript: Transcript) -> Reader {
         let choice = host.resolvedLanguageModelChoice(for: .summary)
         var makeModel: (@Sendable (String?) async throws -> any LanguageModel)?
         if choice != .onDevice {
             makeModel = { [weak self] instructions in
                 guard let self else { throw CancellationError() }
-                return try await self.summaryModel(choice, instructions: instructions)
+                return try await self.summaryModel(choice, instructions: instructions, about: transcript)
             }
         }
         return Reader(choice: choice, budget: host.tokenBudget(for: .summary), features: host.features, makeModel: makeModel)
     }
 
-    private func summaryModel(_ choice: LanguageModelProviderChoice, instructions: String?) async throws -> any LanguageModel {
+    private func summaryModel(
+        _ choice: LanguageModelProviderChoice, instructions: String?, about transcript: Transcript
+    ) async throws -> any LanguageModel {
         guard let host else { throw CancellationError() }
-        return try await host.makeLanguageModel(choice: choice, task: .summary, instructions: instructions, keyStore: nil)
+        return try await host.makeLanguageModel(choice: choice, task: .summary, instructions: instructions, keyStore: nil, about: transcript)
     }
 
     private func read(

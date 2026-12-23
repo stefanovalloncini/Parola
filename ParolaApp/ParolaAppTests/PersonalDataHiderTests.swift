@@ -72,7 +72,7 @@ struct PersonalDataHiderTests {
             await copied { model.copyTranscriptAsFormat(.srt, pasteboard: $0) },
             await copied { await model.copySavedTake(entry.id, to: $0) },
             await copied { _ = await model.copyExportToPasteboard(pasteboard: $0)?.value },
-            await copied { await PersonalDataHider.copy(Self.transcript.summary?.page() ?? "", from: model, to: $0).value },
+            await copied { PersonalDataHider.copy(Self.transcript.summary?.page() ?? "", from: model, to: $0) },
             await model.outgoingAnswer("Tunde Oyelaran calls Giulia Ferri on 347 555 0123 about Falcon."),
         ]
         for text in texts {
@@ -82,6 +82,67 @@ struct PersonalDataHiderTests {
         #expect(model.exportNotice?.message.isEmpty == false)
         #expect(model.transcript == Self.transcript)
         #expect(try await model.library.load(entry.id).document.transcript.text == Self.transcript.text)
+    }
+
+    private static let halves = Transcript(
+        segments: [
+            TranscriptSegment(id: 0, start: 0, end: 4, text: "Mi chiamo Dario Pautasso, il mio cellulare è 347 55"),
+            TranscriptSegment(id: 1, start: 4, end: 8, text: "50 123, chiamami."),
+        ],
+        language: "it", modelName: "stub"
+    )
+
+    @Test("part of the open transcript is hidden with what the rest of it says, by Copy, by ⌘C, by a drag and in a question about it")
+    func parts() async throws {
+        let model = makeModel("hider-parts")
+        model.transcript = Self.halves
+        model.settings.hidesPersonalDataOnline = true
+        #expect(await copied { PersonalDataHider.copy("50 123, chiamami.", of: model.transcript, from: model, to: $0) } == "[PHONE], chiamami.")
+
+        let view = TranscriptNSTextView.make()
+        view.string = "Pautasso richiama"
+        view.handlers.copying = .hiding(of: { [model] in model.transcript }, from: model)
+        view.setSelectedRange(NSRange(location: 0, length: 17))
+        #expect(await copied { view.copySelection(to: $0) } == "[NAME 1] richiama")
+        #expect(view.validRequestor(forSendType: .string, returnType: nil) == nil)
+        #expect(await PersonalDataHider.drag("50 123", of: model.transcript, from: model).hiding?() == "[PHONE]")
+
+        let exchange = try #require(await PersonalDataHider(model).onlineExchange(about: model.transcript))
+        #expect(await exchange.hiding(["Cosa dice pautasso?"]) == ["Cosa dice [NAME 1]?"])
+
+        model.settings.hidesPersonalData = false
+        #expect(await copied { view.copySelection(to: $0) } == "Pautasso richiama")
+        #expect(PersonalDataHider.drag("50 123", of: model.transcript, from: model).hiding == nil)
+    }
+
+    @Test("a copy that took its time never replaces a newer one, and a paste before it is ready gets nothing")
+    func newerCopyWins() async {
+        let model = makeModel("hider-newer")
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        TranscriptPasteboard.write("before", to: pasteboard)
+        let slow = PersonalDataHider.copy("Giulia Ferri", from: model, to: pasteboard)
+        #expect(pasteboard.string(forType: .string) == nil)
+        TranscriptPasteboard.write("newer", to: pasteboard)
+        #expect(await slow.value == false)
+        #expect(pasteboard.string(forType: .string) == "newer")
+    }
+
+    @Test("saved captions are hidden, and the notice says so")
+    func captions() async throws {
+        let folder = try scratch()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let picker = TestFilePicker()
+        let model = makeModel("hider-captions", picker: picker)
+        let file = folder.appendingPathComponent("captions.txt")
+        await picker.queueSaveResponse(file)
+        let controller = LiveCaptionsController(showsPanel: false)
+        controller.model = model
+        controller.state = LiveCaptionsState(confirmedLines: Self.transcript.segments.map(\.text))
+        await controller.saveCaptionsHistory(using: picker)
+        let saved = try String(contentsOf: file, encoding: .utf8)
+        #expect(saved.contains("chiamami al [PHONE]") && leaks(in: saved) == [], "\(saved)")
+        #expect(model.exportNotice?.tone == .info)
     }
 
     @Test("with hiding off a copy is what it always was, and nothing is said")
@@ -133,6 +194,7 @@ struct PersonalDataHiderTests {
         let notice = await model.exportEntries([entry], format: .txt, to: folder)
         await model.exportSummary(try #require(Self.transcript.summary), of: entry.id)?.value
         let shared = LibraryEntryShareFile(title: entry.title, bundleURL: entry.bundleURL, finder: PersonalDataHider(model).finder)
+        #expect(leaks(in: shared.previewTitle) == [])
         let sharedFile = try await shared.write()
 
         let written = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)

@@ -7,6 +7,8 @@ struct ProgramConnectionRow: View {
     let programs: ProgramConnections
     let program: MCPProgram
     let bridgeIsOn: Bool
+    /// Hiding is on somewhere in the app, and this is where it doesn't reach.
+    var hidesPersonalData = false
 
     var body: some View {
         SettingRow(titleVerbatim: title, descriptionVerbatim: note) {
@@ -82,14 +84,18 @@ struct ProgramConnectionRow: View {
             return String(localized: "Parola didn't find \(program.name). You can still paste the block below by hand.")
         case .known(.notConnected):
             let offer = String(localized: "Connect adds Parola to \(file) and keeps a copy of the file. \(program.name) can then transcribe files and read your transcripts.")
-            return offer + bridgeNote + startAgain
+            return offer + readingNote + bridgeNote + startAgain
         case .known(.connected(let hasTimeLimit)):
             let use = String(localized: "\(program.name) can transcribe files and read your transcripts.")
-            return use + bridgeNote + startAgain + timeLimit(isSet: hasTimeLimit)
+            return use + readingNote + bridgeNote + startAgain + timeLimit(isSet: hasTimeLimit)
         case .known(.other(let entry)):
             let started = entry.hasExtras ? String(localized: "\(shortened(entry)), with settings of its own") : shortened(entry)
             return String(localized: "\(file) already has a different parola entry: \(started). Replace swaps it for Parola's own and keeps a copy of the file.")
         }
+    }
+
+    private var readingNote: String {
+        hidesPersonalData ? " " + String(localized: "It reads them as they are: personal data isn't hidden from it.") : ""
     }
 
     private var bridgeNote: String {

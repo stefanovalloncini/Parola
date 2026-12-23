@@ -358,8 +358,11 @@ final class LiveCaptionsController {
         guard hasHistory else { return }
         let stamp = Self.timestampFormatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
         guard let url = await picker.chooseSaveDestination(suggestedName: "captions-\(stamp).txt", allowedTypes: [.plainText]) else { return }
+        var outgoing: (text: String, count: PersonalDataCount?) = (state.historyText, nil)
+        if let model { outgoing = await PersonalDataHider(model).outgoing(text: outgoing.text) }
         do {
-            try Data(state.historyText.utf8).write(to: url, options: .atomic)
+            try Data(outgoing.text.utf8).write(to: url, options: .atomic)
+            if let model { PersonalDataHider.note(outgoing.count, on: model) }
         } catch {
             ParolaLog.error(.export, "saving captions failed", [.error: .error(error)])
             model?.exportNotice = .failed(error)

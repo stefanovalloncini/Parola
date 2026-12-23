@@ -44,6 +44,11 @@ struct LibraryEntryShareFile: Transferable {
     let bundleURL: URL
     /// Set while personal data is hidden in what leaves the app.
     var finder: PersonalDataFinder?
+    /// Told how much was hidden, once a target has asked for the file.
+    var hidden: (@MainActor @Sendable (PersonalDataCount) -> Void)?
+
+    /// What the share sheet calls it: the title may hold someone's name.
+    var previewTitle: String { finder == nil ? title : String(localized: "Transcript") }
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .plainText) { file in
@@ -53,14 +58,17 @@ struct LibraryEntryShareFile: Transferable {
 
     func write() async throws -> URL {
         let outgoing = try await Self.text(title: title, bundleURL: bundleURL, finder: finder)
-        return try TranscriptShareFile.write(title: outgoing.title, text: outgoing.text)
+        let url = try TranscriptShareFile.write(title: outgoing.title, text: outgoing.text)
+        if let count = outgoing.count { await hidden?(count) }
+        return url
     }
 
-    /// The text a row hands out, and its title.
-    static func text(title: String, bundleURL: URL, finder: PersonalDataFinder?) async throws -> (title: String, text: String) {
-        guard let finder else { return (title, try ParolaDocument.readPlainText(at: bundleURL)) }
+    /// The text a row hands out, its title and how much is hidden in them.
+    static func text(title: String, bundleURL: URL, finder: PersonalDataFinder?) async throws -> (title: String, text: String, count: PersonalDataCount?) {
+        guard let finder else { return (title, try ParolaDocument.readPlainText(at: bundleURL), nil) }
         let content = PersonalDataContent(transcript: try ParolaDocument.readSpokenTranscript(at: bundleURL), title: title)
-        let hidden = await finder.search(content).mask().hiding(content)
-        return (hidden.title ?? "", TranscriptParagraphRule.plainText(of: hidden.transcript))
+        let search = await finder.search(content)
+        let hidden = search.mask().hiding(content)
+        return (hidden.title ?? "", TranscriptParagraphRule.plainText(of: hidden.transcript), search.count())
     }
 }

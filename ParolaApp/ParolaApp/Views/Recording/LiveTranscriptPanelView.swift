@@ -311,7 +311,9 @@ struct LiveTurnRow: View, Equatable {
             if let speaker = paragraph.speaker, canName { model.beginLiveNaming(speaker, row: paragraph.id) }
         }
         .contextMenu {
-            Button("Copy Line") { PersonalDataHider.copy(paragraph.text, from: model) }
+            Button("Copy Line") {
+                PersonalDataHider.copy(paragraph.text, within: PersonalDataContent(texts: [model.liveTranscriptPlainText()]), from: model)
+            }
         }
     }
 

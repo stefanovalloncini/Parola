@@ -114,7 +114,7 @@ struct AddToRemindersSheet: View {
         case .notDetermined: String(localized: "The first time, macOS asks if Parola may use Reminders, and the tasks go to your default list.")
         case .refused: TaskReminders.accessOffMessage()
         }
-        let hides = ask.hides ? String(localized: "Names, numbers and addresses are hidden in the reminders. You can change that in Settings › Export Presets.") : nil
+        let hides = ask.hides ? String(localized: "Personal data is hidden in the reminders, as set in Settings › Export Presets. Names, addresses and numbers can be missed.") : nil
         let notes = [access, hides].compactMap { $0 }
         return notes.isEmpty ? nil : notes.joined(separator: " ")
     }

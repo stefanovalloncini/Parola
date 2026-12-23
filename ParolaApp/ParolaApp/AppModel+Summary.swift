@@ -95,7 +95,7 @@ extension AppModel {
             guard let makeModel else {
                 return try await SummaryService(budget: budget, features: features).summarise(transcript, options: options)
             }
-            return try await SummaryService(budget: budget, features: features, makeModel: makeModel)
+            return try await SummaryService(budget: budget, features: features, makeModel: { try await makeModel($0, transcript) })
                 .summarise(transcript, options: options)
         }
         return { transcript, options in

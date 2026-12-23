@@ -117,7 +117,7 @@ struct SegmentCard: View {
         .accessibilityElement(children: .contain)
         .menuAccessibility(deferred: { menuGroups })
         .contextMenu { DeferredMenuActionGroups { menuGroups }.menuIcons() }
-        .draggable(draggablePayload)
+        .draggable(PersonalDataHider.drag(draggablePayload, of: model.transcript, from: model))
         .onHover { inside in
             scrollHover.report(inside, on: .card, of: segment.id) { lit in
                 hovering = lit
@@ -231,7 +231,8 @@ struct SegmentCard: View {
             onDoubleClick: onEditAttempt,
             seeksOnDoubleClick: seeksOnDoubleClick,
             takesModifiedClicks: isEditable,
-            listsMenuAsActions: false
+            listsMenuAsActions: false,
+            copying: .hiding(of: { [model] in model.transcript }, from: model)
         )
     }
 
@@ -240,7 +241,7 @@ struct SegmentCard: View {
         guard let selected = context.selectedText else { return menuGroups }
         var selection = [
             MenuActionItem(id: "copySelection", title: Text("Copy"), symbol: "doc.on.doc", leaf: "Card.MenuItem.CopySelection") {
-                TranscriptPasteboard.write(selected)
+                PersonalDataHider.copy(selected, of: model.transcript, from: model)
             },
         ]
         if let lookUp = context.lookUp {
@@ -808,10 +809,11 @@ struct SegmentCard: View {
     }
 
     private func copySegment() {
-        PersonalDataHider.copy(draggablePayload, from: model)
-        copied = true
+        let copy = PersonalDataHider.copy(draggablePayload, of: model.transcript, from: model)
         copiedReset?.cancel()
         copiedReset = Task {
+            guard await copy.value, !Task.isCancelled else { return }
+            copied = true
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             copied = false
