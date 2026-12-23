@@ -480,7 +480,7 @@ struct ModelResidencyTests {
         let rig = makeRig()
         rig.model.modelDownloadOperation = { _, _ in }
 
-        rig.model.pickModel("openai_whisper-base", isInstalled: false) { _ = rig.model.downloadModel($0) }
+        rig.model.pickModel("openai_whisper-base", isInstalled: false) { rig.model.downloadModel($0, replacing: rig.model.settings.selectedModel) }
 
         let loaded = await waitUntil { rig.log.events == ["file prewarm openai_whisper-base"] }
         #expect(loaded)
@@ -509,7 +509,7 @@ struct ModelResidencyTests {
         let landed = OSAllocatedUnfairLock(initialState: false)
         rig.model.modelDownloadOperation = { _, _ in landed.withLock { $0 = true } }
 
-        rig.model.pickModel("openai_whisper-base", isInstalled: false) { _ = rig.model.downloadModel($0) }
+        rig.model.pickModel("openai_whisper-base", isInstalled: false) { rig.model.downloadModel($0, replacing: rig.model.settings.selectedModel) }
         _ = await waitUntil { landed.withLock { $0 } }
         await settle()
         await residency.awaitFileWarm()

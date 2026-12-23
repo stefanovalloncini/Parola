@@ -1019,8 +1019,6 @@ extension TranscriberMockSuites {
             await model.discardTake()
         }
 
-        private static let downloading = AppModel.Phase.downloadingModel(name: "openai_whisper-tiny", progress: 0.4)
-
         /// A model download from Settings that reports 40 % and waits for the test, then fails if `fails`.
         private func holdDownload(_ model: AppModel, until gate: FetchGate, fails: Bool = false) async -> Bool {
             model.modelDownloadOperation = { _, progress in
@@ -1029,10 +1027,10 @@ extension TranscriberMockSuites {
                 if fails { throw URLError(.badServerResponse) }
             }
             guard model.downloadModel("openai_whisper-tiny") else { return false }
-            return await waitUntil { model.phase == Self.downloading }
+            return await waitUntil { model.modelDownload.lane.current?.fraction == 0.4 }
         }
 
-        @Test("Record goes ahead over a model download, which keeps going off the take's pages and ends without touching the take")
+        @Test("Record goes ahead over a model download, which keeps going beside the take and ends without touching it")
         func downloadBehindATake() async throws {
             let model = makeRecordingModel("download-behind-take")
             let gate = FetchGate()
@@ -1041,7 +1039,7 @@ extension TranscriberMockSuites {
 
             try await startMeteredTake(model)
 
-            #expect(model.phase == Self.downloading, "Settings still shows the download: \(model.phase)")
+            #expect(model.modelDownload.lane.current?.fraction == 0.4)
             #expect(ContentRoutes.routeID(for: model) == .stage)
             model.goHome()
             #expect(model.isBrowsingLibrary)
@@ -1050,7 +1048,7 @@ extension TranscriberMockSuites {
 
             await gate.open()
 
-            let ended = await waitUntil { model.phase == .idle }
+            let ended = await waitUntil { model.modelDownload.arrivedID == "openai_whisper-tiny" }
             #expect(ended)
             #expect(model.recording?.takeID == take)
             #expect(model.recording?.state == .recording)
@@ -1090,31 +1088,7 @@ extension TranscriberMockSuites {
             await gate.open()
         }
 
-        @Test("a model download that ends while a take transcribes out of sight hands its bar back")
-        func downloadEndsUnderATakesRun() async throws {
-            try await withMocksCleared(.transcriber) {
-                let run = MockTranscriberGate()
-                await installMockTranscriber(segments: [(0, 1, "the take's words")], gate: run)
-                let model = makeRecordingModel("download-under-take-run")
-                let gate = FetchGate()
-                let downloading = await holdDownload(model, until: gate)
-                #expect(downloading)
-                try await startMeteredTake(model)
-                model.goHome()
-                model.stopRecordingAndTranscribe()
-                let transcribing = await waitUntil { model.recording?.isTranscribing == true }
-                #expect(transcribing)
-
-                await gate.open()
-
-                let handedBack = await waitUntil { model.phase == .idle }
-                #expect(handedBack, "the download's bar: \(model.phase)")
-                await run.open()
-                await waitUntil { !model.hasPendingTakeWork }
-            }
-        }
-
-        @Test("a take that lands on its Stage during a model download shows its transcript and leaves Settings the download's bar")
+        @Test("a take that lands on its Stage during a model download shows its transcript, and the download goes on beside it")
         func takeLandsBesideADownload() async throws {
             try await withMocksCleared(.transcriber) {
                 await installMockTranscriber(segments: [(0, 1, "the take's words")])
@@ -1128,18 +1102,18 @@ extension TranscriberMockSuites {
 
                 let landed = await waitUntil { model.transcript?.text == "the take's words" && model.recording?.isOver == true }
                 #expect(landed)
-                #expect(model.phase == Self.downloading, "Settings keeps its bar, and its buttons stay off: \(model.phase)")
+                #expect(model.modelDownload.lane.current?.fraction == 0.4)
                 #expect(model.transcriptRoutePhase == .ready)
                 #expect(ContentRoutes.routeID(for: model) == .phase, "the transcript page")
                 await gate.open()
-                let handedBack = await waitUntil { model.phase == .ready }
-                #expect(handedBack)
+                await model.modelDownload.settled("openai_whisper-tiny")
+                #expect(model.phase == .ready)
                 #expect(model.transcript?.text == "the take's words")
                 await waitUntil { !model.hasPendingTakeWork }
             }
         }
 
-        @Test("a live take that lands on its Stage during a model download leaves Settings the download's bar too")
+        @Test("a live take that lands on its Stage during a model download leaves it going too")
         func liveTakeLandsBesideADownload() async throws {
             try await withMocksCleared([.audioSource, .streaming]) {
                 await MockAudioSourceRegistry.shared.clear()
@@ -1160,7 +1134,7 @@ extension TranscriberMockSuites {
 
                 let landed = await waitUntil { model.transcript?.text == "the live take's words" && model.recording?.isOver == true }
                 #expect(landed)
-                #expect(model.phase == Self.downloading, "\(model.phase)")
+                #expect(model.modelDownload.lane.current?.fraction == 0.4)
                 #expect(model.transcriptRoutePhase == .ready)
                 await gate.open()
                 await waitUntil { model.phase == .ready && !model.hasPendingTakeWork }
@@ -1182,7 +1156,7 @@ extension TranscriberMockSuites {
 
                 await gate.open()
 
-                let failed = await waitUntil { model.modelActionError != nil }
+                let failed = await waitUntil { model.modelDownload.failures["openai_whisper-tiny"] != nil }
                 #expect(failed)
                 #expect(model.phase == .ready)
                 #expect(model.transcriptRoutePhase == .ready)

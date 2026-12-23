@@ -53,10 +53,15 @@ extension AppModel {
             board.parked = parked
         }
         let neural = readAloud.neuralVoices
+        let lane = modelDownload.lane
         board.task = Task { [weak self] in
             do {
-                try await neural.download(pack) { fraction in
-                    Task { @MainActor in self?.voiceDownloads.advance(to: fraction) }
+                try await lane.run(pack.id, title: ReadAloudVoices.packTitle(pack), bytes: pack.sizeBytes) { progress in
+                    do {
+                        try await neural.download(pack, progress)
+                    } catch VoiceStore.Failure.downloadFailed(let pack, FixedFailureText.downloadOffline) {
+                        throw ParolaError.modelDownloadFailed(pack, underlying: FixedFailureText.downloadOffline)
+                    }
                 }
                 let sample = ReadAloudVoices.neuralPreview(language: language).language
                 await neural.prewarm(voice, sample)
@@ -66,6 +71,7 @@ extension AppModel {
                 }
                 await self?.completeVoiceDownload(voice: voice, key: key)
             } catch is CancellationError {
+                await neural.discardUnfinished(pack)
                 self?.failVoiceDownload(.cancelled, key: key)
             } catch VoiceStore.Failure.notEnoughSpace(let needed, _) {
                 self?.failVoiceDownload(.notEnoughSpace(neededBytes: needed), key: key)

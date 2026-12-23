@@ -14,3 +14,8 @@ extension ModelCategory {
         }
     }
 }
+
+extension ModelVariant {
+    /// The catalog writes its taglines in English; the apps' string catalogs hold them in the other languages.
+    var localizedTagline: String { String(localized: String.LocalizationValue(tagline)) }
+}

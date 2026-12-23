@@ -12,7 +12,7 @@ struct VoicesDiskSummary: Equatable {
     }
 }
 
-/// The voice download lane: one pack at a time, plus the licence question, the card failures and the installed packs.
+/// The voice being fetched or made ready, plus the licence question, the card failures and the installed packs. Its bytes come down in the download lane.
 @MainActor
 @Observable
 final class VoiceDownloadBoard {
@@ -47,7 +47,6 @@ final class VoiceDownloadBoard {
     }
 
     private(set) var job: Job?
-    private(set) var progress = 0.0
     private(set) var failures: [String: Failure] = [:]
     private(set) var installed: [Installed] = []
     private(set) var deleting: Set<String> = []
@@ -71,26 +70,18 @@ final class VoiceDownloadBoard {
 
     func begin(_ job: Job) {
         self.job = job
-        progress = 0
         failures[job.pack] = nil
-    }
-
-    func advance(to fraction: Double) {
-        guard job != nil else { return }
-        progress = max(progress, min(1, fraction))
     }
 
     func finish() {
         if let job { failures[job.pack] = nil }
         job = nil
-        progress = 0
         task = nil
     }
 
     func fail(_ failure: Failure) {
         if let job { failures[job.pack] = failure }
         job = nil
-        progress = 0
         task = nil
     }
 

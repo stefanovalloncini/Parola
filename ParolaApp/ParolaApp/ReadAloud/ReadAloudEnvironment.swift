@@ -23,6 +23,7 @@ struct NeuralVoices {
     var renderer: @MainActor (VoiceID) -> (any SpeechRenderer)?
     var download: @MainActor (VoicePack, @escaping @Sendable (Double) -> Void) async throws -> Void = { _, _ in }
     var delete: @MainActor (VoicePack) async throws -> Void = { _ in }
+    var discardUnfinished: @MainActor (VoicePack) async -> Void = { _ in }
     var sizeOnDisk: @MainActor (VoicePack) -> Int = { _ in 0 }
     var prewarm: @MainActor (VoiceID, String) async -> Void = { _, _ in }
     var speed: @MainActor (VoiceID, String) async -> Double? = { _, _ in nil }
@@ -97,6 +98,7 @@ struct ReadAloudEnvironment {
                 renderer: { system.neuralVoices.renderer(for: $0) },
                 download: { pack, progress in try await system.neuralVoices.store.download(pack, progress: progress) },
                 delete: { pack in try await system.neuralVoices.store.delete(pack) },
+                discardUnfinished: { pack in try? await system.neuralVoices.store.discardUnfinishedDownload(pack) },
                 sizeOnDisk: { system.neuralVoices.store.sizeOnDisk($0) },
                 prewarm: { voice, language in await system.neuralVoices.prewarm(voice, language: language) },
                 speed: { voice, language in await system.neuralVoices.measureSpeed(voice, language: language) }

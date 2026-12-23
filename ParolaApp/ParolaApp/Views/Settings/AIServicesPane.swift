@@ -320,17 +320,31 @@ struct AIServicesPane: View {
 private struct LocalModelRow: View {
     let local: LocalLanguageModel
     let models: LocalLanguageModels
+    @State private var confirmsDelete = false
 
     var body: some View {
-        SettingRow(titleVerbatim: local.displayName, descriptionVerbatim: status) {
-            trailing
+        if let download = models.lane.download(local.id) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                Text(verbatim: local.displayName)
+                DownloadProgress(download: download, lane: models.lane, leaf: "AIServices.Local.\(slug)")
+            }
+        } else {
+            SettingRow(titleVerbatim: local.displayName, descriptionVerbatim: status) {
+                trailing
+            }
+            .confirmationDialog("Delete \(local.displayName)?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+                Button("Delete from Disk", role: .destructive) { models.delete(local) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This will remove \(AppFormat.byteSize(local.sizeBytes)) from disk. You can re-download it later.")
+            }
         }
     }
 
     private var slug: String { local.id.replacingOccurrences(of: ".", with: "") }
 
     private var status: String {
-        if case .failed(let message)? = models.downloads[local.id] { return message }
+        if let failure = models.failures[local.id] { return failure }
         guard models.isInstalled(local.id) || models.deleting.contains(local.id) else {
             return String(localized: "Answers on this Mac, nothing leaves it. \(AppFormat.byteSize(local.sizeBytes)) to download.")
         }
@@ -339,23 +353,7 @@ private struct LocalModelRow: View {
 
     @ViewBuilder
     private var trailing: some View {
-        if case .running(let progress)? = models.downloads[local.id] {
-            HStack(spacing: 8) {
-                DSProgressBar(value: progress)
-                    .frame(width: 80)
-                Text(verbatim: AppFormat.percent(max(0, min(1, progress))))
-                    .font(DS.Font.secondaryDigits)
-                    .foregroundStyle(DS.Color.secondaryText)
-                Button { models.cancelDownload(local) } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(DS.Color.secondaryText)
-                }
-                .buttonStyle(.borderless)
-                .help("Cancel this download")
-                .accessibilityLabel("Cancel download of \(local.displayName)")
-                .axLeaf("AIServices.Local.\(slug).CancelDownload")
-            }
-        } else if models.deleting.contains(local.id) {
+        if models.deleting.contains(local.id) {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
                 Text("Deleting…")
@@ -363,7 +361,7 @@ private struct LocalModelRow: View {
                     .foregroundStyle(DS.Color.secondaryText)
             }
         } else if models.isInstalled(local.id) {
-            Button(role: .destructive) { models.delete(local) } label: {
+            Button(role: .destructive) { confirmsDelete = true } label: {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)

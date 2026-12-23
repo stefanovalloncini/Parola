@@ -575,7 +575,7 @@ struct ModelsSettingsPane: View {
     }
 }
 
-/// Owns the pane's only read of `phase`, which a download rewrites at every percent. Reading it
+/// Owns the pane's only read of a download's progress, which changes at every percent. Reading it
 /// from the pane body instead would re-derive every section list a hundred times per download.
 private struct LiveRecommendedRow: View {
     @Environment(AppModel.self) private var model
@@ -585,22 +585,13 @@ private struct LiveRecommendedRow: View {
         RecommendedRow(
             variant: variant,
             kind: kind,
-            downloadDisabled: downloadInFlight,
             onDownload: { model.downloadModel(variant.id) },
-            onCancelDownload: { model.cancelModelDownload() }
+            onCancelDownload: { model.cancelModelDownload(variant.id) }
         )
     }
 
     private var kind: ModelCardRow.Kind {
-        if case .downloadingModel(let name, let progress) = model.phase, name == variant.id {
-            return .downloading(progress: progress)
-        }
-        return .available
-    }
-
-    private var downloadInFlight: Bool {
-        if case .downloadingModel = model.phase { return true }
-        return model.downloadBlockedReason != nil
+        model.modelDownload.lane.download(variant.id).map { .downloading(progress: $0.fraction) } ?? .available
     }
 }
 

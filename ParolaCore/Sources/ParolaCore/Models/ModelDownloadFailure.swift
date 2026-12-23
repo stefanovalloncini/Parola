@@ -22,6 +22,12 @@ public enum ModelDownloadFailure {
         return error.localizedDescription
     }
 
+    /// Whether `error` says the connection went, so the same download is worth another try once it is back.
+    public static func isConnectionLoss(_ error: any Error) -> Bool {
+        if case ParolaError.modelDownloadFailed(_, let underlying) = error { return underlying == FixedFailureText.downloadOffline }
+        return causes(of: error).contains(where: isOfflineCode)
+    }
+
     private static let offlineCodes: Set<Int> = [
         NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorCannotFindHost,
         NSURLErrorCannotConnectToHost, NSURLErrorTimedOut, NSURLErrorDNSLookupFailed,

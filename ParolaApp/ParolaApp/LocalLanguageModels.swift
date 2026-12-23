@@ -7,24 +7,22 @@ import ParolaLlama
 @MainActor
 @Observable
 final class LocalLanguageModels {
-    enum Download: Equatable {
-        case running(progress: Double)
-        case failed(String)
-    }
-
     private(set) var installed: Set<String>
-    private(set) var downloads: [String: Download] = [:]
+    /// Why the last download or delete of each model failed, in words for the person.
+    private(set) var failures: [String: String] = [:]
     private(set) var deleting: Set<String> = []
     private(set) var activity = LocalModelRunner.Activity()
 
+    let lane: DownloadLane
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private let store: ModelStore
     @ObservationIgnored private let runner: LocalModelRunner
     @ObservationIgnored private let residency: ModelResidencyCoordinator
     @ObservationIgnored private let memory: UInt64
 
-    init(store: ModelStore, engine: any LocalModelEngine, residency: ModelResidencyCoordinator, memory: UInt64) {
+    init(store: ModelStore, engine: any LocalModelEngine, residency: ModelResidencyCoordinator, memory: UInt64, lane: DownloadLane) {
         self.store = store
+        self.lane = lane
         self.runner = LocalModelRunner(engine: engine)
         self.residency = residency
         self.memory = memory
@@ -35,12 +33,14 @@ final class LocalLanguageModels {
     }
 
     /// With `helper`, the model loads and answers in the helper process, and the runner lets go of it when that process ends.
-    static func make(store: ModelStore, residency: ModelResidencyCoordinator, memory: UInt64, helper: EngineHelperLink?) -> LocalLanguageModels {
+    static func make(
+        store: ModelStore, residency: ModelResidencyCoordinator, memory: UInt64, helper: EngineHelperLink?, lane: DownloadLane
+    ) -> LocalLanguageModels {
         guard let helper else {
-            return LocalLanguageModels(store: store, engine: LlamaEngine(), residency: residency, memory: memory)
+            return LocalLanguageModels(store: store, engine: LlamaEngine(), residency: residency, memory: memory, lane: lane)
         }
         let models = LocalLanguageModels(
-            store: store, engine: HelperModelEngine(link: helper, local: LlamaEngine()), residency: residency, memory: memory
+            store: store, engine: HelperModelEngine(link: helper, local: LlamaEngine()), residency: residency, memory: memory, lane: lane
         )
         let runner = models.runner
         helper.onHelperEnded { Task { await runner.unload() } }
@@ -98,16 +98,16 @@ final class LocalLanguageModels {
     @discardableResult
     func download(_ model: LocalLanguageModel) -> Task<Void, Never>? {
         guard tasks[model.id] == nil, !installed.contains(model.id), !deleting.contains(model.id) else { return nil }
-        downloads[model.id] = .running(progress: 0)
+        failures[model.id] = nil
         let store = store
-        let progress = progressHandler(for: model.id)
-        let task = Task { [weak self] in
-            let failure: String?
+        let task = Task { [weak self, lane] in
+            var failure: String?
             do {
-                try await store.download(model, progress: progress)
-                failure = nil
+                try await lane.run(model.id, title: model.displayName, bytes: model.sizeBytes) { progress in
+                    try await store.download(model, progress: progress)
+                }
             } catch is CancellationError {
-                failure = nil
+                try? await store.discardUnfinishedDownload(model)
             } catch {
                 failure = FailureText.message(for: error)
             }
@@ -115,10 +115,6 @@ final class LocalLanguageModels {
         }
         tasks[model.id] = task
         return task
-    }
-
-    func cancelDownload(_ model: LocalLanguageModel) {
-        tasks[model.id]?.cancel()
     }
 
     /// Stops a generation in flight, then frees the model and removes its file before anything can load it again.
@@ -143,20 +139,9 @@ final class LocalLanguageModels {
         }
     }
 
-    private func progressHandler(for id: String) -> @Sendable (Double) -> Void {
-        { [weak self] fraction in
-            Task { @MainActor [weak self] in self?.advance(id, to: fraction) }
-        }
-    }
-
-    private func advance(_ id: String, to fraction: Double) {
-        guard case .running(let progress)? = downloads[id] else { return }
-        downloads[id] = .running(progress: max(progress, min(1, fraction)))
-    }
-
     private func finish(_ model: LocalLanguageModel, failure: String?) {
         tasks[model.id] = nil
-        downloads[model.id] = failure.map(Download.failed)
+        failures[model.id] = failure
         if store.isInstalled(model) {
             installed.insert(model.id)
         } else {

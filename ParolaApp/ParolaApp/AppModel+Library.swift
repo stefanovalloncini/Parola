@@ -807,12 +807,6 @@ extension AppModel {
         return file.deletingPathExtension().lastPathComponent
     }
 
-    /// The phase shows a model download that belongs to no run.
-    var phaseIsModelDownload: Bool {
-        if case .downloadingModel = phase { return modelDownload.task != nil }
-        return false
-    }
-
     /// The player follows the lines on screen: the run's while its page is up, else the open transcript's.
     func givePlaybackItsLines() {
         playback.segments = runIsOnScreen ? liveRun.transcript.segments : transcript?.segments ?? []

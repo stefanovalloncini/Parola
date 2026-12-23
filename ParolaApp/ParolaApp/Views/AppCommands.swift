@@ -39,7 +39,7 @@ struct HelpCommands: View {
 
     var body: some View {
         Button("Show Introduction") { model.restartIntroduction() }
-            .disabled(model.introduction.isPresented || model.downloadBlockedReason != nil)
+            .disabled(model.introduction.isPresented || model.recordingActive || model.phase.isRun || model.takeTranscription != nil)
         Button("What's New in Parola") {
             model.bringMainWindowForward()
             model.introduction.whatsNew.show()

@@ -225,7 +225,7 @@ struct BurnSubtitlesTests {
         #expect(model.burn.burnJob == nil)
     }
 
-    @Test("a burn holds back no arrival, download or open")
+    @Test("a burn holds back no arrival or open")
     func burnBlocksNothing() async {
         let picker = TestFilePicker()
         let model = makeBurnModel(picker: picker) { _, _, _, _, progress in
@@ -239,7 +239,6 @@ struct BurnSubtitlesTests {
         await Self.waitUntil { model.burn.burnIsRunning }
 
         #expect(!model.takeIsRunning)
-        #expect(model.downloadBlockedReason == nil)
         model.burn.cancelBurn()
     }
 

@@ -179,11 +179,13 @@ struct ModelPickerPopover: View {
     private func row(for variant: ModelVariant) -> some View {
         PillPopoverRow(
             title: variant.displayName,
-            subtitle: variant.tagline,
+            subtitle: subtitle(for: variant),
             badge: Self.scopeBadge(for: variant),
             isSelected: variant.id == model.settings.selectedModel && !servicePicked,
             leading: .tile(ModelEngineIcon.symbol(for: variant.engineID), tint: ModelEngineIcon.tint(for: variant.engineID)),
-            trailing: Self.trailing(for: variant, isInstalled: isInstalled(variant), phase: model.phase),
+            trailing: Self.trailing(
+                for: variant, isInstalled: isInstalled(variant), coming: model.modelDownload.lane.download(variant.id)?.fraction
+            ),
             dismissesOnSelect: isInstalled(variant),
             action: { select(variant: variant) }
         )
@@ -242,10 +244,8 @@ struct ModelPickerPopover: View {
         return String(localized: "\(codes.count) languages")
     }
 
-    static func trailing(for variant: ModelVariant, isInstalled: Bool, phase: AppModel.Phase) -> PillPopoverRow.Trailing {
-        if case .downloadingModel(let name, let progress) = phase, name == variant.id {
-            return .progress(progress)
-        }
+    static func trailing(for variant: ModelVariant, isInstalled: Bool, coming: Double?) -> PillPopoverRow.Trailing {
+        if let coming { return .progress(coming) }
         return isInstalled ? .text(sizeLabel(variant)) : .download(sizeLabel(variant))
     }
 
@@ -287,7 +287,15 @@ struct ModelPickerPopover: View {
         model.availableModels.first(where: { $0.name == variant.id })?.isInstalled ?? false
     }
 
+    private func subtitle(for variant: ModelVariant) -> String {
+        let downloads = model.modelDownload
+        if downloads.lane.download(variant.id) != nil, downloads.takesOver(variant.id) {
+            return String(localized: "Takes over when it's here")
+        }
+        return downloads.failures[variant.id] ?? variant.localizedTagline
+    }
+
     private func select(variant: ModelVariant) {
-        model.pickModel(variant.id, isInstalled: isInstalled(variant)) { _ = model.downloadModel($0) }
+        model.pickModel(variant.id, isInstalled: isInstalled(variant)) { model.downloadModel($0, replacing: model.settings.selectedModel) }
     }
 }

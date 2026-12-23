@@ -15,7 +15,7 @@ struct SupersededCopy: Identifiable, Equatable, Sendable {
 struct ModelsDiskSummary: Equatable, Sendable {
     /// Catalog models with files on disk: Apple Speech owns none, and other folders aren't models.
     let count: Int
-    /// Everything the Models pane lists, earlier downloads included, so it matches Finder.
+    /// Everything the Models pane lists, earlier downloads and unfinished ones included, so it matches Finder.
     let bytes: Int64
     let earlierBytes: Int64
 
@@ -34,13 +34,17 @@ extension AppModel {
 
     /// The Models pane and About both read this, so the two never disagree.
     var modelsOnDiskSummary: ModelsDiskSummary {
-        Self.modelsDiskSummary(models: availableModels, sizes: modelSizes, earlier: supersededCopies)
+        Self.modelsDiskSummary(
+            models: availableModels, sizes: modelSizes, earlier: supersededCopies,
+            unfinishedBytes: modelDownload.incomplete.values.reduce(0) { $0 + $1.heldBytes }
+        )
     }
 
     nonisolated static func modelsDiskSummary(
         models: [ModelInfo],
         sizes: [String: Int64],
-        earlier: [SupersededCopy]
+        earlier: [SupersededCopy],
+        unfinishedBytes: Int64 = 0
     ) -> ModelsDiskSummary {
         let onDisk = models.filter { $0.isInstalled && $0.installedURL != nil }
         let listedBytes = onDisk.reduce(Int64(0)) { total, info in
@@ -49,7 +53,7 @@ extension AppModel {
         let earlierBytes = earlier.reduce(Int64(0)) { $0 + $1.bytes }
         return ModelsDiskSummary(
             count: selectableModels(onDisk).count,
-            bytes: listedBytes + earlierBytes,
+            bytes: listedBytes + earlierBytes + unfinishedBytes,
             earlierBytes: earlierBytes
         )
     }

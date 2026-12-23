@@ -62,13 +62,10 @@ extension AppModel {
         refreshModelList()
     }
 
+    /// The model in use keeps writing until one that has to come down first is here.
     func pickModel(_ id: String, isInstalled: Bool, download: (String) -> Void) {
-        // Activate first: a refused or failing download corrects the selection against this pick.
+        guard isInstalled else { return download(id) }
         activateModel(id)
-        if isInstalled {
-            prewarmSelectedModel()
-        } else {
-            download(id)
-        }
+        prewarmSelectedModel()
     }
 }

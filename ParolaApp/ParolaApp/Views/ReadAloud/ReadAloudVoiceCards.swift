@@ -282,27 +282,14 @@ private struct NeuralVoiceCard: View {
 
     @ViewBuilder
     private var actions: some View {
-        if isDownloading, board.progress >= 1 {
-            Text("Getting the voice ready…")
-                .font(DS.Font.secondary)
-                .foregroundStyle(DS.Color.secondaryText)
-                .axLeaf("Text.GettingReady.\(pack.id)")
-        } else if isDownloading {
-            HStack(spacing: DS.Spacing.small) {
-                DSProgressBar(value: board.progress)
-                Text(AppFormat.percent(board.progress))
-                    .font(DS.Font.secondaryDigits)
+        if isDownloading {
+            if let download = model.modelDownload.lane.download(pack.id) {
+                DownloadProgress(download: download, lane: model.modelDownload.lane, leaf: "Voice.\(pack.id)")
+            } else {
+                Text("Getting the voice ready…")
+                    .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
-                Button {
-                    model.cancelVoiceDownload()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(DS.Color.secondaryText)
-                }
-                .buttonStyle(.borderless)
-                .help("Cancel this download")
-                .accessibilityLabel("Cancel download of \(packTitle)")
-                .axLeaf("Button.CancelDownload.\(pack.id)")
+                    .axLeaf("Text.GettingReady.\(pack.id)")
             }
         } else if isTesting {
             Text("Testing the speed…")

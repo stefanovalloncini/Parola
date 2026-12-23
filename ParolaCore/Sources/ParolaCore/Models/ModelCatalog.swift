@@ -58,7 +58,7 @@ public enum ModelCatalog {
         ModelVariant(
             id: ultraID,
             displayName: "Parakeet TDT Ultra",
-            tagline: "Fastest, more accurate than v3",
+            tagline: "The fastest, in 25 languages",
             engineID: .parakeet,
             sizeBytes: 632_162_964,
             downloadSource: ModelDownloadSource(
@@ -97,7 +97,7 @@ public enum ModelCatalog {
         ModelVariant(
             id: "nvidia_parakeet-tdt-0.6b-v3",
             displayName: "Parakeet TDT 0.6B v3",
-            tagline: "Multilingual, the earlier Parakeet",
+            tagline: "Fast, in 25 languages",
             engineID: .parakeet,
             sizeBytes: 483_000_000,
             downloadSource: ModelDownloadSource(
@@ -552,4 +552,18 @@ public struct DictationModelChoice: Equatable, Sendable {
     public let replacedParakeet: Bool
     /// The picked model's folder was no longer there, so the default model stands in.
     public var pickedWasGone = false
+}
+
+extension ModelCatalog {
+    /// What the recommended Whisper needs to work beside a person's other apps: it held over 4 GB while a batch ran.
+    static let roomyMemoryBytes: UInt64 = 12 << 30
+
+    /// The one model to suggest: the recommended Whisper, or on a Mac with little memory the light Parakeet when it speaks all of `languages`.
+    public static func suggestion(among variants: [ModelVariant] = all, memory: UInt64, languages: [String]) -> ModelVariant? {
+        let whisper = variants.first { $0.category == .recommended && $0.engineID != .appleSpeech }
+        guard memory < roomyMemoryBytes, let light = variants.first(where: { $0.id == ultraID && isListed($0.id, installed: false) }),
+              languages.allSatisfy({ staticCapabilities(for: light)?.supportedLanguages.allows($0) == true })
+        else { return whisper }
+        return light
+    }
 }
