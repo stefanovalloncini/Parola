@@ -1,0 +1,13 @@
+How to open Parola the first time
+
+Apple has not checked this version, so macOS stops it until you allow it once.
+
+1. Drag Parola to the Applications folder, then open it from there. macOS says it can't check the app. Click Done.
+2. Open System Settings, click Privacy & Security, and scroll down to Security.
+3. Click Open Anyway and enter your login password. The button is there for about an hour after step 1.
+4. If macOS asks once more, click Open.
+
+This version comes without the desktop widgets.
+
+Get Parola only from https://github.com/stefanovalloncini/Parola/releases.
+Apple's own page about this: https://support.apple.com/102445
