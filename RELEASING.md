@@ -6,17 +6,13 @@ Sparkle is wired up. The hooks live in `ParolaApp/project.yml` (`SUFeedURL`, `SU
 
 ## One-time setup
 
-1. **Apple Developer account** with a Developer ID Application certificate installed in your Keychain.
+1. **Developer ID Application certificate**, made under your own Apple Developer Program membership: Xcode › Settings › Accounts › your team › Manage Certificates › +. Check that it is in your keychain:
    ```sh
    security find-identity -v -p codesigning
    ```
-   Note the team ID and the certificate name. Edit `ParolaApp/project.yml`:
-   - Set `DEVELOPMENT_TEAM` to your team ID. `release.sh` refuses to run if this is empty.
-   - Set `CODE_SIGN_IDENTITY` to `Developer ID Application: Your Name (TEAMID)`. The committed `-` is the ad-hoc fallback and produces an unsigned `.app` that Sparkle and Gatekeeper both reject.
+   `release.sh` finds the certificate there and reads the team ID from its name. `ParolaApp/project.yml` keeps its empty team and ad-hoc signing, so everyone else can build.
 
-   Regenerate the project: `(cd ParolaApp && xcodegen generate)`.
-
-2. **App-specific password** for `notarytool`. Generate one at appleid.apple.com, then store it in your keychain:
+2. **App-specific password** for `notarytool`. Generate one at account.apple.com, then store it in your keychain:
    ```sh
    xcrun notarytool store-credentials --apple-id you@example.com --team-id TEAMID parola-notarize
    ```
@@ -25,7 +21,7 @@ Sparkle is wired up. The hooks live in `ParolaApp/project.yml` (`SUFeedURL`, `SU
    ```sh
    ./generate_keys
    ```
-   It writes the private key to your Keychain and prints the public key. Paste that public key into `ParolaApp/project.yml` under `SUPublicEDKey`.
+   It writes the private key to your Keychain and prints the public key. Paste that public key into `ParolaApp/project.yml` under `SUPublicEDKey`. For Parola this is done; `./scripts/sign-update.sh --check-key` says whether this Mac holds the matching private key.
 
 4. **Appcast hosting on GitHub Releases**. Set `SUFeedURL` in `project.yml` to the latest-release asset URL so Sparkle always reads the newest appcast:
 
@@ -34,8 +30,6 @@ Sparkle is wired up. The hooks live in `ParolaApp/project.yml` (`SUFeedURL`, `SU
    ```
 
    This requires the repo (or at least its Releases) to be **public**. Each release carries two assets: the notarized DMG and a cumulative `appcast.xml` listing every shipped `<item>`. Sparkle reads `appcast.xml` from the most recent release; each `<enclosure url>` points at that version's DMG (`…/releases/download/vX.Y.Z/Parola-X.Y.Z.dmg`).
-
-After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated `project.yml` (without the team ID if this is a public repo — use an overlay locally).
 
 ## Before a release
 
@@ -95,7 +89,6 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 
 **Install and update**
 
-- [ ] `codesign --verify --deep --strict` passes on the app, and its extensions and `Contents/XPCServices/ParolaHelper.xpc` carry the same team.
 - [ ] During a file transcription, Activity Monitor lists ParolaHelper, and it goes once the model unloads.
 - [ ] With the previous release installed, Check for Updates… installs this one and keeps the library and settings.
 - [ ] First launch on a fresh account: the introduction plays, and a copy run from Downloads offers to move itself to Applications.
@@ -108,17 +101,21 @@ After steps 1–4: `(cd ParolaApp && xcodegen generate)` and commit the updated 
 ./scripts/bump.sh                    # derives the version from Release: trailers, then builds, tests, commits, tags
 git push --follow-tags origin main
 
-./scripts/release.sh --ship          # archive → export → codesign verify → DMG → notarize → staple → sign-update → appcast.xml
+./scripts/release.sh --ship          # archive → export → signature checks → DMG → notarize → staple → sign-update → appcast.xml
 ```
+
+`--ship` builds the tagged commit only. It stops before notarizing if a program in the app is not signed the way Apple asks, if a file holds your home folder's path or your e-mail address (`scripts/check-release.sh`), or if the Sparkle key is the wrong one. It publishes nothing: the last commands it prints do.
+
+There is a second way through the script, for a release without that certificate: see [the next section](#without-a-developer-id-certificate).
 
 How the version is chosen, what the `Release:` trailer does, and why 1.0.0 is
 explicit: [docs/versioning.md](docs/versioning.md). Check the plan first with
 `./scripts/bump.sh --dry-run`.
 
-The `--ship` flag runs the full pipeline. Without it, `release.sh` stops after building the signed DMG and prints the remaining manual commands. The four steps that follow look like this when run by hand:
+The `--ship` flag runs the full pipeline. Without it, `release.sh` stops after building the signed DMG. By hand, the steps are:
 
 ```sh
-./scripts/release.sh                 # builds dist/Parola-X.Y.Z.dmg, verifies codesign
+./scripts/release.sh                 # builds and checks dist/Parola-X.Y.Z.dmg
 xcrun notarytool submit dist/Parola-X.Y.Z.dmg --keychain-profile parola-notarize --wait
 xcrun stapler staple dist/Parola-X.Y.Z.dmg
 ./scripts/sign-update.sh dist/Parola-X.Y.Z.dmg
@@ -134,6 +131,7 @@ run and inserting later releases above the previous ones. Each item looks like t
     <sparkle:version>1181</sparkle:version>
     <sparkle:shortVersionString>X.Y.Z</sparkle:shortVersionString>
     <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+    <description sparkle:format="markdown"><![CDATA[...]]></description>
     <enclosure
         url="https://github.com/stefanovalloncini/Parola/releases/download/vX.Y.Z/Parola-X.Y.Z.dmg"
         sparkle:edSignature="..."
@@ -146,17 +144,51 @@ run and inserting later releases above the previous ones. Each item looks like t
 was just built. Sparkle compares it against the installed copy's `CFBundleVersion`,
 so putting the marketing version there makes every install look newer than the feed
 and no update is ever offered. `sparkle:shortVersionString` is what users see.
+The description holds the opening lines of the version's section in `CHANGELOG.md`; the update window shows them.
 
 Commit the updated `appcast.xml`, then publish it alongside the DMG:
 
 ```sh
 git add appcast.xml && git commit -m "appcast: X.Y.Z" && git push
-gh release create vX.Y.Z dist/Parola-X.Y.Z.dmg appcast.xml --title "X.Y.Z" --notes-from-tag
+gh release create vX.Y.Z dist/Parola-X.Y.Z.dmg appcast.xml --verify-tag --title "X.Y.Z" --notes-file dist/notes-X.Y.Z.md
 ```
+
+`dist/notes-X.Y.Z.md` is the version's section of `CHANGELOG.md`; `--ship` writes it. Keep `dist/Parola-X.Y.Z.xcarchive`: a crash report from that version can only be read with it.
 
 Because `SUFeedURL` points at `releases/latest/download/appcast.xml`, existing installs pick up the new version on their next Sparkle check.
 
 After the first release only: set `released` to `true` in `site/src/data/links.ts` and deploy the site, so its button downloads the app instead of pointing to the source.
+
+## Without a Developer ID certificate
+
+`./scripts/release.sh --preview` signs with a certificate of your own. Apple checks nothing, so macOS stops people from opening Parola until they click Open Anyway in System Settings › Privacy & Security, once. The disk image and the release notes say how (`packaging/how-to-open.txt`). The desktop widgets are left out: they share a container with the app, and macOS gives one only to a team.
+
+Make the certificate once. It is called "Parola Preview" and lasts ten years:
+
+```sh
+cd "$(mktemp -d)"
+/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Parola Preview" \
+  -addext "basicConstraints=critical,CA:false" -addext "keyUsage=critical,digitalSignature" \
+  -addext "extendedKeyUsage=critical,codeSigning" -keyout key.pem -out certificate.pem
+/usr/bin/openssl pkcs12 -export -inkey key.pem -in certificate.pem -name "Parola Preview" -out parola-preview.p12
+security import parola-preview.p12 -k ~/Library/Keychains/login.keychain-db -T /usr/bin/codesign
+rm key.pem certificate.pem
+open .
+```
+
+The first time `codesign` uses it, macOS asks for your login password: choose Always Allow. Keep `parola-preview.p12` and its password in your password manager, then delete the file. Every preview has to be signed with this certificate: macOS ties the microphone, Accessibility and the other permissions to it, and with another one people are asked for all of them again.
+
+Then bump and push as above, and:
+
+```sh
+./scripts/release.sh --preview --ship     # as above, without notarizing
+```
+
+Publish it as a full release, not as a pre-release: installed copies look for `appcast.xml` in the latest full release. There is no Homebrew cask for a preview.
+
+When the Developer ID certificate comes, run `./scripts/release.sh --ship`. Installed previews update to it through Sparkle, with their library and settings. The rule a preview is signed with (`scripts/sign-app.sh`) also accepts a Developer ID in the name of Stefano Valloncini, so permissions and saved keys stay. If the name on the certificate is another one, people are asked again.
+
+An Apple Development certificate is no way round this. It is for your own devices and carries your e-mail address, so the script refuses it.
 
 ## Homebrew cask
 
