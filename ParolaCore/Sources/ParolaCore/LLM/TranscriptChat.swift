@@ -150,15 +150,15 @@ public enum TranscriptChat {
         }
     }
 
-    /// A transcript's segments with their keyword sets, so a condensed session tokenises once
+    /// A transcript's segments with their words, so a condensed session tokenises once
     /// instead of once per question.
     struct KeywordIndex {
         let segments: [TranscriptSegment]
-        let keywords: [Set<String>]
+        let words: [[String]]
 
         init(_ transcript: Transcript) {
             segments = transcript.segments
-            keywords = transcript.segments.map { TranscriptChat.keywordTokens($0.text) }
+            words = transcript.segments.map(LibraryPassages.words(of:))
         }
     }
 
@@ -199,8 +199,7 @@ public enum TranscriptChat {
         out += "\nRELEVANT EXCERPTS:\n"
         let remaining = budget.tokens - budget.condensedTurnTokens - budget.estimate(out)
         for segment in relevantSegments(in: index, question: question, maxTokens: remaining, budget: budget) {
-            let body = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            out += "\(Timecode.format(segment.start))  \(body)\n"
+            out += TranscriptPromptContext.timestampedLine(for: segment) ?? ""
         }
         return out
     }
@@ -220,13 +219,10 @@ public enum TranscriptChat {
         maxTokens: Int,
         budget: TokenBudget
     ) -> [TranscriptSegment] {
-        let questionTokens = keywordTokens(question)
-        guard !questionTokens.isEmpty, maxTokens > 0 else { return [] }
-        let ranked = zip(index.segments, index.keywords)
-            .compactMap { segment, keywords -> (segment: TranscriptSegment, score: Int)? in
-                let overlap = questionTokens.count { keywords.contains($0) }
-                return overlap > 0 ? (segment, overlap) : nil
-            }
+        let terms = LibraryPassages.terms(of: question)
+        guard !terms.isEmpty, maxTokens > 0 else { return [] }
+        let ranked = zip(index.segments, LibraryPassages.Hits(lines: [index.words], titles: [[]], terms: terms).scores(in: 0))
+            .compactMap { segment, score -> (segment: TranscriptSegment, score: Double)? in score > 0 ? (segment, score) : nil }
             .sorted { $0.score == $1.score ? $0.segment.start < $1.segment.start : $0.score > $1.score }
         var left = maxTokens
         var picked: [TranscriptSegment] = []
@@ -237,15 +233,6 @@ public enum TranscriptChat {
             picked.append(segment)
         }
         return picked.sorted { $0.start < $1.start }
-    }
-
-    static func keywordTokens(_ text: String) -> Set<String> {
-        Set(
-            text.lowercased()
-                .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-                .filter { $0.count >= 3 }
-                .map(String.init)
-        )
     }
 }
 

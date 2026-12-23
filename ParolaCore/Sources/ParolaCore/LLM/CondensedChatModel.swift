@@ -44,7 +44,9 @@ actor CondensedChatModel: LanguageModel {
     }
 
     private func model(for history: [ChatTurn]) async throws -> any LanguageModel {
-        let question = history.last(where: { $0.role == .user })?.text ?? ""
+        let asked = history.filter { $0.role == .user }.map(\.text).suffix(2)
+        // "And who does that?" is about what was asked before it.
+        let question = asked.last.map { AskedRecordings($0).followsUp ? asked.joined(separator: " ") : $0 } ?? ""
         let index = keywordIndex()
         let instructions = TranscriptChat.condensedInstructions(
             for: index,
