@@ -53,7 +53,7 @@ struct LiveCaptionsSheet: View {
                     captions
                 }
             }
-            .overlay(alignment: .topTrailing) { sourceChip }
+            .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) { sourceChip }
             .navigationTitle("Live Captions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -98,24 +98,30 @@ struct LiveCaptionsSheet: View {
             .padding(.horizontal, DS.Spacing.regular)
             .padding(.vertical, DS.Spacing.snug)
             .background(Capsule(style: .continuous).fill(Color(.secondarySystemFill)))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(DS.Layout.screenMargin)
     }
 
     private var captions: some View {
         let lines = captionLines
-        return VStack(spacing: DS.Spacing.regular) {
-            Spacer(minLength: 0)
-            ForEach(Array(lines.suffix(3).enumerated()), id: \.offset) { index, line in
-                let isNewest = index == min(lines.count, 3) - 1
-                Text(line)
-                    .font(isNewest ? .system(size: captionSize, weight: .semibold) : .title3)
-                    .foregroundStyle(isNewest ? Color.primary : Color.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+        // Scrolls so that a line never ends in dots at a large text size; the newest words stay at the bottom.
+        return ScrollView {
+            VStack(spacing: DS.Spacing.regular) {
+                ForEach(Array(lines.suffix(3).enumerated()), id: \.offset) { index, line in
+                    let isNewest = index == min(lines.count, 3) - 1
+                    Text(line)
+                        .font(isNewest ? .system(size: captionSize, weight: .semibold) : .title3)
+                        .foregroundStyle(isNewest ? Color.primary : Color.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
             }
+            .padding(.horizontal, DS.Spacing.large)
+            .padding(.bottom, DS.Spacing.large)
         }
-        .padding(.horizontal, DS.Spacing.large)
-        .padding(.bottom, DS.Spacing.large)
+        .defaultScrollAnchor(.bottom)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
         .mask(alignment: .top) {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 24)
@@ -282,6 +288,13 @@ private struct LiveCaptionsErrorCard: View {
     let onRetry: () -> Void
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            page
+            ScrollView { page }
+        }
+    }
+
+    private var page: some View {
         ContentUnavailableView {
             Image(systemName: humanError.symbol)
                 .font(.system(size: 40))
