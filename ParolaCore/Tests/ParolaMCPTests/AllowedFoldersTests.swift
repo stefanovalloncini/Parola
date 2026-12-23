@@ -87,6 +87,7 @@ struct AllowedFoldersTests {
 
     private static let editingTools = [
         "parola_rename_entry", "parola_set_entry_labels", "parola_move_entry", "parola_add_entry_note", "parola_add_word", "parola_remove_word",
+        "parola_select_model",
     ]
     private static let olderEdits = ["parola_app_restore_entry", "parola_app_summarize_latest_entry"]
     private static let olderDeletesAndSettings = [
@@ -130,7 +131,8 @@ struct AllowedFoldersTests {
             #expect(try await refusal(tool, ["id": "x"], from: server) == nil, "\(tool)")
         }
         #expect(await bridge.sent == [
-            "renameEntry", "setEntryLabels", "moveEntryToFolder", "addEntryNote", "addWord", "removeWord", "restoreEntry", "summarizeLatestEntry",
+            "renameEntry", "setEntryLabels", "moveEntryToFolder", "addEntryNote", "addWord", "removeWord", "selectModel", "restoreEntry",
+            "summarizeLatestEntry",
         ])
         #expect(try await refusal("parola_transcribe_file", ["path": tree.root + "/out/talk.wav"], from: server) != nil)
     }
