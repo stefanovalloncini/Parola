@@ -1,4 +1,5 @@
 import Foundation
+import ParolaCore
 
 /// Drives the first-run introduction: whether it's on screen, which half of it, and the flag that remembers it finished.
 @MainActor
@@ -16,12 +17,17 @@ final class IntroductionController {
     /// Set for this launch only, when something else (an opened URL) needs the main window.
     private(set) var isDeferred = false
 
+    /// The introduction's counterpart after an update; a launch shows one or the other.
+    @ObservationIgnored let whatsNew: WhatsNewController
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(
         defaults: UserDefaults,
         mode: AppBootstrap.Mode,
         showsInTestMode: Bool,
+        version: String = Parola.version,
+        features: FeatureSet = .all,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         self.defaults = defaults
@@ -44,6 +50,10 @@ final class IntroductionController {
         }
         #endif
         self.step = opening
+        self.whatsNew = WhatsNewController(
+            defaults: defaults, version: version, features: features,
+            usedBefore: defaults.bool(.introductionComplete), suppressed: mode == .test || environment["XCTestConfigurationFilePath"] != nil
+        )
     }
 
     var isPresented: Bool { !isComplete && !isDeferred && !isSuppressed }

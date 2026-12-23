@@ -61288,6 +61288,325 @@
         }
       }
     },
+    "What's New in Parola": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu in Parola"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novedades de Parola"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveautés de Parola"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novità di Parola"
+          }
+        }
+      }
+    },
+    "All Changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Änderungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los cambios"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les changements"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutte le modifiche"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua"
+          }
+        }
+      }
+    },
+    "Ask a question across your recordings, and each answer cites the lines it comes from.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stell eine Frage zu all deinen Aufnahmen. Jede Antwort nennt die Zeilen, aus denen sie stammt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz una pregunta sobre todas tus grabaciones y cada respuesta cita las líneas de las que sale."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posez une question sur l'ensemble de vos enregistrements : chaque réponse cite les lignes dont elle vient."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fai una domanda su tutte le tue registrazioni: ogni risposta cita le righe da cui viene."
+          }
+        }
+      }
+    },
+    "Select text in any app, hold Shift with the dictation shortcut and say what to change.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle Text in einer beliebigen App, halte Umschalt mit dem Diktat-Kurzbefehl und sag, was sich ändern soll."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecciona texto en cualquier app, mantén pulsada Mayúsculas con el atajo del dictado y di qué cambiar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez du texte dans n'importe quelle app, maintenez Maj avec le raccourci de la dictée et dites ce qu'il faut changer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona del testo in qualsiasi app, tieni premuto Maiusc con la scorciatoia della dettatura e di’ cosa cambiare."
+          }
+        }
+      }
+    },
+    "Notes while you record": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen während der Aufnahme"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas mientras grabas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des notes pendant l'enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note mentre registri"
+          }
+        }
+      }
+    },
+    "Open Notes during a recording, and each line keeps the time you began it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne während einer Aufnahme die Notizen. Jede Zeile behält die Zeit, zu der du sie begonnen hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Notas durante una grabación y cada línea conserva el momento en que la empezaste."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez Notes pendant un enregistrement : chaque ligne garde le moment où vous l'avez commencée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Note durante una registrazione: ogni riga conserva il momento in cui l'hai iniziata."
+          }
+        }
+      }
+    },
+    "Transcripts open at once": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkripte öffnen sich sofort"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las transcripciones se abren enseguida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les transcriptions s'ouvrent aussitôt"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le trascrizioni si aprono subito"
+          }
+        }
+      }
+    },
+    "With Whisper the first lines come within seconds, and the text stays on the same page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Whisper kommen die ersten Zeilen nach wenigen Sekunden, und der Text bleibt auf derselben Seite."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con Whisper, las primeras líneas llegan en unos segundos y el texto se queda en la misma página."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avec Whisper, les premières lignes arrivent en quelques secondes, et le texte reste sur la même page."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con Whisper le prime righe arrivano in pochi secondi, e il testo resta nella stessa pagina."
+          }
+        }
+      }
+    },
+    "Two new speech models": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwei neue Sprachmodelle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos modelos de voz nuevos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux nouveaux modèles vocaux"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due nuovi modelli vocali"
+          }
+        }
+      }
+    },
+    "Settings ▸ Local Models has Cohere Transcribe 2.0 Nano, the most accurate in our tests, and Parakeet TDT Ultra, the fastest.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unter Einstellungen ▸ Lokale Modelle findest du Cohere Transcribe 2.0 Nano, das genaueste in unseren Tests, und Parakeet TDT Ultra, das schnellste."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Ajustes ▸ Modelos locales están Cohere Transcribe 2.0 Nano, el más preciso en nuestras pruebas, y Parakeet TDT Ultra, el más rápido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Réglages ▸ Modèles locaux, vous trouverez Cohere Transcribe 2.0 Nano, le plus précis dans nos tests, et Parakeet TDT Ultra, le plus rapide."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Impostazioni ▸ Modelli locali: Cohere Transcribe 2.0 Nano, il più preciso nei nostri test, e Parakeet TDT Ultra, il più veloce."
+          }
+        }
+      }
+    },
     "Show Less": {
       "extractionState": "manual",
       "localizations": {

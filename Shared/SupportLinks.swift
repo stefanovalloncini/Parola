@@ -4,6 +4,7 @@ import Foundation
 enum SupportLinks {
     static let repository = URL(string: "https://github.com/stefanovalloncini/Parola")!
     static let releases = repository.appending(path: "releases")
+    static let changelog = repository.appending(path: "blob/main/CHANGELOG.md")
     static let feedback = repository.appending(path: "issues/new")
     static let site = URL(string: "https://parola.stefanovalloncini.com/")!
     static var website: URL { sitePage("") }

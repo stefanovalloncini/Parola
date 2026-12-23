@@ -374,6 +374,18 @@ extension ParolaAutomationServer {
                     return ParolaAutomationServer.introductionState(ctx.model.introduction)
                 }
             ),
+
+            AutomationCommand(
+                name: "showWhatsNew",
+                area: .window,
+                summary: "Opens the page Help ▸ What's New in Parola does. Replies {version}, or null for a build with no lines.",
+                kind: .mutating,
+                handler: { _, ctx in
+                    let whatsNew = ctx.model.introduction.whatsNew
+                    whatsNew.show()
+                    return .object(["version": whatsNew.page.map { .string($0.version) } ?? .null])
+                }
+            ),
         ]
     }
 }

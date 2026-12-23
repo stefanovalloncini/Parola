@@ -234,6 +234,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `showIntroduction` | — | Restart the first-run introduction, the way Help ▸ Show Introduction does. Works in test mode too, even without `--show-introduction`. |
 | `introductionNext` | — | Press Begin: the mark becomes the timeline and the voice reads. Does nothing in the second half. |
 | `introductionSkip` | — | Leave the introduction and mark it seen, as Get Started does. |
+| `showWhatsNew` | — | Open the page Help ▸ What's New in Parola does; test mode never opens it on its own. Replies `{version}`, `null` for a build with no lines. |
 
 The three introduction commands and `getState.introduction` all reply `{visible, step, steps}`.
 

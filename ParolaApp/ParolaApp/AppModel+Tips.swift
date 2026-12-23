@@ -6,7 +6,7 @@ extension AppModel {
         let take = recording.flatMap { $0.isArming || $0.isCapturing ? $0 : nil }
         return TipSituation(
             showsTips: defaults.bool(.showTips),
-            introductionUp: introduction.isPresented,
+            introductionUp: introduction.isPresented || introduction.whatsNew.owed != nil,
             dictating: dictationController.hasTakeInFlight,
             recordingElapsed: take?.elapsed(at: now)
         )
