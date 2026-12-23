@@ -54,7 +54,7 @@ struct PromptAnswerTests {
     @Test("a rewording is told the transcript's language, and a tidying is not: a meeting can be in two")
     func language() async throws {
         let german = "Die Leute kommen am neunundzwanzigsten um Viertel vor acht, aber nur zu dritt."
-        #expect(try await answer("Paraphrase", to: german, language: "de", replies: [german]).1.first?.hasSuffix("Write in German.") == true)
+        #expect(try await answer("Paraphrase", to: german, language: "de", replies: [german]).1.first?.hasSuffix("in other words, in German.") == true)
         #expect(try await answer("Professional tone", to: german, language: "de", replies: [german]).1.first?.hasSuffix("professional German.") == true)
         #expect(try await answer("Cleanup", to: german, language: "de", replies: [german]).1.first?.contains("German") == false)
     }

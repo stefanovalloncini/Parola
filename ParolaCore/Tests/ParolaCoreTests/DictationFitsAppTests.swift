@@ -16,7 +16,7 @@ struct DictationFitsAppTests {
 
     @Test("chats get Message and mail gets Email; every other app and page gets Voice")
     func kinds() {
-        #expect(styleName("com.tinyspeck.slackmacgap") == "Casual")
+        #expect(styleName("com.tinyspeck.slackmacgap") == "Message")
         #expect(styleName("com.apple.mail") == "Email")
         #expect(styleName("COM.apple.Mail") == "Email")
         for id in ["com.apple.Notes", "com.apple.iWork.Pages", "com.apple.Terminal", "com.apple.dt.Xcode", "com.example.Unknown"] {
@@ -26,7 +26,7 @@ struct DictationFitsAppTests {
 
         let safari = "com.apple.Safari"
         #expect(styleName(safari, "https://mail.google.com/mail/u/0/") == "Email")
-        #expect(styleName(safari, "https://discord.com/channels/1/2") == "Casual")
+        #expect(styleName(safari, "https://discord.com/channels/1/2") == "Message")
         #expect(styleName(safari, "https://discord.com/download") == nil)
         #expect(styleName(safari, "https://docs.google.com/document/d/1") == nil)
         #expect(styleName(safari, "https://notslack.com/app.slack.com") == nil)
@@ -44,7 +44,7 @@ struct DictationFitsAppTests {
         ]
         #expect(styleName(mail, workflows: workflows) == nil)
         #expect(styleName(safari, "https://mail.google.com/mail/", workflows: workflows) == "Concise")
-        #expect(styleName("com.apple.MobileSMS", workflows: workflows) == "Casual")
+        #expect(styleName("com.apple.MobileSMS", workflows: workflows) == "Message")
 
         let row = [mail: [DictationWorkflow(promptID: DictationModePreset.fitsAppID)]]
         let processor = PromptDictationProcessor(defaultPrompt: nil, workflows: row)
