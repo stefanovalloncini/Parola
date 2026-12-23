@@ -28,10 +28,12 @@ public extension URL {
         return URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "list" && $0.value?.isEmpty == false } == true
     }
 
-    /// True for a YouTube channel's page or one of its tabs, which stands for every video it has.
+    /// True for a YouTube channel's page or one of its tabs, which stands for every video it has. `/@name/live` is the video it streams now.
     var isYouTubeChannel: Bool {
-        guard isOnYouTube, let first = path.split(separator: "/").first else { return false }
-        return first.hasPrefix("@") || ["channel", "c", "user"].contains(first)
+        guard isOnYouTube else { return false }
+        let parts = path.split(separator: "/")
+        guard let first = parts.first, first.hasPrefix("@") || ["channel", "c", "user"].contains(first) else { return false }
+        return parts.last != "live" || parts.count != (first.hasPrefix("@") ? 2 : 3)
     }
 
     private var isOnYouTube: Bool {
@@ -59,7 +61,9 @@ extension LinkPlaylist {
             )
             throw ParolaError.linkDownloadFailed(failure)
         }
-        return LinkPlaylist(title: listed.lazy.compactMap(\.playlistTitle).first, videos: listed.filter(\.isAvailable).map(\.video))
+        var seen = Set<String>()
+        let videos = listed.filter { $0.isAvailable && seen.insert(SourceLink.key(for: $0.video.url) ?? $0.video.url.absoluteString).inserted }
+        return LinkPlaylist(title: listed.lazy.compactMap(\.playlistTitle).first, videos: videos.map(\.video))
     }
 
     static func arguments(url: URL) -> [String] {
