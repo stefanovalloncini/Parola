@@ -1091,6 +1091,12 @@ final class DictationController {
         let press = nextTake
         nextTake = .dictation
         takeAsks = press == .question
+        if takeAsks {
+            // A question that fails must not offer the last dictation's Try Again, which would type it.
+            lastOutcome = nil
+            lastCleanupFailure = nil
+            lastRecordID = nil
+        }
         guard let model = appModel else { return }
         switch press {
         case .edit:

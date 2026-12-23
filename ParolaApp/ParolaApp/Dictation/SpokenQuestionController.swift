@@ -236,8 +236,11 @@ final class SpokenQuestionController {
 
     /// Escape and ×: nothing more is written.
     func end() {
-        guard isUp else { return }
+        guard isUp, let card else { return }
+        let said = words
         stopWriting()
+        // What was said stays on the pill while it fades.
+        if card.ending == nil, !said.isEmpty { change(card.id) { $0.ending = .answered(said) } }
         close()
     }
 

@@ -130,7 +130,7 @@ struct SpokenQuestionTests {
             #expect(question.card?.ending == .answered("No."))
         } else {
             #expect(!question.isUp)
-            #expect(question.card?.ending == nil)
+            #expect(question.words == "Ten")
         }
         #expect(host.askLibrary.turns.count == (isReplaced ? 2 : 1))
     }
