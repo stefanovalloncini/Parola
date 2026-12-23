@@ -8,6 +8,7 @@ struct AskLibraryConversation: View {
 
     private static let end = "end"
 
+    @Environment(AppModel.self) private var model
     @Environment(\.transcriptTextStep) private var textStep
     @State private var columnWidth: CGFloat = 0
 
@@ -35,11 +36,22 @@ struct AskLibraryConversation: View {
             .headerBandSource()
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .onAppear { proxy.scrollTo(Self.end, anchor: .bottom) }
+            .onChange(of: ask.arriving == nil) { _, ended in if ended { announceAnswer() } }
             .onChange(of: ask.turns.last?.id) { _, _ in
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.end, anchor: .bottom) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// An answer asked for from another app is said by the dictation pill.
+    private func announceAnswer() {
+        guard model.appIsActive(), let turn = ask.turns.last else { return }
+        if let answer = turn.answer {
+            announce(ChatMarkdown.spoken(ChatMarkdown.blocks(LibraryAnswer.withoutCitations(answer.text))))
+        } else if let failure = turn.failure {
+            announce(failure.message, priority: .high)
+        }
     }
 
     /// Said once, where it changes: a question over the same recordings as the one before needs no note.

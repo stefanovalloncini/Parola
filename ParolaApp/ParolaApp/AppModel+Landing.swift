@@ -545,7 +545,10 @@ extension AppModel {
     /// The sound and the toast need no speaker names, so they don't wait for a voice pass.
     private func announceLanding(_ entry: LibraryEntry, _ landing: RunLanding) {
         let policy = landing.policy
-        if policy.sound, landing.batchJobID == nil { runFinished(finishedEntryRun(entry, transcript: landing.transcript)) }
+        if policy.sound, landing.batchJobID == nil {
+            let isTake = [.recording, .liveTake, .backgroundLiveTake].contains(landing.kind)
+            runFinished(finishedEntryRun(entry, transcript: landing.transcript), hasNotice: policy.announces || isTake)
+        }
         if policy.announces {
             arrivalNotice = ArrivalNotice(landed: entry, origin: ArrivalNotice.Origin(landing.kind))
         }

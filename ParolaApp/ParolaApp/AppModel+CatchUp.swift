@@ -6,6 +6,14 @@ enum CatchUpState: Equatable {
     case working
     case ready(String)
     case failed(AIFailure)
+
+    var spoken: String {
+        switch self {
+        case .working: String(localized: "Catching up…")
+        case .ready(let text): ChatMarkdown.spoken(ChatMarkdown.blocks(text))
+        case .failed(let failure): failure.message
+        }
+    }
 }
 
 extension AppModel {
@@ -34,6 +42,7 @@ extension AppModel {
             }
             guard !Task.isCancelled, let self else { return }
             self.catchUp = state
+            announce(state.spoken)
         }
     }
 

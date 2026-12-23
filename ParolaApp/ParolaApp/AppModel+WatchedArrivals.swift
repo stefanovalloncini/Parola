@@ -653,7 +653,7 @@ extension AppModel {
                 }
                 if laneOwesRing, watchedArrivals.isEmpty {
                     laneOwesRing = false
-                    runFinished(finishedLaneRun())
+                    runFinished(finishedLaneRun(), hasNotice: true)
                 }
                 pumpWatchedLane()
             } catch {

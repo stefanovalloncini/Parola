@@ -194,8 +194,12 @@ struct ErrorBanner: View {
 
     private var title: Text {
         if let take, let failed = Self.takeTitle(failedWhile: take.failedWhile) { return Text(verbatim: failed) }
-        guard let name = failedName, !name.isEmpty else { return Text("Something went wrong") }
-        return Text("Couldn't transcribe \(name)")
+        return Text(verbatim: Self.title(failed: failedName))
+    }
+
+    static func title(failed name: String?) -> String {
+        guard let name, !name.isEmpty else { return String(localized: "Something went wrong") }
+        return String(localized: "Couldn't transcribe \(name)")
     }
 
     /// A take that failed before its transcription began says what went wrong with the recording itself.

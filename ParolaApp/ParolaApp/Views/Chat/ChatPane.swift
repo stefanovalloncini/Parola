@@ -402,6 +402,7 @@ struct ChatPane: View {
         replies.forget(turn)
         switch ending {
         case .answered(let reply):
+            if model.appIsActive() { announce(ChatMarkdown.spoken(ChatMarkdown.blocks(reply.text))) }
             takeInKeptTurns()
             guard !displayedHistory.contains(where: { $0.id == turn.question.id }) else { return }
             displayedHistory += [turn.question, reply]
@@ -409,6 +410,7 @@ struct ChatPane: View {
         case .unanswered(let failure):
             giveBack(turn.question)
             turnFailure = failure
+            if let failure, model.appIsActive() { announce(failure.message, priority: .high) }
             takeInKeptTurns()
         }
     }
