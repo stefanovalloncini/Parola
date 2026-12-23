@@ -2605,7 +2605,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no pudo leer tu biblioteca, así que no ha cambiado nada. Inténtalo de nuevo."
+            "value": "Parola no ha podido leer tu biblioteca, así que no ha cambiado nada. Inténtalo de nuevo."
           }
         },
         "fr": {
@@ -4577,7 +4577,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ ejecuta otra copia de Parola. Instalar lo dirige a esta."
+            "value": "%@ ejecuta otra copia de Parola. “Instalar” lo dirige a esta."
           }
         },
         "fr": {
@@ -4722,7 +4722,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ aún no está en tu PATH. Añádelo en el archivo de inicio de tu shell para escribir parola por su nombre."
+            "value": "%@ aún no está en tu PATH. Añádelo en el archivo de inicio de tu shell para ejecutar parola solo con su nombre."
           }
         },
         "fr": {
@@ -4751,7 +4751,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no pudo leer el PATH de tu shell."
+            "value": "Parola no ha podido leer el PATH de tu shell."
           }
         },
         "fr": {
@@ -4809,7 +4809,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no pudo cambiar el comando. %@"
+            "value": "Parola no ha podido cambiar el comando. %@"
           }
         },
         "fr": {
@@ -5316,7 +5316,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las grabaciones, las reuniones, el texto en directo, los subtítulos y el dictado se quedan en este Mac con %@. Las carpetas vigiladas y Transcribir otra vez tienen su propia elección."
+            "value": "Las grabaciones, las reuniones, el texto en directo, los subtítulos y el dictado se quedan en este Mac con %@. Las carpetas vigiladas y “Transcribir otra vez” tienen su propia elección."
           }
         },
         "fr": {
@@ -18346,7 +18346,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Envía una transcripción desde su menú Enviar a. Con Enviar automáticamente activado, cada una nueva se envía sola, salvo cuando transcribes varios archivos a la vez."
+            "value": "Envía una transcripción desde su menú “Enviar a”. Con “Enviar automáticamente” activado, cada una nueva se envía sola, salvo cuando transcribes varios archivos a la vez."
           }
         },
         "fr": {
@@ -20278,7 +20278,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "También aparecen en el menú Grabando y en la barra de menús. Hasta 6, de 24 caracteres como máximo."
+            "value": "También aparecen en el menú Grabación y en la barra de menús. Hasta 6, de 24 caracteres como máximo."
           }
         },
         "fr": {
@@ -28107,7 +28107,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa primero Buscar automáticamente."
+            "value": "Activa primero “Buscar automáticamente”."
           }
         },
         "fr": {
@@ -29500,7 +29500,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haz clic y pulsa las teclas. También vale una sola: Fn, ⌘ derecha u ⌥ derecha."
+            "value": "Haz clic y pulsa las teclas. También vale una sola: Fn, ⌘ derecho u ⌥ derecho."
           }
         },
         "fr": {
@@ -33382,7 +33382,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada una sigue a Detectar hablantes hasta que la cambies. Las reuniones cuentan como audio de apps y del sistema."
+            "value": "Cada una sigue a “Detectar hablantes” hasta que la cambies. Las reuniones cuentan como audio de apps y del sistema."
           }
         },
         "fr": {
@@ -35019,7 +35019,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conectar añade Parola a %1$@ y guarda una copia del archivo. Después, %2$@ puede transcribir archivos y leer tus transcripciones."
+            "value": "“Conectar” añade Parola a %1$@ y guarda una copia del archivo. Después, %2$@ puede transcribir archivos y leer tus transcripciones."
           }
         },
         "fr": {
@@ -35077,7 +35077,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ ya tiene otra entrada parola: %2$@. Reemplazar la cambia por la de Parola y guarda una copia del archivo."
+            "value": "%1$@ ya tiene otra entrada parola: %2$@. “Reemplazar” la cambia por la de Parola y guarda una copia del archivo."
           }
         },
         "fr": {
@@ -35425,7 +35425,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reemplazar también quita su límite a las carpetas elegidas."
+            "value": "“Reemplazar” también quita su límite a las carpetas elegidas."
           }
         },
         "fr": {
@@ -35454,7 +35454,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mientras el bridge esté activado, también puede cambiar y eliminar entradas y cambiar ajustes."
+            "value": "Mientras el bridge esté activado, también puede cambiar y eliminar elementos y cambiar ajustes."
           }
         },
         "fr": {
@@ -35483,7 +35483,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitar elimina también el límite de tiempo que has puesto."
+            "value": "“Quitar” elimina también el límite de tiempo que has puesto."
           }
         },
         "fr": {
@@ -36150,7 +36150,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podrás editar cuando termine Transcribir otra vez."
+            "value": "Podrás editar cuando termine “Transcribir otra vez”."
           }
         },
         "fr": {
@@ -38635,7 +38635,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pon el foco en el texto de abajo y activa el dictado para capturar aquí."
+            "value": "Haz clic en el texto de abajo y activa el dictado para escribir aquí."
           }
         },
         "fr": {
@@ -42981,7 +42981,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando un hablante dice su nombre o lo llaman por él, Parola propone ese nombre. Nadie recibe un nombre hasta que elijas Usar."
+            "value": "Cuando un hablante dice su nombre o lo llaman por él, Parola propone ese nombre. Nadie recibe un nombre hasta que elijas “Usar”."
           }
         },
         "fr": {
@@ -43068,7 +43068,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no pudo sugerir nombres. %@"
+            "value": "Parola no ha podido sugerir nombres. %@"
           }
         },
         "fr": {
@@ -43481,7 +43481,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conservar ambas escribe una segunda nota con un contador."
+            "value": "“Conservar ambas” escribe una segunda nota con un contador."
           }
         },
         "fr": {
@@ -45591,7 +45591,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poco espacio en disco — la grabación se detiene sola por debajo de 200 MB."
+            "value": "Poco espacio en disco: la grabación se detiene sola por debajo de 200 MB."
           }
         },
         "fr": {
@@ -49412,7 +49412,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Por ejemplo, una carpeta de Apple Notes o de tu bóveda de Obsidian."
+            "value": "Por ejemplo, una carpeta de Notas de Apple o de tu bóveda de Obsidian."
           }
         },
         "fr": {
@@ -49703,7 +49703,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no hay personas — escribe un nombre abajo."
+            "value": "Aún no hay personas: escribe un nombre abajo."
           }
         },
         "fr": {
@@ -49934,7 +49934,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no se ha cronometrado ninguna transcripción — las nuevas registran cuánto tardan."
+            "value": "Aún no se ha cronometrado ninguna transcripción: las nuevas registran cuánto tardan."
           }
         },
         "fr": {
@@ -50166,7 +50166,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No llega sonido del Mac — comprueba que se está reproduciendo audio."
+            "value": "No llega sonido del Mac: comprueba que se está reproduciendo audio."
           }
         },
         "fr": {
@@ -50369,7 +50369,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se detecta ninguna voz — comprueba el micrófono."
+            "value": "No se detecta ninguna voz: comprueba el micrófono."
           }
         },
         "fr": {
@@ -51268,7 +51268,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se ha grabado nada — el modelo aún se estaba cargando."
+            "value": "No se ha grabado nada: el modelo aún se estaba cargando."
           }
         },
         "fr": {
@@ -51761,7 +51761,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ollama no responde en esa dirección — escribe el nombre del modelo."
+            "value": "Ollama no responde en esa dirección: escribe el nombre del modelo."
           }
         },
         "fr": {
@@ -54605,7 +54605,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pega un enlace — Parola descarga el audio en el Mac con yt-dlp."
+            "value": "Pega un enlace: Parola descarga el audio en el Mac con yt-dlp."
           }
         },
         "fr": {
@@ -55272,7 +55272,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige una app para darle un flujo de dictado personalizado."
+            "value": "Elige una app para darle sus propios ajustes de dictado."
           }
         },
         "fr": {
@@ -56206,7 +56206,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los usan el menú Exportar como, la exportación automática y la cola. Para añadir uno, elige Guardar como preajuste en la hoja de exportación."
+            "value": "Los usan el menú “Exportar como”, la exportación automática y la cola. Para añadir uno, elige “Guardar como preajuste” en la hoja de exportación."
           }
         },
         "fr": {
@@ -57936,7 +57936,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grabando"
+            "value": "Grabación"
           }
         },
         "fr": {
@@ -59711,7 +59711,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Algo se puede escapar. El audio de un archivo transcrito en línea sale tal cual, con todas las voces; tu vocabulario se queda aquí. Elige qué ocultar en «Preajustes de exportación»."
+            "value": "Sustituye nombres, números y direcciones antes de que salga el texto y los vuelve a poner en la respuesta en este Mac. Algo se puede escapar. El audio de un archivo transcrito en línea sale tal cual, con todas las voces; tu vocabulario se queda aquí. Elige qué ocultar en “Preajustes de exportación”."
           }
         },
         "fr": {
@@ -62460,7 +62460,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviar a está desactivado."
+            "value": "“Enviar a” está desactivado."
           }
         },
         "fr": {
@@ -62692,7 +62692,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El texto que tienes resaltado. Necesita el permiso de Accesibilidad."
+            "value": "El texto que tienes seleccionado. Necesita el permiso de Accesibilidad."
           }
         },
         "fr": {
@@ -66654,7 +66654,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detener y guardar conserva en tu biblioteca lo que has grabado hasta ahora."
+            "value": "“Detener y guardar” conserva en tu biblioteca lo que has grabado hasta ahora."
           }
         },
         "fr": {
@@ -70138,7 +70138,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ese no es un archivo de ajustes de Parola. Elige uno guardado con Exportar…"
+            "value": "Ese no es un archivo de ajustes de Parola. Elige uno guardado con “Exportar…”"
           }
         },
         "fr": {
@@ -71095,7 +71095,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no pudo guardar tu último cambio, así que la grabación no se ha recortado."
+            "value": "Parola no ha podido guardar tu último cambio, así que la grabación no se ha recortado."
           }
         },
         "fr": {
@@ -71124,7 +71124,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola no pudo guardar tu último cambio, así que la grabación no se ha cambiado."
+            "value": "Parola no ha podido guardar tu último cambio, así que la grabación no se ha cambiado."
           }
         },
         "fr": {
@@ -72139,7 +72139,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recortar al habla"
+            "value": "Dejar solo la parte hablada"
           }
         },
         "fr": {
@@ -73926,7 +73926,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La transcripción se sustituirá. Se quitarán su resumen, capítulos, tareas, favoritos, notas de segmentos, traducción, chat y asignaciones de hablantes. Si Generar un título y un resumen con IA está activado, se escribe un título nuevo de IA."
+            "value": "La transcripción se sustituirá. Se quitarán su resumen, capítulos, tareas, favoritos, notas de segmentos, traducción, chat y asignaciones de hablantes. Si “Generar un título y un resumen con IA” está activado, se escribe un título nuevo de IA."
           }
         },
         "fr": {
@@ -74158,7 +74158,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estas carpetas no están en el catálogo actual de modelos — suelen ser restos de versiones anteriores de la app. Se pueden eliminar sin riesgo."
+            "value": "Estas carpetas no están en el catálogo actual de modelos: suelen ser restos de versiones anteriores de la app. Se pueden eliminar sin riesgo."
           }
         },
         "fr": {
@@ -74216,7 +74216,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se quedan en la lista, y Reintentar los vuelve a iniciar."
+            "value": "Se quedan en la lista, y “Reintentar” los vuelve a iniciar."
           }
         },
         "fr": {
@@ -77719,7 +77719,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traducido a"
+            "value": "Traducida a"
           }
         },
         "fr": {
@@ -79891,7 +79891,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa Añadir formato arriba para elegir los archivos que Parola escribe junto a cada audio o vídeo transcrito."
+            "value": "Usa “Añadir formato” arriba para elegir los archivos que Parola escribe junto a cada audio o vídeo transcrito."
           }
         },
         "fr": {
@@ -80703,7 +80703,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cifras del mismo ancho, para que las horas queden alineadas."
+            "value": "Cifras del mismo ancho, para que los tiempos queden alineados."
           }
         },
         "fr": {
@@ -80993,7 +80993,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se usa en el elemento activo de la barra lateral, los botones principales y otros resaltados."
+            "value": "Se usa en el elemento activo de la barra lateral, los botones principales y otros elementos destacados."
           }
         },
         "fr": {
@@ -82390,7 +82390,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sustituciones de palabras que se aplican al texto dictado tras cada grabación."
+            "value": "Sustituciones de palabras que se aplican al texto dictado tras cada dictado."
           }
         },
         "fr": {
@@ -83724,7 +83724,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu yt-dlp (%@) está desactualizado — actualízalo y vuelve a intentarlo."
+            "value": "Tu yt-dlp (%@) está desactualizado: actualízalo y vuelve a intentarlo."
           }
         },
         "fr": {
@@ -83782,7 +83782,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu yt-dlp está desactualizado — actualízalo y vuelve a intentarlo."
+            "value": "Tu yt-dlp está desactualizado: actualízalo y vuelve a intentarlo."
           }
         },
         "fr": {
@@ -92776,7 +92776,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se aplican a las transcripciones nuevas. Transcribir otra vez los aplica a una que ya tengas."
+            "value": "Se aplican a las transcripciones nuevas. “Transcribir otra vez” los aplica a una que ya tengas."
           }
         },
         "fr": {
@@ -95226,7 +95226,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige Guardar en la biblioteca en un dictado para conservarlo con tus transcripciones."
+            "value": "Elige “Guardar en la biblioteca” en un dictado para conservarlo con tus transcripciones."
           }
         },
         "fr": {
@@ -97423,7 +97423,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se han conservado tus cambios. Transcribir otra vez hace la transcripción completa."
+            "value": "Se han conservado tus cambios. “Transcribir otra vez” hace la transcripción completa."
           }
         },
         "fr": {
@@ -101893,7 +101893,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Su mensaje: «%@»"
+            "value": "Su mensaje: “%@”"
           }
         },
         "fr": {
@@ -103575,7 +103575,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La primera vez, macOS pregunta si Parola puede usar Recordatorios, y las tareas van a tu lista por omisión."
+            "value": "La primera vez, macOS pregunta si Parola puede usar Recordatorios, y las tareas van a tu lista predeterminada."
           }
         },
         "fr": {
@@ -106785,7 +106785,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando la traducción automática está lista, escribe también nombre.es.srt junto a nombre.srt. Activa Traducir transcripciones nuevas en los ajustes de Traducción."
+            "value": "Cuando la traducción automática está lista, escribe también nombre.es.srt junto a nombre.srt. Activa “Traducir transcripciones nuevas” en los ajustes de Traducción."
           }
         },
         "fr": {
@@ -111242,7 +111242,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un fragmento que sale repetitivo o dudoso se decodifica de nuevo, cada vez 0,2 más alto, hasta 1."
+            "value": "Un fragmento que sale repetitivo o dudoso se descodifica de nuevo, cada vez 0,2 más alto, hasta 1."
           }
         },
         "fr": {
@@ -111619,7 +111619,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Transcribir ahora abre el primero; los demás esperan su turno en la cola."
+            "value" : "“Transcribir ahora” abre el primero; los demás esperan su turno en la cola."
           }
         },
         "fr" : {
@@ -111880,7 +111880,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envía cada transcripción nueva a los destinos con Enviar automáticamente activado."
+            "value" : "Envía cada transcripción nueva a los destinos con “Enviar automáticamente” activado."
           }
         },
         "fr" : {
@@ -112721,7 +112721,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin editar: %@ se negó o no respondió"
+            "value": "Sin editar: %@ se ha negado o no ha respondido"
           }
         },
         "fr": {
@@ -112750,7 +112750,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin editar: el servicio de IA se negó o no respondió"
+            "value": "Sin editar: el servicio de IA se ha negado o no ha respondido"
           }
         },
         "fr": {
@@ -112866,7 +112866,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin editar: el modelo no pudo terminar"
+            "value": "Sin editar: el modelo no ha podido terminar"
           }
         },
         "fr": {
@@ -114977,7 +114977,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuando corriges una palabra justo después de dictarla, el par entra en esta lista. Un aviso ofrece Deshacer."
+            "value": "Cuando corriges una palabra justo después de dictarla, el par entra en esta lista. Un aviso ofrece “Deshacer”."
           }
         },
         "fr": {
@@ -117065,7 +117065,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Notes"
+            "value": "Notas de Apple"
           }
         },
         "fr": {
@@ -117123,7 +117123,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade una nota a una carpeta de Apple Notes."
+            "value": "Añade una nota a una carpeta de Notas de Apple."
           }
         },
         "fr": {

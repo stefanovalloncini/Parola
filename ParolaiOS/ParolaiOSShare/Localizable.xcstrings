@@ -188,7 +188,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola lo transcribirá cuando la abras."
+            "value": "Parola lo transcribirá cuando abras la app."
           }
         },
         "fr": {
@@ -304,7 +304,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola los transcribirá la próxima vez que la abras."
+            "value": "Parola los transcribirá la próxima vez que abras la app."
           }
         },
         "fr": {
