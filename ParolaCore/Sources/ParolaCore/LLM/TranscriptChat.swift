@@ -154,11 +154,11 @@ public enum TranscriptChat {
     /// instead of once per question.
     struct KeywordIndex {
         let segments: [TranscriptSegment]
-        let words: [[String]]
+        let words: LibraryPassages.Words
 
         init(_ transcript: Transcript) {
             segments = transcript.segments
-            words = transcript.segments.map(LibraryPassages.words(of:))
+            words = LibraryPassages.Words(lines: transcript.segments.map(LibraryPassages.words(of:)))
         }
     }
 
@@ -221,7 +221,7 @@ public enum TranscriptChat {
     ) -> [TranscriptSegment] {
         let terms = LibraryPassages.terms(of: question)
         guard !terms.isEmpty, maxTokens > 0 else { return [] }
-        let ranked = zip(index.segments, LibraryPassages.Hits(lines: [index.words], titles: [[]], terms: terms).scores(in: 0))
+        let ranked = zip(index.segments, LibraryPassages.Hits(index.words, terms: terms).scores(in: 0))
             .compactMap { segment, score -> (segment: TranscriptSegment, score: Double)? in score > 0 ? (segment, score) : nil }
             .sorted { $0.score == $1.score ? $0.segment.start < $1.segment.start : $0.score > $1.score }
         var left = maxTokens
