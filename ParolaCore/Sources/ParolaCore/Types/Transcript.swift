@@ -113,7 +113,8 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// Damaged audio the run read past as silence; nil when every part of the file decoded.
     public var skippedAudio: SkippedAudio?
 
-    /// Set on a merged conversation when any of its tracks was read past as silence or had its language guessed, which the fields above keep only for one track at most; nil otherwise.
+    /// Set on a merged conversation when any of its tracks was read past as silence or had its language guessed, which the fields above keep only for one track at most,
+    /// and on a transcript whose note of such a thing can't be read; nil otherwise.
     public var hasUnsureTrack: Bool?
 
     /// The audio track picked by hand that the run read, by its id in the file; nil when the run read what a player plays.
@@ -188,8 +189,12 @@ public struct Transcript: Codable, Hashable, Sendable {
         speakersSkipped = try? c.decodeIfPresent(SpeakersSkipped.self, forKey: .speakersSkipped)
         speakerModelName = try c.decodeIfPresent(String.self, forKey: .speakerModelName)
         skippedAudio = try? c.decodeIfPresent(SkippedAudio.self, forKey: .skippedAudio)
-        hasUnsureTrack = try? c.decodeIfPresent(Bool.self, forKey: .hasUnsureTrack)
         audioTrack = try? c.decodeIfPresent(Int32.self, forKey: .audioTrack)
+        let unsure = try? c.decodeIfPresent(Bool.self, forKey: .hasUnsureTrack)
+        // Each of the three says some audio may have gone unheard, so one that can't be read still says it.
+        let unreadable = (c.contains(.skippedAudio) && skippedAudio == nil) || (c.contains(.audioTrack) && audioTrack == nil)
+            || (c.contains(.hasUnsureTrack) && unsure == nil)
+        hasUnsureTrack = unreadable ? true : unsure
         mediaTimecode = try c.decodeIfPresent(Double.self, forKey: .mediaTimecode)
         staleAfterTrim = try? c.decodeIfPresent([TrimStalePart].self, forKey: .staleAfterTrim)
     }

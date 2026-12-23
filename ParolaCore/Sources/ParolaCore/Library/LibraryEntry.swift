@@ -47,8 +47,6 @@ public struct LibraryEntry: Identifiable, Hashable, Sendable {
     /// The moments flagged in this recording, earliest first.
     public var flags: [EntryFlag] { (manifest.flags ?? []).sortedByTime() }
     public var takeNotes: [TakeNote] { (manifest.takeNotes ?? []).sortedByTime() }
-    /// Whether the audio is to stay whatever its age.
-    public var keepsAudio: Bool { manifest.keepsAudio == true }
     /// When this library took the entry in: the moment its id was made, or its own date when that is later. A bundle brought in from elsewhere keeps the older date it was made on.
     public var addedAt: Date { max(createdAt, Self.date(inID: id) ?? createdAt) }
     /// The people this transcript's speakers stand for.

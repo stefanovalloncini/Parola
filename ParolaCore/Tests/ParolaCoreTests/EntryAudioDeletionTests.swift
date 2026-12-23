@@ -131,8 +131,79 @@ struct EntryAudioDeletionTests {
         #expect(LibraryEntry.date(inID: "an entry named by hand") == nil)
     }
 
+    @Test("audio that goes by age stays when the disk says it is kept, pinned, a favorite or changed since it was judged, or can't say")
+    func ageRefusesWhatTheDiskHolds() async throws {
+        let (store, folder) = try makeLibrary()
+        let elsewhere = LibraryStore(storeAt: folder, extraIndexer: nil, seams: LibraryStore.TestSeams())
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let kept = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
+        let pinned = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
+        let favorite = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
+        let rerun = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
+        let untouched = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
+        let judged = Dictionary(uniqueKeysWithValues: await store.list().map { ($0.id, $0.manifest) })
+        try await elsewhere.setKeepsAudio(true, for: [kept.id])
+        try await elsewhere.setPinned(true, for: pinned.id)
+        try await elsewhere.setFavoriteSegments([0], for: favorite.id)
+        try await elsewhere.replaceTranscriptKeepingPrevious(transcribed(), for: rerun.id)
+
+        for entry in [kept, pinned, favorite, rerun] {
+            await #expect(throws: LibraryStore.AudioStays()) { try await store.deleteAudio(of: entry.id, judged: judged[entry.id]) }
+            #expect(try names(in: entry.bundleURL).contains("audio.m4a"))
+        }
+        let list = try Data(contentsOf: store.keptAudioURL)
+        try Data("[ half a list".utf8).write(to: store.keptAudioURL)
+        await #expect(throws: LibraryStore.AudioStays()) { try await store.deleteAudio(of: untouched.id, judged: judged[untouched.id]) }
+        await #expect(throws: (any Error).self, "a list that can't be read is never written over") {
+            try await store.setKeepsAudio(true, for: [untouched.id])
+        }
+        #expect(try names(in: untouched.bundleURL).contains("audio.m4a"))
+        try list.write(to: store.keptAudioURL)
+        try await store.deleteAudio(of: untouched.id, judged: judged[untouched.id])
+        #expect(try !names(in: untouched.bundleURL).contains("audio.m4a"))
+    }
+
+    @Test("what vouches for a transcript goes with it: a re-run, a transcript put back or other audio leaves nothing vouched for")
+    func proofGoesWithItsTranscript() async throws {
+        let (store, _) = try makeLibrary()
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        func vouched(_ id: LibraryEntry.ID) async throws -> Bool { try await store.load(id).entry.manifest.isFullTranscription == true }
+        let rerun = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
+        let remixed = try await store.add(transcript: transcribed(), audioSource: audio, isFullTranscription: true)
+        let plain = try await store.add(transcript: transcribed(), audioSource: audio)
+        let rerunBefore = try await vouched(rerun.id)
+        let plainBefore = try await vouched(plain.id)
+
+        try await store.replaceTranscriptKeepingPrevious(transcribed(), for: rerun.id)
+        let afterRerun = try await vouched(rerun.id)
+        try await store.setTranscriptionDetails(modelName: "tiny", language: "en", isFullTranscription: true, for: rerun.id)
+        let afterVouching = try await vouched(rerun.id)
+        try await store.restorePreviousTranscript(of: rerun.id)
+        let afterPuttingBack = try await vouched(rerun.id)
+        try await store.replaceAudio(of: remixed.id, with: try makeAudio())
+        let afterRemix = try await vouched(remixed.id)
+
+        #expect(rerunBefore)
+        #expect(!plainBefore)
+        #expect(!afterRerun)
+        #expect(afterVouching)
+        #expect(!afterPuttingBack)
+        #expect(!afterRemix)
+    }
+
+    @Test("a note of unheard audio that can't be read still counts as one")
+    func unreadableNoteCounts() throws {
+        for note in [#""skippedAudio":"some""#, #""audioTrack":"two""#, #""hasUnsureTrack":"maybe""#] {
+            let stored = Data(#"{"segments":[],"language":"en","modelName":"tiny",\#(note)}"#.utf8)
+            let transcript = try JSONDecoder().decode(Transcript.self, from: stored)
+            #expect(transcript.hasUnsureTrack == true, "\(note)")
+        }
+    }
+
     #if os(macOS)
-    @Test("media another reader has open shows as open, and as closed once it is done")
+    @Test("media shows as open while another reader has it, and when its folder can't be listed")
     func openMediaShows() async throws {
         let (store, _) = try makeLibrary()
         let audio = try makeAudio()
@@ -143,9 +214,11 @@ struct EntryAudioDeletionTests {
         let whileRead = LibraryStore.mediaIsOpen(in: entry.bundleURL)
         try reader.close()
         let afterwards = LibraryStore.mediaIsOpen(in: entry.bundleURL)
+        let unlisted = LibraryStore.mediaIsOpen(in: entry.bundleURL.appendingPathComponent("gone"))
 
         #expect(whileRead)
         #expect(!afterwards)
+        #expect(unlisted)
     }
 
     @Test("a copy to play that finishes after its entry's audio was deleted is not kept in the entry")

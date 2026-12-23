@@ -386,7 +386,6 @@ struct LibraryStoreTrimTests {
         try await library.store.renameEntry(entry.id, to: "Nuovo titolo")
         try await library.store.setLabels(["lavoro"], for: entry.id)
         try await library.store.setPinned(true, for: entry.id)
-        try await library.store.setKeepsAudio(true, for: entry.id)
         _ = try await library.store.setFolder(folder, for: [entry.id])
 
         let restored = try await library.store.restoreReplacedContent(of: entry.id, from: trim.original.id).entry
@@ -394,7 +393,6 @@ struct LibraryStoreTrimTests {
         #expect(restored.title == "Nuovo titolo")
         #expect(restored.labels == ["lavoro"])
         #expect(restored.pinned)
-        #expect(restored.keepsAudio)
         #expect(restored.folderID == folder)
         #expect(restored.createdAt == entry.createdAt)
         #expect(restored.flags.map(\.time) == [3, 7.5])
