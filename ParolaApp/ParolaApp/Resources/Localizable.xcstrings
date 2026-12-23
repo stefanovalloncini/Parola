@@ -21093,31 +21093,31 @@
         }
       }
     },
-    "Apple Intelligence and the models you download here answer on this Mac. Anything else sends the text of the transcript to that service.": {
+    "Apple Intelligence and the models you download here work on this Mac. Your services get the text of the transcript.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence und die Modelle, die du hier lädst, antworten auf diesem Mac. Alle anderen Optionen senden den Text des Transkripts an den jeweiligen Dienst."
+            "value": "Apple Intelligence und die Modelle, die du hier lädst, arbeiten auf diesem Mac. Deine Dienste erhalten den Text des Transkripts."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence y los modelos que descargues aquí responden en este Mac. Cualquier otro servicio recibe el texto de la transcripción."
+            "value": "Apple Intelligence y los modelos que descargas aquí funcionan en este Mac. Tus servicios reciben el texto de la transcripción."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence et les modèles que vous téléchargez ici répondent sur ce Mac. Tout autre choix envoie le texte de la transcription à ce service."
+            "value": "Apple Intelligence et les modèles téléchargés ici fonctionnent sur ce Mac. Vos services reçoivent le texte de la transcription."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence e i modelli che scarichi qui rispondono su questo Mac. Tutto il resto manda il testo della trascrizione a quel servizio."
+            "value": "Apple Intelligence e i modelli che scarichi qui lavorano su questo Mac. I tuoi servizi ricevono il testo della trascrizione."
           }
         }
       }
@@ -48915,6 +48915,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun tempo registrato finora: le nuove trascrizioni misurano quanto impiegano."
+          }
+        }
+      }
+    },
+    "Add one if you have an account with OpenAI, Anthropic or another service.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge einen hinzu, wenn du ein Konto bei OpenAI, Anthropic oder einem anderen Dienst hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade uno si tienes una cuenta en OpenAI, Anthropic u otro servicio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez-en un si vous avez un compte chez OpenAI, Anthropic ou un autre service."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungine uno se hai un account con OpenAI, Anthropic o un altro servizio."
           }
         }
       }
@@ -79172,31 +79201,31 @@
         }
       }
     },
-    "Use for": {
+    "Which AI does what": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verwenden für"
+            "value": "Welche KI was macht"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usar para"
+            "value": "Qué IA hace cada cosa"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utiliser pour"
+            "value": "Quelle IA fait quoi"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa per"
+            "value": "Quale AI fa cosa"
           }
         }
       }
@@ -113571,31 +113600,31 @@
         }
       }
     },
-    "Questions across your recordings. Another service gets passages from the recordings each question reads.": {
+    "Questions about your whole library. A service gets the passages each one needs.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fragen zu mehreren Aufnahmen. Ein anderer Dienst erhält Passagen aus den Aufnahmen, die für jede Frage gelesen werden."
+            "value": "Fragen zu deiner ganzen Mediathek. Ein Dienst erhält die Passagen, die jede Frage braucht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preguntas sobre varias grabaciones. Otro servicio recibe pasajes de las grabaciones que se leen para cada pregunta."
+            "value": "Preguntas sobre toda tu biblioteca. Un servicio recibe los pasajes que necesita cada una."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questions sur plusieurs enregistrements. Un autre service reçoit des passages des enregistrements consultés pour chaque question."
+            "value": "Les questions sur toute votre bibliothèque. Un service reçoit les passages nécessaires à chacune."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Domande su più registrazioni. Un altro servizio riceve passaggi delle registrazioni lette per ogni domanda."
+            "value": "Domande su tutta la libreria. Un servizio riceve i passaggi che servono a ciascuna."
           }
         }
       }

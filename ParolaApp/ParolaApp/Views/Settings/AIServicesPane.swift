@@ -36,7 +36,7 @@ struct AIServicesPane: View {
             onDeviceSection
             servicesSection
             useForSection
-            SettingHelper(text: "Apple Intelligence and the models you download here answer on this Mac. Anything else sends the text of the transcript to that service.")
+            SettingHelper(text: "Apple Intelligence and the models you download here work on this Mac. Your services get the text of the transcript.")
             ResetPaneButton(scope: .aiServices)
         }
         .task { onDevice = await LanguageModelFactory.onDeviceAvailability() }
@@ -111,7 +111,7 @@ struct AIServicesPane: View {
         Group {
             let services = model.listedAIServices
             if services.isEmpty {
-                InlineEmptyText("No services yet")
+                InlineEmptyText("No services yet", example: "Add one if you have an account with OpenAI, Anthropic or another service.")
             } else {
                 ForEach(Array(services.enumerated()), id: \.element.id) { position, service in
                     AIServiceRow(
@@ -222,7 +222,7 @@ struct AIServicesPane: View {
     // MARK: - Use for
 
     private var useForSection: some View {
-        SettingsSection("Use for") {
+        SettingsSection("Which AI does what") {
             ForEach(Array(LanguageModelTask.allCases.enumerated()), id: \.element) { position, task in
                 SettingRow(AIServicesPane.taskTitle(task), description: AIServicesPane.taskDescription(task)) {
                     Picker("", selection: binding(for: task)) {
@@ -257,7 +257,7 @@ struct AIServicesPane: View {
 
     static func taskDescription(_ task: LanguageModelTask) -> LocalizedStringKey? {
         switch task {
-        case .libraryQuestions: "Questions across your recordings. Another service gets passages from the recordings each question reads."
+        case .libraryQuestions: "Questions about your whole library. A service gets the passages each one needs."
         case .dictationCleanup: "Edit by voice and Ask by voice send it the text you select."
         case .summary, .cardMetadata, .chat, .prompts, .translation: nil
         }
