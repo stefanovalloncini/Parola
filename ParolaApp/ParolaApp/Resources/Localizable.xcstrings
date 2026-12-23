@@ -1016,6 +1016,35 @@
         }
       }
     },
+    "The Library page shows these same settings. You can change them in either place.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Mediathek-Seite zeigt dieselben Einstellungen. Sie lassen sich an beiden Stellen ändern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La página Biblioteca muestra estos mismos ajustes. Puedes cambiarlos en cualquiera de los dos sitios."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La page Bibliothèque affiche ces mêmes réglages. Vous pouvez les changer à l'un ou l'autre endroit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pagina Libreria mostra queste stesse impostazioni. Puoi cambiarle da una parte o dall'altra."
+          }
+        }
+      }
+    },
     "When It's Done": {
       "extractionState": "manual",
       "localizations": {
@@ -21421,6 +21450,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gli aggiornamenti automatici non sono disponibili in questa build."
+          }
+        }
+      }
+    },
+    "Automatic: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatico: %@"
           }
         }
       }
@@ -45349,6 +45407,35 @@
         }
       }
     },
+    "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erforderlich zum Transkribieren von YouTube- und anderen Videolinks. Das Audio wird auf diesen Mac geladen, nichts wird hochgeladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesario para transcribir enlaces de YouTube y de otros vídeos. El audio se descarga en este Mac y no se sube nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nécessaire pour transcrire les liens YouTube et d'autres vidéos. L'audio est téléchargé sur ce Mac et rien n'est envoyé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serve per trascrivere i link di YouTube e di altri video. L'audio viene scaricato su questo Mac e non viene caricato nulla."
+          }
+        }
+      }
+    },
     "Never": {
       "extractionState": "manual",
       "localizations": {
@@ -56751,35 +56838,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riascolta"
-          }
-        }
-      }
-    },
-    "Required to transcribe YouTube and other video links. Audio downloads locally; no upload happens.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erforderlich zum Transkribieren von YouTube- und anderen Videolinks. Das Audio wird lokal heruntergeladen, nichts wird hochgeladen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Necesario para transcribir enlaces de YouTube y de otros vídeos. El audio se descarga en el Mac; no se sube nada."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nécessaire pour transcrire les liens YouTube et d'autres vidéos. L'audio est téléchargé en local ; rien n'est envoyé."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Necessario per trascrivere i link di YouTube e di altri video. L'audio si scarica in locale e non viene caricato nulla."
           }
         }
       }
@@ -68705,35 +68763,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La tua organizzazione ha disattivato il motore %@."
-          }
-        }
-      }
-    },
-    "The Library page shows these same settings; a change in either place persists.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Mediathek-Seite zeigt dieselben Einstellungen; eine Änderung an einer der beiden Stellen bleibt erhalten."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La página Biblioteca muestra estos mismos ajustes; un cambio en cualquiera de los dos sitios se mantiene."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La page Bibliothèque affiche ces mêmes réglages ; une modification à l'un ou l'autre endroit est conservée."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La pagina Libreria mostra queste stesse impostazioni; una modifica in uno dei due punti viene mantenuta."
           }
         }
       }
@@ -91079,35 +91108,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lo usano i sottotitoli in tempo reale e la trascrizione in tempo reale di una registrazione. Automatico sceglie Parakeet quando è installato e conosce la lingua, perché consuma meno di Whisper."
-          }
-        }
-      }
-    },
-    "Automatic (%@)": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisch (%@)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automático (%@)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatique (%@)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatico (%@)"
           }
         }
       }

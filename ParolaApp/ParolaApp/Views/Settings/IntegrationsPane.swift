@@ -35,7 +35,7 @@ struct IntegrationsPane: View {
     @ViewBuilder private var parolaCopy: some View {
         ToolStatusRow(
             name: "yt-dlp",
-            description: "Required to transcribe YouTube and other video links. Audio downloads locally; no upload happens.",
+            description: "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.",
             available: true,
             status: copyStatus(version: model.linkTools.ytDlpVersion?.text ?? model.linkTools.status?.ytDlpTag, origin: model.linkTools.ytDlpOriginLabel),
             isStale: model.linkTools.ytDlpIsStale
@@ -111,7 +111,7 @@ struct IntegrationsPane: View {
     @ViewBuilder private var systemCopy: some View {
         ToolStatusRow(
             name: "yt-dlp",
-            description: "Required to transcribe YouTube and other video links. Audio downloads locally; no upload happens.",
+            description: "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.",
             available: true,
             status: copyStatus(version: model.linkTools.ytDlpVersion?.text, origin: model.linkTools.ytDlpOriginLabel),
             isStale: model.linkTools.ytDlpIsStale,
@@ -175,7 +175,7 @@ struct IntegrationsPane: View {
     @ViewBuilder private var notSetUp: some View {
         ToolStatusRow(
             name: "yt-dlp",
-            description: "Required to transcribe YouTube and other video links. Audio downloads locally; no upload happens.",
+            description: "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.",
             available: false,
             status: String(localized: "Not set up"),
             isStale: false
