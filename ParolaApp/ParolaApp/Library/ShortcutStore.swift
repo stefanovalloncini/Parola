@@ -35,6 +35,8 @@ final class ShortcutStore {
     private(set) var collapsedChoice: Bool?
     /// Bundle IDs the user took off the Record an App lists, in the order they were hidden.
     private(set) var hiddenApps: [String] = []
+    /// Set by Edit Shortcuts…, so the Shortcuts pane opens at the buttons instead of the keys.
+    var asksForButtons = false
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let features: FeatureSet
