@@ -40,6 +40,24 @@ private struct VoiceCardFrame<Content: View>: View {
     }
 }
 
+/// The voice on the left, its menu on the right, between hairlines, as a row of a grouped form.
+private struct VoiceRow<Control: View>: View {
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        Divider()
+        HStack(spacing: DS.Spacing.small) {
+            Text("Voice")
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.primaryText)
+                .accessibilityHidden(true)
+            Spacer(minLength: DS.Spacing.small)
+            control
+        }
+        Divider()
+    }
+}
+
 private struct PreviewButton: View {
     let name: String
     let isPreviewing: Bool
@@ -90,13 +108,18 @@ private struct BuiltInVoiceCard: View {
             Text("ReadAloud.Card.BuiltIn.Detail")
                 .font(DS.Font.body)
                 .foregroundStyle(DS.Color.secondaryText)
-            Picker("Voice", selection: $selection) {
-                ForEach(entries) { entry in
-                    Text(entry.title).tag(entry.voice).disabled(!entry.isUsable)
+            VoiceRow {
+                Picker("Voice", selection: $selection) {
+                    ForEach(entries) { entry in
+                        Text(entry.title).tag(entry.voice).disabled(!entry.isUsable)
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .tint(nil)
+                .fixedSize()
+                .axLeaf("Picker.Voice")
             }
-            .pickerStyle(.menu)
-            .axLeaf("Picker.Voice")
             HStack(spacing: DS.Spacing.small) {
                 Spacer(minLength: 0)
                 PreviewButton(
@@ -190,19 +213,26 @@ private struct NeuralVoiceCard: View {
             }
             credit
             if options.count > 1 {
-                Picker("Voice", selection: pickerSelection) {
-                    ForEach(options) { option in
-                        Text(verbatim: ReadAloudVoices.voiceTitle(option)).tag(option.id)
+                VoiceRow {
+                    Picker("Voice", selection: pickerSelection) {
+                        ForEach(options) { option in
+                            Text(verbatim: ReadAloudVoices.voiceTitle(option)).tag(option.id)
+                        }
                     }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .tint(nil)
+                    .fixedSize()
+                    .disabled(isDownloading)
+                    .axLeaf("Picker.Voice.\(pack.id)")
                 }
-                .pickerStyle(.menu)
-                .disabled(isDownloading)
-                .axLeaf("Picker.Voice.\(pack.id)")
             } else if let only = options.first {
-                Text(verbatim: ReadAloudVoices.voiceTitle(only))
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Color.primaryText)
-                    .axLeaf("Text.Voice.\(pack.id)")
+                VoiceRow {
+                    Text(verbatim: ReadAloudVoices.voiceTitle(only))
+                        .font(DS.Font.body)
+                        .foregroundStyle(DS.Color.primaryText)
+                        .axLeaf("Text.Voice.\(pack.id)")
+                }
             }
             if let note = sampleNote {
                 Text(note)
