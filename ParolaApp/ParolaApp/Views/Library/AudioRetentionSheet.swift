@@ -57,13 +57,14 @@ struct AudioRetentionSheet: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: DS.Spacing.small) {
                         ForEach(ask.recordings) { recording in
+                            if recording.id != ask.recordings.first?.id { Divider() }
                             row(recording)
-                            Divider()
                         }
                     }
                 }
+                Divider()
             }
-            note(Text("From now on, the audio of recordings and added files goes \(ask.days) days after they were added. Pinned ones, ones with favorites, ones you choose Keep Audio for and any whose transcript Parola can't be sure is complete stay as they are."), leaf: "Text.Rule")
+            note(Text("From now on, audio goes \(ask.days) days after a recording or file was added. Pinned ones, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep theirs."), leaf: "Text.Rule")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(DS.Spacing.regular)

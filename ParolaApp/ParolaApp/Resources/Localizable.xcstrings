@@ -2216,31 +2216,31 @@
         }
       }
     },
-    "Deletes the audio of recordings and added files from your library this long after they were added, and keeps the transcripts. Pinned ones, ones with favorites and ones you choose Keep Audio for stay as they are. So does any whose transcript Parola can't be sure is complete. Parola lists what would go and asks before it starts.": {
+    "Deletes the audio of recordings and added files this long after they were added. The transcripts stay. Pinned ones, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep their audio. Parola asks before it starts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Löscht das Audio von Aufnahmen und hinzugefügten Dateien so lange nach dem Hinzufügen aus der Mediathek und behält die Transkripte. Angeheftete, solche mit Favoriten und solche, für die du „Audio behalten“ wählst, bleiben, wie sie sind. Das gilt auch, wenn Parola nicht sicher ist, dass das Transkript vollständig ist. Parola listet auf, was gelöscht würde, und fragt, bevor es beginnt."
+            "value": "Löscht das Audio von Aufnahmen und hinzugefügten Dateien so lange nach dem Hinzufügen. Die Transkripte bleiben. Angeheftete, solche mit Favoriten oder „Audio behalten“ und solche, bei denen Parola nicht sicher ist, dass alles transkribiert ist, behalten ihr Audio. Parola fragt, bevor es beginnt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina de la biblioteca el audio de las grabaciones y los archivos añadidos cuando pasa este tiempo desde que se añadieron, y conserva las transcripciones. Se quedan como están los fijados, los que tienen favoritos y aquellos en los que eliges “Conservar audio”. También los que tienen una transcripción que Parola no puede asegurar que esté completa. Parola muestra qué se eliminaría y pregunta antes de empezar."
+            "value": "Elimina el audio de las grabaciones y los archivos añadidos cuando pasa este tiempo desde que se añadieron. Las transcripciones se quedan. Conservan su audio los fijados, los que tienen favoritos o “Conservar audio” y los que Parola no puede asegurar que haya transcrito enteros. Parola pregunta antes de empezar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprime de la bibliothèque l'audio des enregistrements et des fichiers ajoutés une fois ce délai passé depuis leur ajout, et garde les transcriptions. Ceux qui sont épinglés, qui ont des favoris ou pour lesquels vous choisissez « Garder l'audio » restent tels quels. Ceux dont Parola n'est pas sûr que la transcription soit complète aussi. Parola indique ce qui serait supprimé et demande avant de commencer."
+            "value": "Supprime l'audio des enregistrements et des fichiers ajoutés une fois ce délai passé depuis leur ajout. Les transcriptions restent. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio », ou que Parola n'est pas sûr d'avoir transcrits en entier gardent leur audio. Parola demande avant de commencer."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina dalla libreria l'audio delle registrazioni e dei file aggiunti quando è passato questo tempo da quando sono stati aggiunti, e conserva le trascrizioni. Restano come sono quelli fissati, quelli con preferiti e quelli per cui scegli “Conserva audio”. Anche quelli di cui Parola non è sicura che la trascrizione sia completa. Parola elenca cosa verrebbe eliminato e chiede prima di cominciare."
+            "value": "Elimina l'audio delle registrazioni e dei file aggiunti quando è passato questo tempo da quando sono stati aggiunti. Le trascrizioni restano. Conservano l'audio quelli fissati, quelli con preferiti o con “Conserva audio” e quelli che Parola non è sicura di aver trascritto per intero. Parola chiede prima di cominciare."
           }
         }
       }
@@ -2332,31 +2332,31 @@
         }
       }
     },
-    "From now on, the audio of recordings and added files goes %lld days after they were added. Pinned ones, ones with favorites, ones you choose Keep Audio for and any whose transcript Parola can't be sure is complete stay as they are.": {
+    "From now on, audio goes %lld days after a recording or file was added. Pinned ones, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep theirs.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ab jetzt wird das Audio von Aufnahmen und hinzugefügten Dateien %lld Tage nach dem Hinzufügen gelöscht. Angeheftete, solche mit Favoriten, solche, für die du „Audio behalten“ wählst, und solche, bei denen Parola nicht sicher ist, dass das Transkript vollständig ist, bleiben, wie sie sind."
+            "value": "Ab jetzt wird Audio %lld Tage nach dem Hinzufügen einer Aufnahme oder Datei gelöscht. Angeheftete, solche mit Favoriten oder „Audio behalten“ und solche, bei denen Parola nicht sicher ist, dass alles transkribiert ist, behalten es."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "A partir de ahora, el audio de las grabaciones y los archivos añadidos se elimina %lld días después de añadirlos. Se quedan como están los fijados, los que tienen favoritos, aquellos en los que eliges “Conservar audio” y los que tienen una transcripción que Parola no puede asegurar que esté completa."
+            "value": "A partir de ahora, el audio se elimina %lld días después de añadir una grabación o un archivo. Lo conservan los fijados, los que tienen favoritos o “Conservar audio” y los que Parola no puede asegurar que haya transcrito enteros."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désormais, l'audio des enregistrements et des fichiers ajoutés est supprimé %lld jours après leur ajout. Ceux qui sont épinglés, qui ont des favoris, pour lesquels vous choisissez « Garder l'audio » ou dont Parola n'est pas sûr que la transcription soit complète restent tels quels."
+            "value": "Désormais, l'audio est supprimé %lld jours après l'ajout d'un enregistrement ou d'un fichier. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio », ou que Parola n'est pas sûr d'avoir transcrits en entier le gardent."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "D'ora in poi l'audio delle registrazioni e dei file aggiunti viene eliminato %lld giorni dopo che sono stati aggiunti. Restano come sono quelli fissati, quelli con preferiti, quelli per cui scegli “Conserva audio” e quelli di cui Parola non è sicura che la trascrizione sia completa."
+            "value": "D'ora in poi l'audio viene eliminato %lld giorni dopo l'aggiunta di una registrazione o di un file. Lo conservano quelli fissati, quelli con preferiti o con “Conserva audio” e quelli che Parola non è sicura di aver trascritto per intero."
           }
         }
       }
