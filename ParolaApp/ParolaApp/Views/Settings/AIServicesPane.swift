@@ -230,7 +230,10 @@ struct AIServicesPane: View {
     private var useForSection: some View {
         SettingsSection("Which AI does what") {
             ForEach(Array(LanguageModelTask.allCases.enumerated()), id: \.element) { position, task in
-                SettingRow(AIServicesPane.taskTitle(task), description: AIServicesPane.taskDescription(task)) {
+                SettingRow(
+                    AIServicesPane.taskTitle(task),
+                    description: AIServicesPane.taskDescription(task, onDevice: model.resolvedLanguageModelChoice(for: task) == .onDevice)
+                ) {
                     Picker("", selection: binding(for: task)) {
                         Text("Apple Intelligence").tag(LanguageModelProviderChoice.onDevice)
                         ForEach(model.localModels.installedModels) { local in
@@ -261,8 +264,10 @@ struct AIServicesPane: View {
         }
     }
 
-    static func taskDescription(_ task: LanguageModelTask) -> LocalizedStringKey? {
+    static func taskDescription(_ task: LanguageModelTask, onDevice: Bool) -> LocalizedStringKey? {
         switch task {
+        case .libraryQuestions where onDevice:
+            "Apple Intelligence is good at a single fact. For questions across several recordings, choose a larger model."
         case .libraryQuestions: "Questions about your whole library. A service gets the passages each one needs."
         case .dictationCleanup: "Edit by voice and Ask by voice send it the text you select."
         case .summary, .cardMetadata, .chat, .prompts, .translation: nil

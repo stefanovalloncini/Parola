@@ -287,6 +287,9 @@ The changes you are most likely to notice:
 - A line under the title shows how far a transcription has got, and Cancel looks like a button.
 - The player shows how much of the recording has been transcribed, as a lighter part of its track.
 - When a transcription is done, its page says so for a moment, and how long it took.
+- Ask Library understands days and periods, your last recording and follow-up questions, and finds an answer in a recording of another language.
+- Ask Library names anything in an answer that isn't in your recordings.
+- Chat finds the right lines in long transcripts.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.

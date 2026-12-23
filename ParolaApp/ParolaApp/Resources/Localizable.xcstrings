@@ -146,6 +146,35 @@
         }
       }
     },
+    "Apple Intelligence is good at a single fact. For questions across several recordings, choose a larger model.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence findet einzelne Fakten gut. Für Fragen über mehrere Aufnahmen wähle ein größeres Modell."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence encuentra bien un dato concreto. Para preguntas sobre varias grabaciones, elige un modelo más grande."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence trouve bien une information précise. Pour des questions sur plusieurs enregistrements, choisissez un modèle plus grand."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence va bene per un singolo fatto. Per domande su più registrazioni scegli un modello più grande."
+          }
+        }
+      }
+    },
     "Ask anything about your recordings. The answer comes from what was said in them, with a link to each line.": {
       "extractionState": "manual",
       "localizations": {
