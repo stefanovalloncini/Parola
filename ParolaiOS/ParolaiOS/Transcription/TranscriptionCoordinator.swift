@@ -98,6 +98,8 @@ final class TranscriptionCoordinator {
     @ObservationIgnored var makeStreamingSession: () -> any StreamingTranscriber = {
         StreamingTranscriptionSession(persistAudio: true)
     }
+    static var microphoneIsOff: String { String(localized: "Microphone access is off. Turn it on in Settings to record.") }
+
     @ObservationIgnored var requestMicrophonePermission: () async -> Bool = {
         await AVAudioApplication.requestRecordPermission()
     }
@@ -620,7 +622,7 @@ final class TranscriptionCoordinator {
             guard await requestMicrophonePermission() else {
                 streamingSession = nil
                 stopObservingAudioSession()
-                phase = .failed(message: "Microphone access is off. Turn it on in Settings to record.")
+                phase = .failed(message: Self.microphoneIsOff)
                 endTake(generation, outcome: .discarded)
                 return
             }

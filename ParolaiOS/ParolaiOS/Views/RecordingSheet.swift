@@ -476,9 +476,10 @@ struct RecordingSheet: View {
     }
 
     private func failurePage(_ message: String) -> some View {
-        VStack(spacing: 0) {
+        let microphoneIsOff = message == TranscriptionCoordinator.microphoneIsOff
+        return VStack(spacing: 0) {
             Spacer()
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(systemName: microphoneIsOff ? "mic.slash" : "exclamationmark.triangle.fill")
                 .font(.system(size: 40))
                 .foregroundStyle(.orange)
                 .accessibilityHidden(true)
@@ -494,20 +495,29 @@ struct RecordingSheet: View {
                 .padding(.top, DS.Spacing.snug)
                 .padding(.horizontal, DS.Spacing.large)
             VStack(spacing: DS.Spacing.regular) {
-                Button {
-                    coordinator.reset()
-                    coordinator.startRecording()
-                } label: {
-                    Text("Try Again").font(.headline).frame(maxWidth: .infinity)
+                if microphoneIsOff {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        Text("Open Settings").font(.headline).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                } else {
+                    Button {
+                        coordinator.reset()
+                        coordinator.startRecording()
+                    } label: {
+                        Text("Try Again").font(.headline).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button {
+                        coordinator.reset()
+                        onChooseModel()
+                    } label: {
+                        Text("Choose Another Model").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.borderedProminent)
-                Button {
-                    coordinator.reset()
-                    onChooseModel()
-                } label: {
-                    Text("Choose Another Model").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
             }
             .buttonBorderShape(.capsule)
             .controlSize(.large)

@@ -14862,6 +14862,35 @@
         }
       }
     },
+    "Microphone access is off. Turn it on in Settings to record.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Zugriff auf das Mikrofon ist ausgeschaltet. Zum Aufnehmen in den Einstellungen aktivieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El acceso al micrófono está desactivado. Actívalo en Ajustes para grabar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'accès au microphone est désactivé. Activez-le dans Réglages pour enregistrer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accesso al microfono è disattivato. Attivalo in Impostazioni per registrare."
+          }
+        }
+      }
+    },
     "Parola couldn’t start the microphone.": {
       "extractionState": "manual",
       "localizations": {
