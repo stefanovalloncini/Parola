@@ -13,8 +13,9 @@ extension AppModel {
 
         do {
             if url.pathExtension.lowercased() == "parola" {
-                _ = try await library.adopt(parolaBundle: url)
+                let entry = try await library.adopt(parolaBundle: url)
                 refreshLibrary()
+                pendingOpenEntryID = entry.id
             } else {
                 coordinator.startFileTranscriptionFromTrustedCopy(at: try await coordinator.copyIn(url))
             }
