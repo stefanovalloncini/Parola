@@ -140,9 +140,8 @@ extension AppModel {
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
-                if isOnScreen(entryID, askedAt: artifacts) {
-                    actionItemsError = Self.promptFailureMessage(.actionItems, error: error)
-                }
+                let reason = Self.promptFailureMessage(.actionItems, error: error)
+                if isOnScreen(entryID, askedAt: artifacts) { actionItemsError = reason } else { noteAIFailure(reason, of: entryID) }
                 refreshAIAvailability()
             }
         )
@@ -292,9 +291,8 @@ extension AppModel {
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
-                if isOnScreen(entryID, askedAt: artifacts) {
-                    chaptersError = Self.promptFailureMessage(.chapterExtraction, error: error)
-                }
+                let reason = Self.promptFailureMessage(.chapterExtraction, error: error)
+                if isOnScreen(entryID, askedAt: artifacts) { chaptersError = reason } else { noteAIFailure(reason, of: entryID) }
                 refreshAIAvailability()
             }
         )
