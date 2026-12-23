@@ -128,6 +128,7 @@ struct RecentlyDeletedHeader: View {
         .labelStyle(.titleAndIcon)
         .filterChip()
         .help("Sort")
+        .accessibilityValue(Text(LocalizedStringKey(sortOption.title)))
         .axLeaf("Toolbar.Menu.Sort")
     }
 

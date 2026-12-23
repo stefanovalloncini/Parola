@@ -48,21 +48,22 @@ struct RecentlyDeletedRow: View {
         }
         .rowChrome(selected: isSelected, hovered: hovered, selection: .native)
         .onHover { hovered = $0 }
-        .contextMenu {
-            Group {
-                Button { onRestore() } label: {
-                    Label("Restore", systemImage: "arrow.uturn.backward")
-                }
-                .axLeaf("Row.ContextMenuItem.Restore")
-                Button(role: .destructive) { onPurge() } label: {
-                    Label("Delete Permanently", systemImage: "trash")
-                }
-                .axLeaf("Row.ContextMenuItem.Purge")
-            }
-            .menuIcons()
-        }
-        .accessibilityElement(children: .contain)
+        .contextMenu { MenuActionGroups(groups: [menuItems]).menuIcons() }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(axLabel)
+        .menuAccessibility([menuItems], showsMenu: true)
+    }
+
+    private var menuItems: [MenuActionItem] {
+        [
+            MenuActionItem(
+                id: "restore", title: Text("Restore"), symbol: "arrow.uturn.backward", leaf: "Row.ContextMenuItem.Restore", perform: onRestore
+            ),
+            MenuActionItem(
+                id: "purge", title: Text("Delete Permanently"), symbol: "trash", isDestructive: true, leaf: "Row.ContextMenuItem.Purge",
+                perform: onPurge
+            ),
+        ]
     }
 
     /// The preview the page loaded, or why there is none: an empty line would read as a lost transcript.
@@ -139,8 +140,8 @@ struct RecentlyDeletedRow: View {
     }
 
     private var axLabel: String {
-        let note = RecentlyDeletedCopy.replacedNote(entry.replacedBy?.kind).map { ", \($0)" } ?? ""
-        return "\(display.title)\(note), \(timeLeft), \(categoryName)"
+        let note = RecentlyDeletedCopy.replacedNote(entry.replacedBy?.kind) ?? ""
+        return LibraryRowFormat.spokenLabel(for: display, detail: [note, timeLeft, categoryName, display.excerpt ?? ""])
     }
 
     private var categoryName: String {
