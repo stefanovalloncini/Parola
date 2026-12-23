@@ -67164,31 +67164,31 @@
         }
       }
     },
-    "Decisions, open points, and who does what by when. This style sets the dimmed options itself.": {
+    "Decisions, open points, and who does what by when. This style sets its own layout.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entscheidungen, offene Punkte und wer was bis wann erledigt. Die ausgegrauten Optionen legt dieser Stil selbst fest."
+            "value": "Entscheidungen, offene Punkte und wer was bis wann erledigt. Den Aufbau legt dieser Stil selbst fest."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decisiones, puntos pendientes y quién hace qué y para cuándo. Este estilo fija las opciones atenuadas."
+            "value": "Decisiones, puntos pendientes y quién hace qué y para cuándo. Este estilo tiene su propia estructura."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Décisions, points en suspens et qui fait quoi pour quand. Ce style règle lui-même les options grisées."
+            "value": "Décisions, points en suspens et qui fait quoi pour quand. Ce style a sa propre structure."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Decisioni, punti aperti e chi fa cosa entro quando. Le opzioni in grigio le decide questo stile."
+            "value": "Decisioni, punti aperti e chi fa cosa entro quando. Questo stile ha una struttura sua."
           }
         }
       }
