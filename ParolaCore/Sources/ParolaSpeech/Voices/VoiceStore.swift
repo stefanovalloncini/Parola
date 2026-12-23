@@ -307,7 +307,6 @@ public struct VoiceStore: Sendable {
         while !FileManager.default.fileExists(atPath: probe.path), probe.path != "/" {
             probe.deleteLastPathComponent()
         }
-        let values = try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage
+        return DiskSpace.freeBytes(at: probe)
     }
 }

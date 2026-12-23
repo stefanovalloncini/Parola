@@ -173,8 +173,7 @@ extension AppModel {
     }
 
     nonisolated static func freeSpace(at url: URL) -> Int64? {
-        let values = try? existingAncestor(of: url).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage
+        DiskSpace.freeBytes(at: existingAncestor(of: url))
     }
 
     private func noteTrimProgress(_ fraction: Double, of id: LibraryEntry.ID) {

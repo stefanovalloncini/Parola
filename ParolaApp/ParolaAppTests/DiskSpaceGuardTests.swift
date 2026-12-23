@@ -165,6 +165,22 @@ extension TranscriberMockSuites {
             #expect(AppModel.existingAncestor(of: parent).standardizedFileURL.path == parent.standardizedFileURL.path)
         }
 
+        @Test("a take's file asked for its size again through the same URL answers what it holds now")
+        func takeSizeFollowsTheFile() async throws {
+            let take = FileManager.default.temporaryDirectory.appendingPathComponent("parola-diskguard-\(UUID().uuidString).wav")
+            defer { try? FileManager.default.removeItem(at: take) }
+            try Data(count: 4_096).write(to: take)
+            #expect(await AppModel.holdsNoAudio(take))
+
+            let handle = try FileHandle(forWritingTo: take)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(count: 1_000_000))
+            try handle.close()
+
+            #expect(await AppModel.fileBytes(take) == 1_004_096)
+            #expect(await !AppModel.holdsNoAudio(take))
+        }
+
         @Test("checkRecordingDiskSpace flips the warning both ways while recording")
         func midRecordingWarnAndClear() async {
             let model = makeModel()
