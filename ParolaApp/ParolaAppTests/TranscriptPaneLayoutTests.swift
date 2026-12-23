@@ -64,6 +64,21 @@ struct TranscriptPaneLayoutTests {
         #expect(MainWindowLayout.sidebarMaxWidth + MainWindowLayout.transcriptPaneMinWidth <= MainWindowLayout.minimumWidth)
     }
 
+    @Test("the columns fit the smallest window even with the sidebar counted twice, as macOS 27.0 does beside an inspector")
+    func columnsFitWithTheSidebarCountedTwice() {
+        withIsolatedDefaults { defaults in
+            defaults.set(true, forKey: InspectorVisibility.preferenceKey)
+            let widest = 2 * MainWindowLayout.sidebarMaxWidth + MainWindowLayout.inspectorWidth
+            #expect(widest <= MainWindowLayout.minimumWidth)
+
+            let host = NSHostingView(rootView: ContentView().environment(makeModel(defaults)))
+            host.frame = NSRect(x: 0, y: 0, width: 1500, height: MainWindowLayout.minimumHeight)
+            host.layoutSubtreeIfNeeded()
+            let asked = host.fittingSize.width
+            #expect(asked <= 2 * MainWindowLayout.sidebarIdealWidth + MainWindowLayout.inspectorWidth, "the open transcript asks for \(asked) pt")
+        }
+    }
+
     @Test("the whole window keeps its columns inside its edges at every supported width",
           arguments: [MainWindowLayout.minimumWidth, 930, 950, 1180, 1500] as [CGFloat])
     func windowFitsAtEveryWidth(width: CGFloat) {

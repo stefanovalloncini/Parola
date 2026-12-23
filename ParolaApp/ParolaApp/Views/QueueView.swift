@@ -24,7 +24,7 @@ struct QueueView: View {
 
     var body: some View {
         page
-            .frame(minWidth: MainWindowLayout.batchQueueMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: MainWindowLayout.pageFloor, maxWidth: .infinity, maxHeight: .infinity)
             .inspector(isPresented: inspectorPresented) {
                 QueueInspector()
                     .headerBand()
