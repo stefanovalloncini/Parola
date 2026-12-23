@@ -52,7 +52,7 @@ const label = t({ en: "Works with", it: "Funziona con" });
   .rows {
     display: grid;
     gap: clamp(72px, 8vw, 112px);
-    padding-top: clamp(80px, 9vw, 128px);
+    padding-top: clamp(56px, 6vw, 88px);
   }
 
   .about,
@@ -85,13 +85,14 @@ const label = t({ en: "Works with", it: "Funziona con" });
 
   figure :global(img) {
     width: 100%;
-    border-radius: 9px;
+    border-radius: 2% / 3.1%;
     box-shadow: var(--shot-shadow);
   }
 
   @media (max-width: 560px) {
     figure :global(img) {
       aspect-ratio: 640 / 760;
+      border-radius: var(--radius-window);
       object-fit: cover;
       object-position: 44.44% 0;
     }

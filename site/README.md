@@ -17,6 +17,10 @@ the build and the Playwright tests.
 - `src/assets/shots/` holds captures of the real app, 1180 × 760 pt at 2x, named
   `<view>-light.png` and `<view>-dark.png`. `src/assets/shots/it/` has the ones taken with the app
   running in Italian; the Italian page falls back to the English capture when there is none.
+- `src/assets/film/` holds the film of the app's window at the top of the page, 2360 × 1520 px:
+  `app-light` and `app-dark`, each in H.264 (`.mp4`) and AV1 (`.av1.mp4`), with the Italian ones in
+  `it/`. A film loops without a cut and starts on the capture `transcript-<scheme>.png`, so take
+  both again together. `src/scripts/film.ts` fetches one whole, because the host serves no byte ranges.
 - The app's icon comes from `ParolaApp/ParolaApp/Resources/Assets.xcassets/AppIcon.appiconset/`.
 - `pnpm brand` redraws `public/favicon.svg` and `public/apple-touch-icon.png` from the icon's bar
   geometry in `src/data/brand.ts`.

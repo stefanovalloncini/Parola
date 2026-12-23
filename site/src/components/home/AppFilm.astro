@@ -1,0 +1,145 @@
+---
+import { filmsFor } from "../../data/films";
+import { shotsFor } from "../../data/shots";
+import { localeOf, translator } from "../../i18n";
+import ThemedPicture from "../ThemedPicture.astro";
+
+const locale = localeOf(Astro.currentLocale);
+const t = translator(locale);
+const shot = shotsFor(locale).transcript;
+const copy = t({
+  en: {
+    alt: "Parola playing the recording of a weekly product sync. Each line sits under its speaker’s name, the word being spoken is marked, and the summary, chapters and action items are on the side.",
+    film: "The same window in use, without sound: the words are marked as the recording plays, playback jumps to a later line, then the summary opens and the transcript comes back.",
+    pause: "Pause the video",
+    play: "Play the video",
+  },
+  it: {
+    alt: "Parola riproduce la registrazione di una riunione di condominio. Ogni riga sta sotto il nome di chi parla, la parola pronunciata è evidenziata, e a lato ci sono riassunto, capitoli e azioni.",
+    film: "La stessa finestra in uso, senza audio: le parole si evidenziano mentre la registrazione va avanti, la riproduzione salta a una riga più in basso, poi si apre il riassunto e torna la trascrizione.",
+    pause: "Metti in pausa il video",
+    play: "Riproduci il video",
+  },
+});
+---
+
+<div class="container app" data-app data-pause={copy.pause} data-play={copy.play}>
+  <div class="window">
+    <ThemedPicture
+      light={shot.light}
+      dark={shot.dark}
+      widths={[760, 1120, 1440, 2240]}
+      sizes="(max-width: 560px) 185vw, (max-width: 1168px) calc(100vw - 48px), 1120px"
+      alt={copy.alt}
+      loading="eager"
+      fetchpriority="high"
+    />
+    <video
+      muted
+      loop
+      playsinline
+      preload="none"
+      width={shot.light.width}
+      height={shot.light.height}
+      aria-label={copy.film}
+      data-films={JSON.stringify(filmsFor(locale))}
+    ></video>
+  </div>
+  <button type="button" data-toggle>
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path class="glyph-pause" d="M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z"></path>
+      <path class="glyph-play" d="M5 2.8v10.4L13 8z"></path>
+    </svg>
+    <span data-label>{copy.pause}</span>
+  </button>
+</div>
+
+<script>
+  import { watchFilm } from "../../scripts/film";
+  document.querySelectorAll<HTMLElement>("[data-app]").forEach(watchFilm);
+</script>
+
+<style>
+  .app {
+    margin-top: clamp(40px, 5vw, 64px);
+  }
+
+  /* A little rounder than the window's own corner, so nothing outside it shows, at any size. */
+  .window {
+    position: relative;
+    overflow: hidden;
+    border-radius: 2% / 3.1%;
+    box-shadow: var(--shot-shadow);
+  }
+
+  .window :global(img),
+  video {
+    width: 100%;
+    height: auto;
+  }
+
+  video {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    visibility: hidden;
+  }
+
+  [data-filmed] video {
+    visibility: visible;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 8px 0 0 auto;
+    font-size: 15px;
+    color: var(--muted);
+    visibility: hidden;
+    transition: color 0.2s;
+  }
+
+  [data-ready] button {
+    visibility: visible;
+  }
+
+  button:hover {
+    color: var(--ink);
+  }
+
+  button svg {
+    width: 14px;
+    fill: currentColor;
+  }
+
+  .glyph-play,
+  [data-paused] .glyph-pause {
+    display: none;
+  }
+
+  [data-paused] .glyph-play {
+    display: inline;
+  }
+
+  @media (max-width: 560px) {
+    .window {
+      border-radius: var(--radius-window);
+    }
+
+    .window :global(img),
+    video {
+      aspect-ratio: 640 / 760;
+      object-fit: cover;
+      object-position: 44.44% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    video,
+    button {
+      display: none;
+    }
+  }
+</style>
