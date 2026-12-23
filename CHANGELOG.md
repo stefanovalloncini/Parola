@@ -53,7 +53,7 @@ The changes you are most likely to notice:
 - AI answers and summaries show headings, lists, tables and code instead of their Markdown marks.
 - An answer in Arabic or Hebrew hangs its lists, quotes and tables from the right.
 - A chat reply keeps coming when you leave the page or open another transcript.
-- When an AI service refuses its key or can't be reached, the message has a button to AI Settings.
+- When an AI service refuses its key or can't be reached, the message has a button to AI Settings, and a summary that failed always has one.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
@@ -80,7 +80,7 @@ The changes you are most likely to notice:
 - Introduction pages move with Continue, Back and Skip, not by swiping, so the model page's download question and the microphone prompt can't be passed by accident.
 - The introduction's green wash shows in Dark Mode too.
 - The microphone page has a single Continue, which leads to the system's question. When access is off, the page says where to turn it on and waits for another tap.
-- Every introduction page after the first starts its headline at the same height, with the picture below the text. On iPad the pages sit in one centred column with larger type.
+- Every introduction page after the first starts its headline at the same height, with the picture below the text. On iPad the pages sit in one centered column with larger type.
 - The welcome page shows the app's mark, rising once as the app opens, with the name under it and its three promises as separate lines.
 - The model page offers two cards, the quick first pick and the recommended model, each with its download size. More models opens the full list of models that can record.
 - The last introduction page says Get Started. Record a first note starts a take, and Record from anywhere shows the Action Button, Control Center and the Lock Screen as chips that each open their steps; iPad shows Control Center only.
@@ -98,7 +98,7 @@ The changes you are most likely to notice:
 - Title order, and search in Recently Deleted, go by the titles shown, and an open transcript follows a new title. The library's filter can be turned off at the largest text sizes, and Ignore This Phrase… switches a phrase back on if the list had it off.
 - Removing a word, a snippet or an export rule from its own page can no longer close the app. A snippet file imported twice doesn't make pairs that are deleted together, and an export rule for ".mp4" works as soon as it is typed.
 - Siri and Shortcuts ask for the unlock before they search, read, export or add to a transcript. Transcribe File, Start and Stop Dictation and Summarize Last Transcript could not run on iPhone and are no longer offered there.
-- A model download keeps the screen on, and one cut off half way goes on from where it stopped (on the Mac too). If it fails, the reason shows over Settings instead of staying hidden behind it.
+- A model download keeps the screen on, and one cut off half way goes on from where it stopped. If it fails, the reason shows over Settings instead of staying hidden behind it.
 - Trying an English-only model no longer changes the language to English for good.
 - Turning a large iPhone to landscape or widening the iPad window keeps the open transcript, its sheets and its playback. Going back to a narrow window keeps the playback.
 - The share sheet takes a recording with a dot in its name, such as a date, and leaves nothing behind when a share fails. A file shared before the introduction is transcribed when it ends.
@@ -117,6 +117,7 @@ The changes you are most likely to notice:
 - In a chat that came with a transcript from the Mac, a reply cut off for length says so under its text.
 - Follow-up email, a new prompt, writes a short email from a meeting, a long one included. Share, on every prompt's result, hands it to Mail with the subject filled in, or to any other app.
 - A snippet's text goes into a dictation exactly as you wrote it. Capitals and spoken punctuation no longer change it.
+- On iPhone and iPad, a snippet's page has an Insert menu for the date and the time.
 - A question typed in Chat and not sent is still there when you open Chat again for that transcript, and one that failed comes back to be sent again.
 - The prompts' names in a transcript's menu and on their results follow the interface language.
 - Copy, in the menu of a long press on a message in Chat, takes the whole message, with its headings, lists and tables as Markdown.
@@ -145,7 +146,7 @@ The changes you are most likely to notice:
 - Copy Notice for Participants, in the Recording menu and the menu bar item during a call, copies a line for the call's chat that says you are recording.
 
 ### Transcription
-- Transcribe Link takes several links at once, one per line or separated by spaces, and so do a paste and a drop in the main window. They go into the Queue in order, each under its page's title, and one that fails doesn't stop the others. A full disk, a missing yt-dlp or a site's bot check holds the Queue until you resume it. The sheet says how many links it found, what isn't one, and how many you already have.
+- Transcribe Link takes several links at once, one per line or separated by spaces, and so do a paste and a drop in the main window. They go into the Queue in order, each under its page's title, and one that fails doesn't stop the others. A full disk, a missing yt-dlp or a site's bot check holds the Queue until you resume it. The sheet says how many links it found, what isn't one, and how many you already have. A drop skips the ones you already have, unless Settings ▸ General says to transcribe them again.
 - A YouTube playlist's address offers all its videos or only the first, and says how many there are before anything downloads. The address of a whole channel is turned down.
 - Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash. If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
@@ -188,12 +189,14 @@ The changes you are most likely to notice:
 - Quick Search shows a film strip beside a video and a link beside a web video, as the Library does.
 
 ### General
+- On the Mac, the introduction is one moment instead of five pages: the mark rises, its bars become a timeline, and a voice is written down as it speaks. Get Started opens the Library.
+- The Library suggests the more accurate model on a small card, with Download and Not Now. The model downloads while you use the app, Apple Speech does the writing until it's here, and then Parola uses the new one.
 - Desktop widgets: Last Transcript opens your newest transcript, Record starts a recording and shows its clock while it runs, and Today shows the words you dictated and the audio you transcribed today. Settings ▸ General can keep titles out of them.
-- A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labelling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
+- A short tip points out a recent feature the first time you come across it: muting or changing the microphone and labeling markers during a recording, Copy Time, the library's grid and the speaker band. One a day at most, and none on the first day. Settings ▸ General turns tips off or shows them again.
 - The Supertonic voices for Read Aloud need one new download (about 172 MB) after this update.
-- The German and Portuguese Pocket TTS voices for Read Aloud no longer have a sample to play before you download them, because the licence of their recordings isn't stated.
+- The German and Portuguese Pocket TTS voices for Read Aloud no longer have a sample to play before you download them, because the license of their recordings isn't stated.
 - Parola can install updates by itself when you quit it: Install updates automatically, in Settings ▸ Updates. Off by default.
-- When something fails for a reason Parola doesn't know, or an AI service stops partway through an answer, the message says so in plain words and what to try, in your language. It used to show the system's or the library's own text.
+- When something fails for a reason Parola doesn't know, or an AI service stops partway through an answer, the message says so in plain words and what to try, in your language. It used to show the system's or the library's own text, as did moving to Applications, watching a folder and setting up the link tools.
 
 ### Command line
 - `parola --version` and `parola-mcp --version` show the build number and the commit the tool was built from as well as the version. When the Parola app on the Mac is a newer build, `parola` says so in one line on stderr (never with `--mcp`).
@@ -217,6 +220,7 @@ The changes you are most likely to notice:
 - `parola mcp --allow <folder>` keeps the files the MCP tools read and write inside the folders you name, and turns off deleting and changing settings. The tools that change library entries, words and the selected model are off too unless you add `--allow-edits`. [docs/mcp.md](docs/mcp.md) has an example.
 - The bridge's `setAIServices` asks you first when a program adds an online service or changes where one sends your audio or transcripts, and names the host. Renaming, reordering and removing services asks nothing.
 - New MCP tools rename a library entry, set or clear its labels, move it to a folder, add a line to its notes, and list, add and remove words. Each call changes one entry or word through the running app, and none deletes a recording.
+- Settings ▸ MCP & Automation shows the settings block for the program you pick. Codex gets its own; the one shown before didn't work there.
 
 ### Improved
 - When a speech model or the speaker detection fails, Parola says what you can do, such as downloading the model again, closing some apps or picking another model, in your language. The message used to end in a library's English error text. The command line still prints that text after the plain sentence.
@@ -227,16 +231,13 @@ The changes you are most likely to notice:
 - Outline rows are a short first sentence, or end in "…" when cut.
 - The text of a transcript starts at the same place in Segments, Paragraphs, Summary and Chat, with even space around each segment.
 - The recording page says when the microphone is muted, and "SAVING" while a recording finishes.
-- A summary that failed always offers AI Settings.
 - Settings: Record Meetings and Dictation have titles for their sections, the Storage rows line up, and several descriptions read more plainly.
 - Search results, folder labels, the sidebar and Statistics are better aligned.
 - Lists in Settings are quieter: a row's buttons and the boxes around its fields stand out when you point at them, and an empty list shows an example of what goes in it.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
-- Detect speakers and splitting a line no longer put spaces between the words of a Japanese or Chinese line.
-- Merging two Japanese or Chinese lines no longer puts a space between them.
-- Chinese and Japanese text no longer gets a space where two lines meet: on the transcript page, in dictations, captions, Copy Transcript, exports and merged translations. Search shows the words around a match in such a text.
+- Chinese and Japanese text no longer gets spaces that don't belong there: after Detect speakers or splitting or merging lines, on the transcript page, in dictations, captions, Copy Transcript, exports and merged translations. Search shows the words around a match in such a text.
 - When a dictation fails or Parola can't use the dictation key, the pill shows the whole reason. It used to cut it short.
 - The dictation pill no longer draws "Listening" and its Stop button twice while it grows for the first words or a note.
 - With Fn alone as the dictation key, Fn pressed with a media key no longer starts a dictation.
@@ -280,7 +281,7 @@ The changes you are most likely to notice:
 - A file transcription no longer slows down and says "Slowed down during your call" when no call is on. A call now needs an app that uses the microphone and plays sound, so a macOS service that keeps audio input open doesn't count.
 - Retry on a watched-folder file that failed runs it where its folder sends files, on this Mac or the folder's online service, and no longer on the service picked for files you open.
 - A meeting's full transcription now writes its Auto-Export files, the copy of the recording included. Before, they were written only when the full transcription didn't replace the live one.
-- A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags, Compare with Previous and Delete Audio each get a title of their own.
+- A warning alert is titled for what failed. "Parola kept the audio" no longer comes up as "Couldn't save to your library", and dictation, translation, favorites, flags and Delete Audio each get a title of their own.
 - Switching Read Aloud between two kinds of downloaded voice no longer waits for the old voice to finish a sentence that won't be played.
 - A list of yours that Parola can't read, such as snippets or Words after going back to an older version, is left as it is instead of being replaced by an empty one.
 - Fixed a way that recording an app could hang when the output device changes its sample rate mid-recording.
@@ -302,11 +303,11 @@ The changes you are most likely to notice:
 - After a link has downloaded, the page says that it is being prepared, and the time elapsed goes on. It used to start again from 0:00 and still say "Downloading".
 - Scrolling a transcript in Segments no longer lights up every line that passes under the pointer: the line it stops on shows its buttons.
 - The Queue has one name. A watched folder's notice, its options, the search field and the notification at the end still called it "Batch".
+- The Queue's buttons and notices stay whole when the export column is open.
+- The speaker chips above the segments wrap, so every speaker shows.
+- Long titles no longer stretch the menu bar menu.
 - A file dropped on the window while another is being transcribed says that it starts when that one ends. It used to wait without a word.
 - Near the end of a long file, the progress no longer switches back and forth between the percent and "Finishing…".
-- The introduction is one moment instead of five pages: the mark rises, its bars become a timeline, and a voice is written down as it speaks. Get Started opens Home.
-- Home suggests the more accurate model on a small card, with Download and Not Now. The download runs beside the app, Apple Speech goes on writing until it is done, and then the new model takes over.
-- A model download no longer covers Home.
 
 ## 1.0.0 — 2026-12-05
 
