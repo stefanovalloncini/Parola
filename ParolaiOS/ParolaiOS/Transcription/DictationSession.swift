@@ -501,7 +501,8 @@ enum DictationText {
         var out = text
         let rules = FindReplacePostProcessor(rules: words, hits: hits)
         if !rules.isEmpty { out = await rules.process(out) }
-        if snippets.contains(where: \.enabled) { out = await SnippetExpander(snippets: snippets).process(out) }
-        return PromptDictationProcessor.rewritten(out, language: language).trimmingCharacters(in: .whitespacesAndNewlines)
+        return await SnippetExpander(snippets: snippets).process(out) {
+            PromptDictationProcessor.rewritten($0, language: language).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
     }
 }
