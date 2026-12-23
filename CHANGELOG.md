@@ -145,7 +145,7 @@ The changes you are most likely to notice:
 - Copy Notice for Participants, in the Recording menu and the menu bar item during a call, copies a line for the call's chat that says you are recording.
 
 ### Transcription
-- Transcribe Link takes several links at once, one per line or separated by spaces, and so does a paste in the main window. They go into the Queue in order, each under its page's title, and one that fails doesn't stop the others. A full disk, a missing yt-dlp or a site's bot check holds the Queue until you resume it. The sheet says how many links it found, what isn't one, and how many you already have.
+- Transcribe Link takes several links at once, one per line or separated by spaces, and so do a paste and a drop in the main window. They go into the Queue in order, each under its page's title, and one that fails doesn't stop the others. A full disk, a missing yt-dlp or a site's bot check holds the Queue until you resume it. The sheet says how many links it found, what isn't one, and how many you already have.
 - A YouTube playlist's address offers all its videos or only the first, and says how many there are before anything downloads. The address of a whole channel is turned down.
 - Add a WhisperKit model folder of your own with Add Model… in Settings ▸ Local Models, by dropping the folder on that pane, or with `parola models add`. Parola copies it into Added Models in the models folder, lists it under Added by you in every model list, and never goes online for it. Remove moves the folder to the Trash. If a model folder you added is gone, dictation and live text use the default model, and Settings ▸ Dictation says so.
 - Files added to the queue several at once go to the online service picked for files, as a single file does, and each queue row names the service.
@@ -236,7 +236,7 @@ The changes you are most likely to notice:
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
 - Detect speakers and splitting a line no longer put spaces between the words of a Japanese or Chinese line.
 - Merging two Japanese or Chinese lines no longer puts a space between them.
-- Chinese and Japanese text no longer gets a space where two lines meet: in dictations, captions, Copy Transcript, exports and merged translations. Search shows the words around a match in such a text.
+- Chinese and Japanese text no longer gets a space where two lines meet: on the transcript page, in dictations, captions, Copy Transcript, exports and merged translations. Search shows the words around a match in such a text.
 - When a dictation fails or Parola can't use the dictation key, the pill shows the whole reason. It used to cut it short.
 - The dictation pill no longer draws "Listening" and its Stop button twice while it grows for the first words or a note.
 - With Fn alone as the dictation key, Fn pressed with a media key no longer starts a dictation.
@@ -296,7 +296,7 @@ The changes you are most likely to notice:
 - A transcript opened in its own window shows the favorites, line notes and speaker names you just changed. It could show them as they were before.
 - Quitting just after a file was transcribed, while its audio was still being copied into the library, lost the transcript. Parola now waits for the copy, for up to 30 seconds as it does for a recording, and a file that needs longer comes back at the next launch.
 - When a meeting's full transcription replaced the live one, the chat, summary, chapters and action items you had made in the meantime were deleted. They stay with the new transcript now.
-- Files and links waiting behind a recording or another transcription were forgotten when you quit. At the next launch the files are in the Queue, and the links start on their own.
+- Files and links waiting behind a recording or another transcription were forgotten when you quit. At the next launch the files are in the Queue, and the links start on their own. Whatever waits in the Queue keeps its folder too.
 - A note added to a line while Transcribe Again was running ended up on another line of the new transcript. It is cleared with the line it was on, like the notes that were there before.
 - While a video is converted before its transcription, the page says "Preparing" and the file's name. It used to say that the model was loading, for as long as the conversion took.
 - After a link has downloaded, the page says that it is being prepared, and the time elapsed goes on. It used to start again from 0:00 and still say "Downloading".
