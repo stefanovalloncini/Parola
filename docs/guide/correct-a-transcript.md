@@ -1,0 +1,56 @@
+# Read and correct a transcript
+
+Click a word to hear it. The player at the bottom moves there, and the text follows along while it plays. Space starts and stops it from the keyboard.
+
+![A meeting transcript with speaker names and times, the player under it, and the summary, chapters and action items on the right](../../site/src/assets/shots/transcript-light.png)
+
+## Who is speaking
+
+When Parola has told the voices apart, they're called Speaker 1, Speaker 2 and so on.
+
+1. Click a name above a paragraph.
+2. Choose a person, or type a new name. **All turns** changes every line of that voice, **This turn only** changes the one you clicked.
+
+Sometimes two voices got mixed up, or one person was split in two. **Transcript ▸ Rename Speakers…** lists everyone with a button to hear them, and **Merge Into…** puts two together.
+
+If there are no speakers at all, use **Transcript ▸ Detect Speakers Again…** and tell it how many people there were, if you know. The text stays as it is, but names you gave before are cleared.
+
+Parola can learn a voice when you name it, and name it for you next time. That's **Recognize people by voice** in Settings ▸ People, off until you turn it on. The voices stay on your Mac.
+
+## Fix the words
+
+You read in paragraphs and correct in segments.
+
+1. Choose **View ▸ Segments** (⌃⌘2).
+2. Point at a line and click the pencil.
+3. Type, then press Return. Escape leaves the line as it was.
+
+The **…** beside the pencil can split a segment, join it with the next one, or move its start and end. Press ⌃⌘1 to go back to paragraphs.
+
+For a mistake that comes back again and again, press ⌘F, open **Replace**, and use **Replace All**. If the model will make the same mistake in the next recording, add the word to [your words](words-and-snippets.md) as well.
+
+⌘Z takes back any of this.
+
+## Mark what matters
+
+- Press M while it plays to put a flag at that moment.
+- Right-click a line to choose **Favorite** or **Add Note…** for it.
+- **Start Chapter Here**, in the same menu, gives a long recording a heading.
+
+Flags and chapters are listed in the column on the right. If the column is hidden, press ⇧⌘I.
+
+## Cut the recording
+
+**Transcript ▸ Trim Audio…** removes the start, the end or anything in the middle, and the text goes with it.
+
+1. **Trim to Speech** drops the silence before the first word and after the last. For the rest, drag the edges or click **Add Cut**.
+2. **Play Result** plays it as it will be. Nothing is cut yet.
+3. Click **Trim**.
+
+The whole recording stays in Recently Deleted for 30 days, and **Restore Original** under the title brings it back. An hour of video can take several minutes, because the picture is encoded again.
+
+## Start over with another model
+
+**Transcript ▸ Transcribe Again** runs the same audio with another model or language. This replaces your corrections, along with the summary, the chat and the speaker names. The old transcript isn't lost, though: **Compare with Previous** shows the two side by side, and **Keep This One** picks either.
+
+It needs the audio. If you deleted that to save space, the text stays but can't be done again.
