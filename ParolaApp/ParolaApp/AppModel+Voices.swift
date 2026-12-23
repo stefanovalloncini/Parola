@@ -25,7 +25,8 @@ extension AppModel {
         let installed = neural.installedPacks()
         voiceDownloads.setInstalled(
             VoiceCatalog.readablePacks.filter { installed.contains($0.id) }
-                .map { VoiceDownloadBoard.Installed(pack: $0, bytes: neural.sizeOnDisk($0)) }
+                .map { VoiceDownloadBoard.Installed(pack: $0, bytes: neural.sizeOnDisk($0)) },
+            incomplete: VoiceCatalog.readablePacks.reduce(into: [:]) { $0[$1.id] = neural.incomplete($1) }
         )
     }
 
@@ -52,11 +53,30 @@ extension AppModel {
         } else {
             board.parked = parked
         }
+        fetch(pack, voice: voice, language: language)
+        return .started
+    }
+
+    /// Goes on with a voice an earlier launch left unfinished. Nobody's pick changes: the voice is there to use once it is whole.
+    func resumeVoiceDownload(_ id: String) {
+        guard voiceDownloadsAllowed, !voiceDownloads.isBusy, let pack = VoiceCatalog.pack(id: id), pack.hasRenderer,
+              !readAloud.neuralVoices.installedPacks().contains(id),
+              let language = pack.voicesByLanguage.keys.min(), let voice = pack.voicesByLanguage[language]?.first?.id else { return }
+        guard pack.licence?.requiresAcknowledgement != true || supertonicAcknowledged else { return }
+        voiceDownloads.begin(.init(pack: id, voice: voice, language: language))
+        fetch(pack, voice: voice, language: language)
+    }
+
+    private func fetch(_ pack: VoicePack, voice: VoiceID, language: String) {
+        let key = ReadAloudVoices.key(for: language)
         let neural = readAloud.neuralVoices
         let lane = modelDownload.lane
-        board.task = Task { [weak self] in
+        let held = voiceDownloads.incomplete[pack.id].map { $0.reason == .interrupted ? Double($0.heldBytes) : 0 } ?? 0
+        voiceDownloads.task = Task { [weak self] in
             do {
-                try await lane.run(pack.id, title: ReadAloudVoices.packTitle(pack), bytes: pack.sizeBytes) { progress in
+                try await lane.run(
+                    pack.id, title: ReadAloudVoices.packTitle(pack), bytes: pack.sizeBytes, from: min(0.99, held / Double(pack.sizeBytes))
+                ) { progress in
                     do {
                         try await neural.download(pack, progress)
                     } catch VoiceStore.Failure.downloadFailed(let pack, let reason) {
@@ -79,7 +99,6 @@ extension AppModel {
                 self?.failVoiceDownload(.failed, key: key)
             }
         }
-        return .started
     }
 
     private func parkedPrompt(for key: String) -> VoiceDownloadBoard.Parked? {

@@ -58,6 +58,12 @@ extension ModelStore {
         }
     }
 
+    /// What an earlier download left of a model that isn't whole; nil when there is nothing to go on from.
+    public func incomplete(_ model: LocalLanguageModel) -> IncompleteModel? {
+        guard !isInstalled(model) else { return nil }
+        return incomplete(at: languageModelDirectory(for: model), id: model.id)
+    }
+
     /// Gives back the space of a download the person gave up on, once it has let go of the folder.
     public func discardUnfinishedDownload(_ model: LocalLanguageModel) async throws {
         try await downloadGate.serialized(model.id) {

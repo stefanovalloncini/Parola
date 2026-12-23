@@ -11,6 +11,8 @@ final class LocalLanguageModels {
     /// Why the last download or delete of each model failed, in words for the person.
     private(set) var failures: [String: String] = [:]
     private(set) var deleting: Set<String> = []
+    /// What an earlier download left of a model that isn't whole.
+    private(set) var incomplete: [String: IncompleteModel] = [:]
     private(set) var activity = LocalModelRunner.Activity()
 
     let lane: DownloadLane
@@ -27,6 +29,7 @@ final class LocalLanguageModels {
         self.residency = residency
         self.memory = memory
         self.installed = Set(LocalLanguageModel.all.filter { store.isInstalled($0) }.map(\.id))
+        readIncomplete()
         runner.reportActivity { [weak self] activity in
             Task { @MainActor [weak self] in self?.show(activity) }
         }
@@ -100,10 +103,11 @@ final class LocalLanguageModels {
         guard tasks[model.id] == nil, !installed.contains(model.id), !deleting.contains(model.id) else { return nil }
         failures[model.id] = nil
         let store = store
+        let held = incomplete[model.id].map { $0.reason == .interrupted ? min(0.99, Double($0.heldBytes) / Double(model.sizeBytes)) : 0 } ?? 0
         let task = Task { [weak self, lane] in
             var failure: String?
             do {
-                try await lane.run(model.id, title: model.displayName, bytes: model.sizeBytes) { progress in
+                try await lane.run(model.id, title: model.displayName, bytes: model.sizeBytes, from: held) { progress in
                     try await store.download(model, progress: progress)
                 }
             } catch is CancellationError {
@@ -147,6 +151,17 @@ final class LocalLanguageModels {
         } else {
             installed.remove(model.id)
         }
+        readIncomplete()
+    }
+
+    /// The ones on this Mac only in part, and not on their way.
+    var stopped: [LocalLanguageModel] {
+        LocalLanguageModel.all.filter { tasks[$0.id] == nil && !deleting.contains($0.id) && incomplete[$0.id] != nil }
+    }
+
+    func readIncomplete() {
+        let found = LocalLanguageModel.all.reduce(into: [String: IncompleteModel]()) { $0[$1.id] = store.incomplete($1) }
+        if incomplete != found { incomplete = found }
     }
 
     // MARK: - Answering

@@ -79,6 +79,16 @@ public struct VoiceStore: Sendable {
         pack.parts.allSatisfy(hasInstalled)
     }
 
+    /// What an earlier download left of a pack that isn't whole; nil when there is nothing to go on from.
+    public func incomplete(_ pack: VoicePack) -> IncompleteModel? {
+        guard !isInstalled(pack) else { return nil }
+        let reasons = pack.parts.filter { !hasInstalled($0) }.compactMap { part in
+            holdsOtherRevision(part) ? .outdated : HuggingFaceDownloader.incompleteReason(at: contentURL(of: part))
+        }
+        guard let reason = reasons.first(where: { $0 != .interrupted }) ?? reasons.first else { return nil }
+        return IncompleteModel(reason: reason, heldBytes: Int64(sizeOnDisk(pack)), isComing: gate.isBusy(with: pack.id))
+    }
+
     public func installedPacks() -> [VoicePack] {
         VoiceCatalog.packs.filter(isInstalled)
     }

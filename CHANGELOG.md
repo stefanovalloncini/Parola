@@ -268,6 +268,7 @@ The changes you are most likely to notice:
 - The Settings window shows each pane's name and what it is for in its title bar, without the empty band.
 - Downloads of models and voices go on from where they stopped after a pause, a lost connection or a quit. They run one after the other beside other work, and show size, speed and time left. On a hotspot or a limited connection they wait for Wi-Fi, unless you press Download Anyway.
 - The models that tell speakers apart come down beside the other downloads, with their size, Pause and Cancel, and a transcription that waits for them says so. They used to arrive unseen, so the first one with speakers seemed to hang.
+- A voice or a language model left unfinished is listed in Settings ▸ Local Models with Resume and Delete.
 - Settings ▸ Local Models starts with the models on this Mac, recommends one, and says what each is used for and how fast it was. Unused ones are offered for deletion.
 - A damaged model can be repaired without downloading all of it again.
 - The Export sheet groups its options into the file, the text and the times. Options that only move times show once timestamps are on.

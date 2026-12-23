@@ -49,6 +49,8 @@ final class VoiceDownloadBoard {
     private(set) var job: Job?
     private(set) var failures: [String: Failure] = [:]
     private(set) var installed: [Installed] = []
+    /// What an earlier download left of a pack that isn't whole.
+    private(set) var incomplete: [String: IncompleteModel] = [:]
     private(set) var deleting: Set<String> = []
     private(set) var deleteFailure: String?
     private(set) var speeds: [String: Double] = [:]
@@ -102,8 +104,14 @@ final class VoiceDownloadBoard {
         return speed > limit
     }
 
-    func setInstalled(_ packs: [Installed]) {
+    func setInstalled(_ packs: [Installed], incomplete: [String: IncompleteModel] = [:]) {
         installed = packs
+        self.incomplete = incomplete
+    }
+
+    /// The packs on this Mac only in part, and not on their way.
+    var stopped: [VoicePack] {
+        VoiceCatalog.readablePacks.filter { incomplete[$0.id]?.isComing == false && !isDownloading($0.id) && !deleting.contains($0.id) }
     }
 
     func beginDeleting(_ pack: String) {

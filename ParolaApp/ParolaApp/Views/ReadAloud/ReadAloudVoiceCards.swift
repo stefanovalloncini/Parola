@@ -247,8 +247,21 @@ private struct NeuralVoiceCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .axLeaf("Text.Failure.\(pack.id)")
             }
+            if let unfinished, !isDownloading {
+                Text(verbatim: unfinished.reason == .interrupted
+                     ? DownloadText.stopped(at: unfinished.heldBytes, of: pack.sizeBytes) : DownloadText.repairNote(unfinished.reason))
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .axLeaf("Text.Unfinished.\(pack.id)")
+            }
             actions
         }
+    }
+
+    /// What an earlier download left of this pack.
+    private var unfinished: IncompleteModel? {
+        board.stopped.contains(pack) ? board.incomplete[pack.id] : nil
     }
 
     private var title: String { ReadAloudVoices.engineTitle(pack) }
@@ -350,8 +363,22 @@ private struct NeuralVoiceCard: View {
                         if let chosen { Task { await model.chooseVoice(chosen, for: language) } }
                     }
                 } else {
-                    Button("Download") {
+                    if unfinished != nil {
+                        Button("Delete") { Task { await model.deleteVoicePack(pack.id) } }
+                            .sheetSecondaryAction()
+                            .help("Delete what has come down so far")
+                            .accessibilityLabel("Delete the unfinished download of \(packTitle)")
+                            .axLeaf("Button.DeleteUnfinished.\(pack.id)")
+                    }
+                    Button {
                         if let chosen { model.downloadVoice(chosen, for: language) }
+                    } label: {
+                        switch unfinished?.reason {
+                        case .interrupted: Text("Resume")
+                        case .damaged: Text("Repair")
+                        case .outdated: Text("Update")
+                        case nil: Text("Download")
+                        }
                     }
                     .sheetPrimaryAction()
                     .accessibilityLabel("Download \(packTitle)")
