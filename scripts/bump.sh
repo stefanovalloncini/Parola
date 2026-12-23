@@ -10,6 +10,7 @@
 #   ParolaCore/Sources/ParolaCore/Parola.swift   (version literal)
 #   */project.yml                                 (MARKETING_VERSION + CURRENT_PROJECT_VERSION)
 #   CHANGELOG.md                                  (the Unreleased section becomes the new version; commit subjects if there is none)
+# Refuses a minor or major version that has no What's New lines in WhatsNewNotes.swift.
 # Regenerates each .xcodeproj via xcodegen.
 # Runs swift build, swift test, and an xcodebuild build for the macOS app.
 # Commits the change with subject "release vX.Y.Z" and creates annotated tag vX.Y.Z.
@@ -174,6 +175,15 @@ fi
 
 if git rev-parse "v$NEW" >/dev/null 2>&1; then
   echo "✘ Tag v$NEW already exists."
+  exit 1
+fi
+
+WHATS_NEW="ParolaApp/ParolaApp/WhatsNew/WhatsNewNotes.swift"
+if [ "${NEW%.*}" != "${CURRENT%.*}" ] && ! grep -qF "WhatsNewPage(version: \"$NEW\"" "$WHATS_NEW"; then
+  echo "✘ Parola $NEW has no What's New lines, the page people see once after updating."
+  echo "  Add WhatsNewPage(version: \"$NEW\", …) with three to five lines to"
+  echo "  $WHATS_NEW,"
+  echo "  and their translations to ParolaApp/ParolaApp/Resources/Localizable.xcstrings."
   exit 1
 fi
 

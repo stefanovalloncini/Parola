@@ -76,7 +76,7 @@ scripts/bump.sh 1.0.0
 
 ## What a bump does
 
-1. Refuses to start on a dirty tree, a version that isn't higher, or an existing tag.
+1. Refuses to start on a dirty tree, a version that isn't higher, an existing tag, or a minor or major version without its What's New lines.
 2. Checks that `Parola.swift` and both `project.yml` files already agree.
 3. Writes the new version to all three, plus the new build number.
 4. Turns the `## Unreleased` section of `CHANGELOG.md` into the new version's section. With no Unreleased section, it builds one from the commit subjects in the range.
@@ -96,6 +96,15 @@ release notes, not as the commit subject. Bug fixes worth mentioning go under
 
 Pushing the tag runs `.github/workflows/release.yml`, which fails if the tag
 disagrees with the version in source or if `CHANGELOG.md` has no section for it. Signing and notarization stay on your Mac; CI has no certificates.
+
+## What's New
+
+After an update to a version with something to tell, the app opens one page, once: three to five
+lines, each a symbol, a few words and a sentence. Help ▸ What's New in Parola opens it again.
+The lines are in `ParolaApp/ParolaApp/WhatsNew/WhatsNewNotes.swift`, by version, and their
+translations in the app's string catalog. Pick what a person notices first from the top of the
+changelog's Unreleased section, and name the features a line needs, so a build without them
+leaves the line out. A patch needs no lines: its page stays the last version's.
 
 ## Sparkle
 
