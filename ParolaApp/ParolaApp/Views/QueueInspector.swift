@@ -12,6 +12,11 @@ struct QueueInspector: View {
                 Text("Written next to each file as it finishes.")
                     .font(DS.Font.secondary)
                     .foregroundStyle(DS.Color.secondaryText)
+                if QueueOutcome.QueuedLinks(model.batchBuckets.allRows) != .none {
+                    Text("Links have no file to write next to. Their exports follow the Auto-Export rules.")
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                }
                 if model.batchExportPresetIDs.isEmpty {
                     Text("No presets selected")
                         .font(DS.Font.secondary)
