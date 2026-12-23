@@ -43,11 +43,11 @@ struct ExportFormatsPane: View {
                 }
             }
 
-            SettingHelper(text: "Presets are what the Export As menu, the auto-export rules and the batch runs write. Add one from the Export sheet with Save as Preset.")
+            SettingHelper(text: "The Export As menu, Auto-Export and the Queue write these. To add one, choose Save as Preset in the Export sheet.")
 
-            SettingsSection("Export options") {
+            SettingsSection("Copying, and exporting several at once") {
                 SettingRow("Subtitle line length",
-                           description: "Applied to SRT and VTT exports and to the subtitle length warnings in the transcript view.") {
+                           description: "For subtitle files, and for the warning about long lines in a transcript.") {
                     Picker("", selection: $settings.subtitleCaptionLengthRaw) {
                         ForEach(CaptionLength.allCases) { preset in
                             Text(preset.displayName).tag(preset.rawValue)
@@ -59,17 +59,17 @@ struct ExportFormatsPane: View {
                     .axLeaf("ExportFormats.Picker.SubtitleLength")
                 }
                 SettingRow("Markdown timestamps",
-                           description: "Prefix each Markdown paragraph with its start time.") {
+                           description: "Each paragraph starts with its time.") {
                     Toggle("", isOn: $settings.markdownTimestamps).labelsHidden()
                         .axLeaf("ExportFormats.Toggle.MarkdownTimestamps")
                 }
                 SettingRow("Plain text timestamps",
-                           description: "Prefix each TXT line with its start time.") {
+                           description: "Each line starts with its time.") {
                     Toggle("", isOn: $settings.txtExportTimestamps).labelsHidden()
                         .axLeaf("ExportFormats.Toggle.TxtTimestamps")
                 }
                 SettingRow("HTML theme",
-                           description: "Color scheme used by the HTML export.") {
+                           description: "The colors of an exported web page.") {
                     Picker("", selection: $settings.htmlExportThemeRaw) {
                         ForEach(HtmlExportTheme.allCases) { theme in
                             Text(theme.displayName).tag(theme.rawValue)
@@ -82,7 +82,7 @@ struct ExportFormatsPane: View {
                 }
             }
 
-            SettingHelper(text: "These apply to the Transcript menu's copy commands, the library's bulk export and the subtitle warnings. Presets keep their own settings.")
+            SettingHelper(text: "A preset keeps its own settings.")
 
             ResetPaneButton(scope: .exportFormats)
         }
@@ -112,21 +112,21 @@ struct ExportFormatsPane: View {
 
     static func blurb(for format: ExportFormat) -> LocalizedStringKey {
         switch format {
-        case .txt: return "Plain text. Line timestamps optional at export."
-        case .srt: return "SubRip subtitles with numbered, timed cues."
-        case .vtt: return "WebVTT subtitles for web players."
-        case .json: return "Full transcript data: segments, timings, words, speakers."
-        case .jsonl: return "One JSON segment per line, for scripts and pipelines."
-        case .md: return "Markdown paragraphs. Start-time prefixes optional at export."
+        case .txt: return "Plain text."
+        case .srt: return "Subtitles that nearly every video app reads."
+        case .vtt: return "Subtitles for videos on web pages."
+        case .json: return "All the transcript's data in one file, for developers."
+        case .jsonl: return "The same data, one line for each segment, for scripts."
+        case .md: return "Text with simple formatting, for notes apps."
         case .html: return "Web page in a light, dark, or sepia theme."
         case .csv: return "Spreadsheet rows: start, end, speaker, text."
-        case .tsv: return "Tab-separated rows, same columns as CSV."
+        case .tsv: return "The same rows as CSV, with tabs between the columns."
         case .docx: return "Word document with speaker names."
         case .pdf: return "Print-ready document."
         case .fcpxml: return "Final Cut Pro project with the transcript as captions."
         case .lrc: return "Timed lyric lines for music players."
         case .dote: return "Timed lines with a speaker each, in DOTE's JSON."
-        case .avid: return "Captions timed in hours, minutes, seconds and frames."
+        case .avid: return "Captions for Avid, timed to the frame."
         }
     }
 }
@@ -209,7 +209,7 @@ struct BatchExportSettingsPane: View {
         SettingsForm {
             SettingsSection("Export Presets") {
                 VStack(alignment: .leading, spacing: DS.Spacing.small) {
-                    Text("Parola writes these presets beside every file a batch transcribes.")
+                    Text("Written beside each file when you transcribe several at once.")
                         .font(DS.Font.secondary)
                         .foregroundStyle(DS.Color.secondaryText)
                     ExportPresetChecks(
@@ -224,7 +224,7 @@ struct BatchExportSettingsPane: View {
 
             SettingsSection {
                 SettingRow("Queue",
-                           description: "Pick presets in the Queue too. Parola writes them as each transcription finishes.") {
+                           description: "You can pick the presets there too.") {
                     Button("Open Queue") {
                         model.openBatch()
                         model.bringMainWindowForward()
@@ -232,7 +232,7 @@ struct BatchExportSettingsPane: View {
                     .axLeaf("BatchExport.Button.OpenBatch")
                 }
             }
-            SettingHelper(text: "To start a batch, open several files at once or drop a folder on the Parola window.")
+            SettingHelper(text: "To transcribe several files, open them together or drop a folder on Parola's window.")
             ResetPaneButton(scope: .batchExport)
         }
     }
