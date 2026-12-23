@@ -1,0 +1,79 @@
+---
+import { buildSteps } from "../../data/project";
+import { translator } from "../../i18n";
+
+const t = translator(Astro.currentLocale);
+const copy = t({
+  en: { label: "Commands to build Parola", copy: "Copy", copied: "Copied" },
+  it: { label: "Comandi per compilare Parola", copy: "Copia", copied: "Copiato" },
+});
+---
+
+<div class="steps" data-steps data-copied={copy.copied}>
+  <pre tabindex="0" role="region" aria-label={copy.label}><code>{buildSteps}</code></pre>
+  <button type="button" aria-live="polite" hidden>
+    {copy.copy}
+  </button>
+</div>
+
+<script>
+  for (const steps of document.querySelectorAll<HTMLElement>("[data-steps]")) {
+    const button = steps.querySelector("button");
+    const code = steps.querySelector("code")?.textContent ?? "";
+    if (!button || !("clipboard" in navigator)) continue;
+    const label = button.textContent;
+    let back = 0;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(code);
+      button.textContent = steps.dataset.copied ?? label;
+      window.clearTimeout(back);
+      back = window.setTimeout(() => (button.textContent = label), 2000);
+    });
+  }
+</script>
+
+<style>
+  .steps {
+    position: relative;
+    border-radius: 14px;
+    background: var(--code);
+    color: var(--cream);
+  }
+
+  pre {
+    margin: 0;
+    padding: 18px 22px;
+    overflow-x: auto;
+    border-radius: inherit;
+    font: 400 13.5px/1.7 var(--font-mono);
+    letter-spacing: 0;
+  }
+
+  code {
+    font: inherit;
+  }
+
+  button {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    min-width: 72px;
+    height: 32px;
+    padding-inline: 12px;
+    border-radius: var(--radius-control);
+    background: rgb(252 242 230 / 0.14);
+    font-size: 13px;
+    font-weight: 600;
+    transition: background-color 0.2s;
+  }
+
+  button:hover {
+    background: rgb(252 242 230 / 0.24);
+  }
+
+  pre:focus-visible,
+  button:focus-visible {
+    outline-color: var(--gold);
+  }
+</style>

@@ -1,5 +1,5 @@
 ---
-import { links, released } from "../data/links";
+import { getHref, links, released } from "../data/links";
 import { localeOf, pathFor, switchPath, translator } from "../i18n";
 import BrandIcon from "./BrandIcon.astro";
 
@@ -11,10 +11,10 @@ const anchor = (id: string) => (onHome ? `#${id}` : `${home}#${id}`);
 const other = locale === "it" ? "en" : "it";
 ---
 
-<header class="site-header" data-header>
+<header class="site-header on-field" data-header>
   <div class="container header-inner">
     <a class="brand" href={home} aria-label={t({ en: "Parola home", it: "Home di Parola" })}>
-      <BrandIcon size={26} />
+      <BrandIcon size={28} />
       <span>Parola</span>
     </a>
     <nav class="nav" aria-label={t({ en: "Sections", it: "Sezioni" })}>
@@ -30,7 +30,7 @@ const other = locale === "it" ? "en" : "it";
       <a class="github" href={links.repository}>
         GitHub
       </a>
-      <a class="button small" href={released ? links.download : links.buildFromSource} data-get>
+      <a class="button small" href={released || onHome ? getHref : `${home}${getHref}`} data-get>
         {released
           ? t({ en: "Download", it: "Scarica" })
           : t({ en: "Build from source", it: "Compila dal sorgente" })}
@@ -59,9 +59,7 @@ const other = locale === "it" ? "en" : "it";
   }
 
   .site-header[data-scrolled] {
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
     box-shadow: 0 0.5px 0 var(--hairline);
-    backdrop-filter: saturate(180%) blur(20px);
   }
 
   .header-inner {

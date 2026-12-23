@@ -7,11 +7,11 @@ const questions = t(faq);
 const title = t({ en: "Questions", it: "Domande" });
 ---
 
-<section class="container split section" id="faq" aria-labelledby="faq-title">
+<section id="faq" aria-labelledby="faq-title">
   <h2 id="faq-title" class="t-section">
     {title}
   </h2>
-  <div class="ruled">
+  <div class="ruled list">
     {questions.map(({ question, answer }) => (
       <details>
         <summary>{question}</summary>
@@ -38,6 +38,10 @@ const title = t({ en: "Questions", it: "Domande" });
 </section>
 
 <style>
+  .list {
+    margin-top: 14px;
+  }
+
   details {
     interpolate-size: allow-keywords;
   }

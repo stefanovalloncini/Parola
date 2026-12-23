@@ -2,13 +2,19 @@
 import { nib } from "../../data/brand";
 import { strokes, stretch } from "../../data/sound";
 
+interface Props {
+  /** The end of the recording: the pen has reached the right side and comes to rest. */
+  end?: boolean;
+}
+
+const { end = false } = Astro.props;
 const { width, height } = stretch;
 ---
 
-<div class="line" data-sound aria-hidden="true">
+<div class:list={["line", { end }]} data-sound={end ? "end" : "film"} aria-hidden="true">
   <div class="sound">
     <svg class="strip" viewBox={`0 0 ${2 * width} ${height}`} focusable="false">
-      <path id="stretch" d={strokes()}></path>
+      {end ? <use href="#stretch"></use> : <path id="stretch" d={strokes()}></path>}
       <use href="#stretch" x={width}></use>
     </svg>
   </div>
@@ -25,10 +31,20 @@ const { width, height } = stretch;
   </svg>
 </div>
 
+<script>
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      target.toggleAttribute("data-seen", isIntersecting);
+    }
+  });
+  document.querySelectorAll("[data-sound]").forEach((line) => seen.observe(line));
+</script>
+
 <style>
   .line {
     position: relative;
     height: var(--tall);
+    container-type: inline-size;
   }
 
   /* Heard on the left of the nib, still to come on the right, and gone at both ends. */
@@ -71,15 +87,60 @@ const { width, height } = stretch;
     transform: translateX(-50%);
   }
 
+  .end > * {
+    --pen: max(16px, 50cqw - var(--container) / 2);
+  }
+
+  .end .sound {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 0.6) 22%,
+      rgb(0 0 0 / 0.6) calc(100% - var(--pen) - 16px),
+      transparent calc(100% - var(--pen) - 15px)
+    );
+  }
+
+  /* It ends in a pause between two phrases, and stays there. */
+  .end .strip {
+    --rest: calc(100cqw - var(--pen) - 16px - var(--tall) * 44.15);
+    --from: calc(var(--rest) + var(--tall) * 5);
+    animation: finish 4.5s cubic-bezier(0.2, 0.6, 0.3, 1) both paused;
+  }
+
+  .end[data-seen] .strip {
+    animation-play-state: running;
+  }
+
+  .end .nib {
+    right: var(--pen);
+    left: auto;
+    transform: none;
+  }
+
   @keyframes flow {
     to {
       transform: translateX(-50%);
     }
   }
 
+  @keyframes finish {
+    from {
+      transform: translateX(var(--from));
+    }
+    to {
+      transform: translateX(var(--rest));
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .strip {
+    .strip,
+    .end .strip {
       animation: none;
+    }
+
+    .end .strip {
+      transform: translateX(var(--rest));
     }
   }
 </style>

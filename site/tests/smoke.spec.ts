@@ -48,37 +48,28 @@ for (const home of homes) {
   }
 }
 
-test("the header keeps its blur in the production build", async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(() => window.scrollTo(0, 600));
-  await expect(page.locator("[data-header]")).toHaveAttribute("data-scrolled", "");
-  const filter = await page
-    .locator("[data-header]")
-    .evaluate((header) => getComputedStyle(header).backdropFilter);
-  expect(filter).not.toBe("none");
-});
-
-test("the header sits on the page and gets a hairline once it scrolls", async ({ page }) => {
+test("the header stays on the brand's green and gets a hairline once it scrolls", async ({
+  page,
+}) => {
   await page.goto("/");
   const header = page.locator("[data-header]");
-  const channels = (color: string) =>
-    (color.match(/[\d.]+/g) ?? [])
-      .slice(0, 3)
-      .map((value) => Math.round(Number(value) * (color.startsWith("color(srgb") ? 255 : 1)));
   const style = () =>
     header.evaluate((element) => {
       const { backgroundColor, boxShadow } = getComputedStyle(element);
       return { backgroundColor, boxShadow };
     });
-  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(await style()).toEqual({ backgroundColor: paper, boxShadow: "none" });
+  const field = await page
+    .locator("[data-hero]")
+    .evaluate((hero) => getComputedStyle(hero).backgroundColor);
+  expect(field).toMatch(/^rgb\(/);
+  expect(await style()).toEqual({ backgroundColor: field, boxShadow: "none" });
 
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 300; y < height; y += 1000) {
     await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
     await expect(header).toHaveAttribute("data-scrolled", "");
     const now = await style();
-    expect(channels(now.backgroundColor), `header at ${y}px`).toEqual(channels(paper));
+    expect(now.backgroundColor, `header at ${y}px`).toBe(field);
     expect(now.boxShadow).not.toBe("none");
   }
 });

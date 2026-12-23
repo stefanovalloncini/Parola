@@ -22,6 +22,9 @@ the build and the Playwright tests.
   `app-light` and `app-dark`, each in H.264 (`.mp4`) and AV1 (`.av1.mp4`), with the Italian ones in
   `it/`. A film loops without a cut and starts on the capture `transcript-<scheme>.png`, so take
   both again together. `src/scripts/film.ts` fetches one whole, because the host serves no byte ranges.
+- The home page takes its build commands from the repository's `README.md` and What's new from
+  `CHANGELOG.md` when it is built. The build stops if either no longer has the part it reads
+  (`src/data/project.ts`).
 - The app's icon comes from `ParolaApp/ParolaApp/Resources/Assets.xcassets/AppIcon.appiconset/`.
 - `pnpm brand` redraws `public/favicon.svg` and `public/apple-touch-icon.png` from the icon's bar
   geometry in `src/data/brand.ts`.
