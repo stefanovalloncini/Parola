@@ -13,7 +13,7 @@ struct ReadAloudPane: View {
             voicesSection
             personalVoiceSection
             SettingsSection("Playback") {
-                SettingRow("Speed", description: "How fast Parola reads. The reading toolbar menu changes the same setting.") {
+                SettingRow("Speed", description: "Also in the menu of the reading controls.") {
                     Picker("Speed", selection: $settings.readAloudRate) {
                         ForEach(ReadAloudController.speeds, id: \.self) { rate in
                             Text(Self.speedLabel(rate)).tag(rate)
