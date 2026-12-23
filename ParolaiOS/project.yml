@@ -22,7 +22,7 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     # NO leaves the keyboard out of the app, with everything that only makes sense beside it.
-    PAROLA_KEYBOARD: YES
+    PAROLA_KEYBOARD: NO
     PAROLA_KEYBOARD_CONDITION_YES: PAROLA_KEYBOARD
     PAROLA_KEYBOARD_LEFT_OUT_NO: ParolaKeyboard.appex ParolaiOSKeyboard.appex
 packages:
