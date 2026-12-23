@@ -18,7 +18,10 @@ struct MCP: AsyncParsableCommand {
     func run() async throws {
         let allowed = allow.isEmpty ? nil : try AllowedFolders(allow, allowsEdits: allowEdits)
         CLIDiagnostics.installIfWanted(alwaysOn: true)
-        await StdioRunner.run(server: MCPServer(libraryStore: .shared, peopleURL: PeopleStore.defaultStorageURL, allowed: allowed))
+        await StdioRunner.run(server: MCPServer(
+            libraryStore: .shared, peopleURL: PeopleStore.defaultStorageURL, allowed: allowed,
+            keepsTranscripts: { ToolTranscripts.keptInLibrary(from: TranscriptRules.appDomain()) }
+        ))
         await CLIDiagnostics.flush()
     }
 }

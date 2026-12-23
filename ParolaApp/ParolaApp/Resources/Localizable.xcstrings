@@ -291,6 +291,35 @@
         }
       }
     },
+    "Keep transcripts in the Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkripte in der Mediathek behalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar las transcripciones en la biblioteca"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder les transcriptions dans la bibliothèque"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva le trascrizioni nella libreria"
+          }
+        }
+      }
+    },
     "Saved audio": {
       "extractionState": "manual",
       "localizations": {
@@ -1186,6 +1215,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "La pagina Libreria mostra queste stesse impostazioni. Puoi cambiarle da una parte o dall'altra."
+          }
+        }
+      }
+    },
+    "What a connected program or the parola command transcribes is saved here too, with a copy of its audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was ein verbundenes Programm oder der Befehl parola transkribiert, wird auch hier gesichert, mit einer Kopie der Audiodatei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que transcribe un programa conectado o el comando parola también se guarda aquí, con una copia del audio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que transcrit un programme connecté ou la commande parola est aussi enregistré ici, avec une copie de l'audio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quello che trascrive un programma collegato o il comando parola viene salvato anche qui, con una copia dell'audio."
           }
         }
       }

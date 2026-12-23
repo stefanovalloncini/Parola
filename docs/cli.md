@@ -46,7 +46,7 @@ parola transcribe talk.m4a --end-timestamps --grouping speaker-paragraphs
 
 While a file is transcribed, stderr shows how far it has got when the file's length is known: a bar in a terminal, and a line at every 10 % when stderr is a log or a pipe. Under `--mcp` the `transcribing` events carry a `fraction` from 0 to 1.
 
-`--save-to-library` adds the run to Parola's library as an entry with a copy of the audio, and prints the entry's id on stderr. `--folder` files it in a library folder that already exists, given as a path such as `Clients/Acme`. A file the library already holds gets a second entry unless `--skip-duplicates` skips it.
+`--save-to-library` adds the run to Parola's library as an entry with a copy of the audio, and prints the entry's id on stderr. `--folder` files it in a library folder that already exists, given as a path such as `Clients/Acme`. A file the library already holds gets a second entry unless `--skip-duplicates` skips it. To keep every run without the flag, turn on Keep transcripts in the Library in Settings ▸ MCP & Automation; a file the library already holds isn't saved again then, and `--no-save-to-library` leaves one run out.
 
 ## Drive the running app
 

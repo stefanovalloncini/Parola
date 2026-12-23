@@ -17,6 +17,7 @@ public actor MCPServer {
     private let allowed: AllowedFolders?
     private let questionModel: @Sendable (String) async throws -> any LanguageModel
     private let words: @Sendable () -> [FindReplaceRule]
+    private let keepsTranscripts: @Sendable () -> Bool
     private(set) var shouldExit: Bool = false
 
     /// `libraryStore` carries no default on purpose: the only store a missing argument could pick
@@ -24,7 +25,8 @@ public actor MCPServer {
     /// `peopleURL` is the people directory a `person:` search token reads; with none, that token matches nobody.
     /// `allowed` keeps every file argument inside its folders; with none, any path goes.
     /// `questionModel` answers library questions, built for the instructions it is handed; the on-device model by default.
-    /// `words` reads the Words list, from the app's settings by default.
+    /// `words` reads the Words list, from the app's settings by default. `keepsTranscripts` says whether a transcript goes into the
+    /// library when the call doesn't.
     public init(
         session: TranscriptionSession = TranscriptionSession(),
         modelStore: ModelStore = .shared,
@@ -34,7 +36,8 @@ public actor MCPServer {
         features: FeatureSet = .resolveFromAppDomain(),
         allowed: AllowedFolders? = nil,
         questionModel: @escaping @Sendable (String) async throws -> any LanguageModel = { try await LanguageModelFactory.makeOnDevice(instructions: $0) },
-        words: @escaping @Sendable () -> [FindReplaceRule] = { TranscriptRules.wordList(from: TranscriptRules.appDomain()) }
+        words: @escaping @Sendable () -> [FindReplaceRule] = { TranscriptRules.wordList(from: TranscriptRules.appDomain()) },
+        keepsTranscripts: @escaping @Sendable () -> Bool = { false }
     ) {
         self.session = session
         self.modelStore = modelStore
@@ -46,6 +49,7 @@ public actor MCPServer {
         self.allowed = allowed
         self.questionModel = questionModel
         self.words = words
+        self.keepsTranscripts = keepsTranscripts
     }
 
     public func handle(
@@ -181,7 +185,7 @@ public actor MCPServer {
     }
 
     private func transcribe(args: [String: Any], progress: ProgressSink?) async throws -> MCPToolCallResult {
-        let request = try TranscribeRequest(args: args, allowed: allowed)
+        let request = try TranscribeRequest(args: args, allowed: allowed, keeps: keepsTranscripts())
         let folderID = try await existingFolder(request.folder)?.id
         if let tracks = request.tracks {
             return try await transcribeConversation(tracks, request: request, folderID: folderID, progress: progress)
@@ -205,7 +209,7 @@ public actor MCPServer {
         if let existing = duplicate.entry {
             blocks.append(DuplicateNotice.text(for: existing, skipping: false))
         }
-        if request.save {
+        if request.save, !request.savesOnlyNew || duplicate.entry == nil {
             blocks.append(await saveNote(
                 for: transcript, sourceURL: request.sourceURL, digest: duplicate.digest, folderID: folderID
             ))

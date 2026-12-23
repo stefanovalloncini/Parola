@@ -26,13 +26,15 @@ struct CLIEntryLoggingTests {
         #expect(record.contains(#"model.map { [LogField.model: LogValue.safe(ModelToken($0))] } ?? [:]"#))
 
         let transcribe = try source("parola/Commands/Transcribe")
-        #expect(transcribe.contains(
-            #"guard !inputs.isEmpty else { throw usageError("At least one input file is required.") }"#
-                + #" if inputs.count == 1 { try requireOutputFolder(for: output) } try requireKnownModel(model)"#
-                + #" let store = libraryStore(at: library)"#
-                + #" let destination = saveToLibrary ? try await LibraryDestination.resolve(in: store, folder: folder) : nil"#
-                + #" ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])"#
-        ))
+        let entry = [
+            #"guard !inputs.isEmpty else { throw usageError("At least one input file is required.") }"#,
+            #"if inputs.count == 1 { try requireOutputFolder(for: output) } try requireKnownModel(model)"#,
+            #"let store = libraryStore(at: library)"#,
+            #"var destination = savesToLibrary ? try await LibraryDestination.resolve(in: store, folder: folder) : nil"#,
+            #"destination?.savesOnlyNew = saveToLibrary == nil"#,
+            #"ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])"#,
+        ].joined(separator: " ")
+        #expect(transcribe.contains(entry))
     }
 
     /// Record stays visible with `meetings` enabled; only the mic-source gate refuses.

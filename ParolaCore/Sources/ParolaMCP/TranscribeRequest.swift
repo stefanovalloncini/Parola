@@ -41,6 +41,8 @@ struct TranscribeRequest: Sendable {
     let outputURL: URL?
     let overwrite: Bool
     let save: Bool
+    /// The app's setting asks for the save, not the call, so a file the library already holds isn't saved again.
+    let savesOnlyNew: Bool
     let skipDuplicates: Bool
     /// The language to translate the finished transcript into, keeping the original beside it.
     let translateTo: String?
@@ -48,7 +50,8 @@ struct TranscribeRequest: Sendable {
     let folder: String?
     private let allowed: AllowedFolders?
 
-    init(args: [String: Any], allowed: AllowedFolders? = nil) throws {
+    /// `keeps` is what happens to the transcript when the call doesn't say.
+    init(args: [String: Any], allowed: AllowedFolders? = nil, keeps: Bool = false) throws {
         self.allowed = allowed
         tracks = try Self.tracks(args["tracks"], in: allowed)
         if tracks != nil, Self.text(args["path"]) != nil {
@@ -72,7 +75,9 @@ struct TranscribeRequest: Sendable {
         )
         overwrite = args["overwrite"] as? Bool ?? false
         outputURL = try Self.outputURL(args["output_path"], overwrite: overwrite, in: allowed)
-        save = args["save"] as? Bool ?? false
+        let asked = args["save"] as? Bool
+        save = asked ?? keeps
+        savesOnlyNew = asked == nil
         skipDuplicates = args["skip_duplicates"] as? Bool ?? false
         translateTo = InstalledPairTranslator.target(Self.text(args["translate_to"]))
         if translateTo != nil, options.task == .translate {

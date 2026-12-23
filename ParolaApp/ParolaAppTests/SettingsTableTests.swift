@@ -64,7 +64,7 @@ struct SettingsTableTests {
         "autoExportRules", "autoExportFolder", "autoExportRecording", "autoExportSummary", "autoExportDocument",
         "destinations",
         "aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode", "hidesPersonalDataOnline",
-        "automationBridgeEnabled",
+        "automationBridgeEnabled", "keepsToolTranscripts",
         "sparkleAutomatic", "SUAutomaticallyUpdate",
         "burnFontSize", "burnTextColor", "burnOutline", "subtitleFPS", "skipSilences", "playbackRate", "showSubtitleQC", "hidesVideo",
         "transcriptTextSizeStep", "transcriptDisplayMode", "mainWindowAlwaysOnTop", "pinnedModel", "modelKeepLoaded", "liveComputeUnits",
@@ -152,7 +152,7 @@ struct SettingsTableTests {
         .integrations: [],
         .aiServices: ["aiServices", "languageModelSelection", "remoteAIAcknowledged", "parola.userPrivacyMode", "hidesPersonalDataOnline"],
         .prompts: [],
-        .automation: ["automationBridgeEnabled"],
+        .automation: ["automationBridgeEnabled", "keepsToolTranscripts"],
         .updates: ["sparkleAutomatic", "SUAutomaticallyUpdate"],
         .advanced: [],
     ]
@@ -233,8 +233,8 @@ struct SettingsTableTests {
         #expect(ManagedConfiguration.userPrivacyModeKey == "parola.userPrivacyMode")
 
         let expected = Set(Self.tableKeys).subtracting(Self.neverExported)
-        #expect(Self.tableKeys.count == 211)
-        #expect(expected.count == 197)
+        #expect(Self.tableKeys.count == 212)
+        #expect(expected.count == 198)
 
         let defaults = temporaryDefaults()
         for key in Self.tableKeys + Self.keptOutsideTheTable {
@@ -375,6 +375,7 @@ struct SettingsTableTests {
             "personalDataLeftKinds": .string(""),
             "personalDataWords": .string(""),
             "hidesPersonalDataOnline": .bool(false),
+            "keepsToolTranscripts": .bool(false),
             "autoExportRecording": .bool(false),
             "autoExportSummary": .bool(false),
             "autoExportDocument": .bool(false),

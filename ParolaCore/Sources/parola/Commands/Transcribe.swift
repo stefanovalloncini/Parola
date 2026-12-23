@@ -83,8 +83,13 @@ struct Transcribe: AsyncParsableCommand {
     @Option(name: .long, help: "Library folder to check for duplicates and, with --save-to-library, to save into. Defaults to the app's library.")
     var library: String?
 
-    @Flag(name: .long, help: "Also add the transcript and its audio to the library as an entry, as the app does with a file it transcribes, and print the entry's id on stderr. A file the library already holds gets a new entry unless --skip-duplicates skips it.")
-    var saveToLibrary: Bool = false
+    @Flag(name: .long, inversion: .prefixedNo, help: "Also add the transcript and its audio to the library as an entry, as the app does with a file it transcribes, and print the entry's id on stderr. A file the library already holds gets a new entry unless --skip-duplicates skips it. Without either flag, the switch in the app's Settings, MCP & Automation, decides; it is off until you turn it on, and saves no file twice.")
+    var saveToLibrary: Bool?
+
+    /// The setting is about the app's own library, so it says nothing about another one.
+    private var savesToLibrary: Bool {
+        saveToLibrary ?? (library == nil && ToolTranscripts.keptInLibrary(from: TranscriptRules.appDomain()))
+    }
 
     @Option(name: .long, help: "With --save-to-library, the library folder to file the entry in, as a path such as Clients/Acme. The folder has to exist; folders are made in the app.")
     var folder: String?
@@ -93,7 +98,7 @@ struct Transcribe: AsyncParsableCommand {
         try validateStream()
         try validateTracks()
         try export.validate(format: formatChoice)
-        if folder != nil, !saveToLibrary {
+        if folder != nil, !savesToLibrary {
             throw ValidationError("--folder files the transcript in the library, so it needs --save-to-library.")
         }
         guard let translateTo else { return }
@@ -114,7 +119,8 @@ struct Transcribe: AsyncParsableCommand {
         if inputs.count == 1 { try requireOutputFolder(for: output) }
         try requireKnownModel(model)
         let store = libraryStore(at: library)
-        let destination = saveToLibrary ? try await LibraryDestination.resolve(in: store, folder: folder) : nil
+        var destination = savesToLibrary ? try await LibraryDestination.resolve(in: store, folder: folder) : nil
+        destination?.savesOnlyNew = saveToLibrary == nil
         ParolaLog.info(.cli, "transcribe started", [.count: .int(inputs.count)])
         if tracks { return try await transcribeConversation(saving: destination) }
 
@@ -149,24 +155,30 @@ struct Transcribe: AsyncParsableCommand {
             guard !fresh.isEmpty else { return }
             try await transcribeBatch(
                 fresh, options: opts, queue: BatchQueue(features: ParolaCLI.features),
-                digests: kept.compactMapValues { $0 }, saving: destination
+                digests: kept.compactMapValues(\.digest), held: Set(kept.filter(\.value.isHeld).keys), saving: destination
             )
         }
     }
 
     /// Prints the notice for every file the library already holds, and drops them when
     /// `--skip-duplicates` says to. Each file kept comes with its digest, when it could be read, for a save to reuse.
-    private func keepingNewFiles(_ urls: [URL], in store: LibraryStore) async -> [URL: String?] {
+    private func keepingNewFiles(_ urls: [URL], in store: LibraryStore) async -> [URL: KnownFile] {
         let lookups = await DuplicateNotice.lookups(for: urls, in: store)
-        var kept: [URL: String?] = [:]
+        var kept: [URL: KnownFile] = [:]
         for (url, lookup) in zip(urls, lookups) {
             if let existing = lookup.entry {
                 stderr(DuplicateNotice.text(for: existing, skipping: skipDuplicates))
                 if skipDuplicates { continue }
             }
-            kept[url] = .some(lookup.digest)
+            kept[url] = KnownFile(digest: lookup.digest, isHeld: lookup.entry != nil)
         }
         return kept
+    }
+
+    /// What the library knows of a file before it is transcribed.
+    private struct KnownFile {
+        let digest: String?
+        let isHeld: Bool
     }
 
     enum ResolvedInput {
@@ -196,14 +208,16 @@ struct Transcribe: AsyncParsableCommand {
 
     func transcribeSingle(
         input: ResolvedInput, options: TranscriptionOptions, session: TranscriptionSession = TranscriptionSession(),
-        store: LibraryStore, saving destination: LibraryDestination?
+        store: LibraryStore, saving asked: LibraryDestination?
     ) async throws {
         let emitter = MCPProgressEmitter(enabled: mcp)
+        var destination = asked
 
         var digest: String?
         if case .file(let url) = input {
             guard let kept = await keepingNewFiles([url], in: store)[url] else { return }
-            digest = kept
+            digest = kept.digest
+            if kept.isHeld, destination?.savesOnlyNew == true { destination = nil }
         }
 
         if case .youtube(let url) = input, preferExistingSubs {
@@ -463,7 +477,7 @@ struct Transcribe: AsyncParsableCommand {
 
     func transcribeBatch(
         _ files: [BatchFile], options: TranscriptionOptions, queue: BatchQueue, bars: ProgressOutput = .standardError,
-        digests: [URL: String] = [:], saving destination: LibraryDestination? = nil
+        digests: [URL: String] = [:], held: Set<URL> = [], saving destination: LibraryDestination? = nil
     ) async throws {
         let outDirURL = outputDir.map { URL(fileURLWithPath: $0) }
         if let outDirURL {
@@ -495,7 +509,7 @@ struct Transcribe: AsyncParsableCommand {
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try rendered.write(to: target, options: .atomic)
                 stderr("✓ \(job.url.lastPathComponent) → \(target.path)")
-                if let destination {
+                if let destination, !destination.savesOnlyNew || !held.contains(job.url) {
                     do {
                         let entry = try await destination.save(finished, audio: job.url, digest: digests[job.url], title: nil, source: .file)
                         stderr("Saved to the library as \(entry.id)")

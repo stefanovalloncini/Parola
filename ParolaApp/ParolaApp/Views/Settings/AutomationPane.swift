@@ -105,6 +105,15 @@ struct AutomationPane: View {
                 }
             }
 
+            SettingsSection {
+                SettingToggle(
+                    "Keep transcripts in the Library",
+                    description: "What a connected program or the parola command transcribes is saved here too, with a copy of its audio.",
+                    isOn: $settings.keepsToolTranscripts
+                )
+                .axLeaf("Automation.Toggle.KeepTranscripts")
+            }
+
             SettingsSection("Control of this app") {
                 SettingToggle(
                     "MCP automation bridge",
