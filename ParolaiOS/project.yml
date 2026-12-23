@@ -20,6 +20,7 @@ settings:
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
 packages:
   ParolaCore:
     path: ../ParolaCore
@@ -93,6 +94,11 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: ParolaiOS/ParolaiOS.entitlements
+    postBuildScripts:
+      - name: Leave out unused voice data
+        basedOnDependencyAnalysis: false
+        script: |
+          "$SRCROOT/../scripts/finish-ios-bundle.sh"
     dependencies:
       - package: ParolaCore
         product: ParolaCore
@@ -156,6 +162,11 @@ targets:
         PRODUCT_MODULE_NAME: ParolaWidgets
         CODE_SIGN_ENTITLEMENTS: ParolaiOSWidgets/ParolaiOSWidgets.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: Parola
+    postBuildScripts:
+      - name: Leave out unused voice data
+        basedOnDependencyAnalysis: false
+        script: |
+          "$SRCROOT/../scripts/finish-ios-bundle.sh"
     dependencies:
       - package: ParolaCore
         product: ParolaCore
