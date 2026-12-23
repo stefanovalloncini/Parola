@@ -204,7 +204,7 @@ package enum HuggingFaceDownloader {
             }
             if try !isWhole(localURL, as: entry) {
                 try await fetch(
-                    entry, repo: repo, revision: revision, to: localURL, through: parts, urlSession: urlSession
+                    entry, repo: repo, revision: revision, to: localURL, through: parts, finished: sidecar.files.count, urlSession: urlSession
                 ) { [downloadedBytes] written in
                     guard totalBytes > 0 else { return }
                     progress?(min(1.0, Double(downloadedBytes + written) / Double(totalBytes)))
@@ -224,7 +224,7 @@ package enum HuggingFaceDownloader {
 
     /// Fetches one file through its part, checks it and moves it into place. Nothing that fails the check is ever put there.
     private static func fetch(
-        _ entry: ListedFile, repo: String, revision: String, to localURL: URL, through parts: URL,
+        _ entry: ListedFile, repo: String, revision: String, to localURL: URL, through parts: URL, finished: Int,
         urlSession: URLSession, onWritten: @escaping @Sendable (Int64) -> Void
     ) async throws {
         let fm = FileManager.default
@@ -243,7 +243,7 @@ package enum HuggingFaceDownloader {
                 throw error
             }
             guard (200..<300).contains(status) else {
-                ParolaLog.error(.models, "file download returned HTTP \(status)")
+                ParolaLog.error(.models, "file download returned HTTP \(status)", [.count: .int(finished)])
                 throw ParolaError.modelDownloadFailed(repo, underlying: "HTTP \(status) for \(entry.path)")
             }
             guard let got = try mismatch(of: part, with: entry) else { break }
