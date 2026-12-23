@@ -27,6 +27,4 @@ if ! scripts/check.sh --quick; then
     exit 1
 fi
 
-bash scripts/check-feature-coverage.sh --soft || true
-
 echo "✓ Pre-commit: tests green."
