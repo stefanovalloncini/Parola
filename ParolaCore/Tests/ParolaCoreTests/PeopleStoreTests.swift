@@ -292,19 +292,6 @@ struct PeopleStoreTests {
         #expect(await PeopleStore(storageURL: url).people.isEmpty)
     }
 
-    @Test("mostUsed sorts by usage, then by the newest use")
-    func mostUsedOrder() async throws {
-        let store = PeopleStore(storageURL: makeTempURL())
-        let base = Date(timeIntervalSince1970: 1_700_000_000)
-        _ = await store.recordUsage(name: "Alice", at: base)
-        _ = await store.recordUsage(name: "Alice", at: base)
-        _ = await store.recordUsage(name: "Bob", at: base.addingTimeInterval(60))
-        _ = await store.recordUsage(name: "Cara", at: base.addingTimeInterval(120))
-
-        #expect(await store.mostUsed(limit: 2).map(\.name) == ["Alice", "Cara"])
-        #expect(await store.mostUsed(limit: 10).map(\.name) == ["Alice", "Cara", "Bob"])
-    }
-
     @Test("person(named:) matches the way recordUsage does")
     func lookupByName() async throws {
         let store = PeopleStore(storageURL: makeTempURL())

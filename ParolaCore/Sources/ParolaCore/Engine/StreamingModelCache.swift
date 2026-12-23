@@ -206,15 +206,6 @@ actor StreamingModelCache {
         for name in Set(entries.keys).union(inFlight.keys) { evictWhenReleased(name) }
     }
 
-    func unloadAll() {
-        idleUnload.disarm()
-        for load in inFlight.values { load.task.cancel() }
-        entries.removeAll()
-        inFlight.removeAll()
-        evictOnRelease.removeAll()
-        unloadOnRelease.removeAll()
-    }
-
     private func residentModel(_ modelName: String, store: ModelStore) async throws -> StreamingModelPayload {
         // Borrowing a new name is a model switch: dropping the other entries frees their
         // multi-GB kits once running sessions release theirs.

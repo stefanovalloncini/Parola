@@ -227,10 +227,4 @@ public extension Prompt {
         "00000000-0000-0000-0000-000000000011",
         "00000000-0000-0000-0000-000000000014",
     ].compactMap(UUID.init(uuidString:)))
-
-    static let rewritePresets: [Prompt] = {
-        let lookup = Dictionary(uniqueKeysWithValues: builtIns.map { ($0.name, $0) })
-        let order = ["Professional tone", "Casual", "Concise", "Bullet points"]
-        return order.compactMap { lookup[$0] }
-    }()
 }

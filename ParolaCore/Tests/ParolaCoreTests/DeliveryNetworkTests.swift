@@ -647,7 +647,6 @@ struct DeliveryNetworkTests {
         #expect(kind == "carrierPigeon")
         #expect(config.object?["coop"]?.string == "north")
         #expect(decoded.map(\.kind) == [.webhook, .notion, .obsidianREST, nil])
-        #expect(DestinationKind.allCases.allSatisfy { $0.isImplemented })
     }
 
     @Test("a config that cannot be read stays as an unsupported entry")

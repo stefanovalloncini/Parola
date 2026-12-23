@@ -74,14 +74,6 @@ public actor PeopleStore {
         Array(people.sorted { $0.lastUsedAt > $1.lastUsedAt }.prefix(limit))
     }
 
-    /// The people worth offering first: the most assigned, then the most recently used.
-    public func mostUsed(limit: Int = 5) -> [Person] {
-        let sorted = people.sorted {
-            $0.usageCount == $1.usageCount ? $0.lastUsedAt > $1.lastUsedAt : $0.usageCount > $1.usageCount
-        }
-        return Array(sorted.prefix(limit))
-    }
-
     /// The person marked as you, if anyone is.
     public var me: Person? {
         people.first(where: \.isMe)
