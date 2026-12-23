@@ -14427,31 +14427,31 @@
         }
       }
     },
-    "Adds a short title and a one-line summary to a transcript once it’s done. It runs on your iPhone and needs Apple Intelligence.": {
+    "Adds a short title and a one-line summary to a transcript once it’s done. It runs on this device and needs Apple Intelligence.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fügt einem Transkript nach Abschluss einen kurzen Titel und eine einzeilige Zusammenfassung hinzu. Das läuft auf dem iPhone und setzt Apple Intelligence voraus."
+            "value": "Fügt einem Transkript nach Abschluss einen kurzen Titel und eine einzeilige Zusammenfassung hinzu. Das läuft auf diesem Gerät und setzt Apple Intelligence voraus."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añade un título corto y un resumen de una línea a una transcripción cuando termina. Funciona en tu iPhone y requiere Apple Intelligence."
+            "value": "Añade un título corto y un resumen de una línea a una transcripción cuando termina. Funciona en este dispositivo y requiere Apple Intelligence."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute un titre court et un résumé d'une ligne à une transcription une fois terminée. Fonctionne sur votre iPhone et nécessite Apple Intelligence."
+            "value": "Ajoute un titre court et un résumé d'une ligne à une transcription une fois terminée. Fonctionne sur cet appareil et nécessite Apple Intelligence."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiunge un titolo breve e un riassunto di una riga a una trascrizione quando è pronta. Funziona sul tuo iPhone e richiede Apple Intelligence."
+            "value": "Aggiunge un titolo breve e un riassunto di una riga a una trascrizione quando è pronta. Funziona su questo dispositivo e richiede Apple Intelligence."
           }
         }
       }
