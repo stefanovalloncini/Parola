@@ -7278,7 +7278,7 @@ final class AppModel {
             guard let dest = await self.filePicker.chooseSaveDestination(
                 suggestedName: suggested, allowedTypes: [], message: PersonalDataHider(self).notHiddenNote
             ) else { return }
-            do {
+            await self.tellSaving(dest, orLog: "document save failed") {
                 try await OffMain.io {
                     let written = try ParolaDocument.write(
                         transcript: transcript, audioURL: audio, to: dest, entrySource: entrySource,
@@ -7286,9 +7286,6 @@ final class AppModel {
                     )
                     OutputMarker.mark(written)
                 }
-            } catch {
-                ParolaLog.error(.export, "document save failed", [.error: .error(error)])
-                self.exportNotice = .failed(error)
             }
         }
     }

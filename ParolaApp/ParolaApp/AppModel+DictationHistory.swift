@@ -179,7 +179,7 @@ extension AppModel {
         guard let destination = await filePicker.chooseSaveDestination(
             suggestedName: Self.dictationAudioName(for: record, fileExtension: source.pathExtension), allowedTypes: types
         ) else { return }
-        do {
+        await tellSaving(destination, orLog: "dictation audio export failed") {
             try await OffMain.io {
                 let fileManager = FileManager.default
                 guard source.resolvingSymlinksInPath().path != destination.resolvingSymlinksInPath().path else { return }
@@ -187,9 +187,6 @@ extension AppModel {
                 try fileManager.copyItem(at: source, to: destination)
                 OutputMarker.mark(destination)
             }
-        } catch {
-            ParolaLog.error(.export, "dictation audio export failed", [.error: .error(error)])
-            exportNotice = .failed(error)
         }
     }
 

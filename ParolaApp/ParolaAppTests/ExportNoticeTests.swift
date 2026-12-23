@@ -112,7 +112,8 @@ struct ExportNoticeTests {
         await waitUntil { OutputMarker.isMarked(destination) || model.exportNotice != nil }
 
         #expect(OutputMarker.isMarked(destination))
-        #expect(model.exportNotice == nil)
+        await waitUntil { model.exportNotice != nil }
+        #expect(model.exportNotice?.tone == .success)
     }
 
     @Test("a term pack that can't be written says so and leaves the transcript on screen")

@@ -150,16 +150,28 @@ extension AppModel {
             let body = NotesMarkdownRenderer.render(
                 transcript: outgoing.transcript, notes: outgoing.content.segmentNotes, takeNotes: outgoing.content.takeNotes, title: outgoing.title
             )
-            do {
+            await self.tellSaving(url, hiding: outgoing.count, orLog: "notes export failed", failed: self.exportFailed) {
                 try await OffMain.io {
                     try Data(body.utf8).write(to: url, options: .atomic)
                     OutputMarker.mark(url)
                 }
-                PersonalDataHider.note(outgoing.count, on: self)
-            } catch {
-                ParolaLog.error(.export, "notes export failed", [.error: .error(error)])
-                self.exportNotice = self.exportFailed(error)
             }
+        }
+    }
+
+    /// Writes a file the person asked for and tells how it goes: under way once it takes a while, saved with the way to it, or why it isn't.
+    func tellSaving(
+        _ file: URL, hiding count: PersonalDataCount? = nil, orLog message: LogMessage, failed: (any Error) -> ExportNotice = { .failed($0) },
+        _ write: () async throws -> Void
+    ) async {
+        let job = sideWork.begin(String(localized: "Saving “\(file.lastPathComponent)”…"))
+        defer { sideWork.end(job) }
+        do {
+            try await write()
+            show(.saved(file, hiding: count))
+        } catch {
+            ParolaLog.error(.export, message, [.error: .error(error)])
+            exportNotice = failed(error)
         }
     }
 
@@ -178,6 +190,13 @@ extension AppModel {
 
     func dismissExportNotice() {
         exportNotice = nil
+    }
+
+    /// Raises a notice over the one that is up, which comes back after it if it still waits for the person.
+    func show(_ notice: ExportNotice) {
+        let covered = exportNotice
+        exportNotice = notice
+        keepCovered(covered, take: nil)
     }
 
     /// Keeps what a newer notice went over, to come back once the strip is clear: one that waits to be dismissed, about something other than `takeID`, the newer one's take.
@@ -545,7 +564,12 @@ extension AppModel {
         guard transcript != nil else { return }
         let entryID = selectedEntryID
         Task { [weak self] in
-            guard let self, let outgoing = try? await self.outgoingExport(spec) else { return }
+            guard let self else { return }
+            // The panel's file name waits for the search that hides personal data in it.
+            let preparing = self.sideWork.begin(String(localized: "Preparing…"), holdsQuit: false)
+            let prepared = try? await self.outgoingExport(spec)
+            self.sideWork.end(preparing)
+            guard let outgoing = prepared else { return }
             let name = TranscriptShareFile.safeName(for: outgoing.spec.options.documentTitle ?? "")
             guard let url = await self.filePicker.chooseSaveDestination(
                 suggestedName: "\(name).\(spec.format.fileExtension)",
@@ -553,14 +577,13 @@ extension AppModel {
                 // .plainText, and a constrained panel rewrites their extension to .txt.
                 allowedTypes: []
             ) else { return }
-            do {
-                try await Self.write(outgoing.spec, of: outgoing.transcript, to: url)
-                PersonalDataHider.note(outgoing.count, on: self)
-            } catch {
-                ParolaLog.error(.export, "export failed as \(spec.format)", [.error: .error(error)])
+            let failed: (any Error) -> ExportNotice = { error in
                 var notice = ExportNotice.failed(error, exporting: spec)
                 notice.entryID = entryID
-                self.exportNotice = notice
+                return notice
+            }
+            await self.tellSaving(url, hiding: outgoing.count, orLog: "export failed as \(spec.format)", failed: failed) {
+                try await Self.write(outgoing.spec, of: outgoing.transcript, to: url)
             }
         }
     }

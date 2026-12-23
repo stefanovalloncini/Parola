@@ -142,7 +142,7 @@ struct PersonalDataHiderTests {
         await controller.saveCaptionsHistory(using: picker)
         let saved = try String(contentsOf: file, encoding: .utf8)
         #expect(saved.contains("chiamami al [PHONE]") && leaks(in: saved) == [], "\(saved)")
-        #expect(model.exportNotice?.tone == .info)
+        #expect(model.exportNotice?.detail != nil)
     }
 
     @Test("with hiding off a copy is what it always was, and nothing is said")

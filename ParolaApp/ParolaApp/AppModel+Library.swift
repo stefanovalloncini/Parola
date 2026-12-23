@@ -649,16 +649,21 @@ extension AppModel {
             ) else { return }
             let entriesByID = Dictionary(uniqueKeysWithValues: libraryEntries.map { ($0.id, $0) })
             let targets = ids.compactMap { entriesByID[$0] }
-            exportNotice = await exportEntries(targets, format: format, to: folder)
+            let job = sideWork.begin(String(localized: "Exporting to \(FileManager.default.displayName(atPath: folder.path))…"))
+            defer { sideWork.end(job) }
+            show(await exportEntries(targets, format: format, to: folder) { sideWork.progress(job, $0) })
         }
     }
 
     /// Keeps going past a failure: the notice counts what landed and names what didn't.
-    func exportEntries(_ entries: [LibraryEntry], format: ExportFormat, to folder: URL) async -> ExportNotice {
+    func exportEntries(
+        _ entries: [LibraryEntry], format: ExportFormat, to folder: URL, progress: (Double) -> Void = { _ in }
+    ) async -> ExportNotice {
         var usedNames = Set<String>()
         var failures: [ExportNotice.Failure] = []
         var hidden: PersonalDataCount?
-        for entry in entries {
+        for (index, entry) in entries.enumerated() {
+            progress(Double(index) / Double(entries.count))
             do {
                 let loaded = try await library.load(entry.id)
                 let transcript = loaded.document.transcript
