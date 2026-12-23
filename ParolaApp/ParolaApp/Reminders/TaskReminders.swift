@@ -266,7 +266,7 @@ final class TaskReminders {
         guard let host, ask.hides || PersonalDataHider(host).isOn else {
             return (tasks.compactMap { Self.reminder(for: $0, titled: $0.title, linked: $0.text, from: ask.transcript, in: ask) }, nil)
         }
-        let items = tasks.map { ActionItem(assignee: $0.owner, task: $0.title) }
+        let items = tasks.map { ActionItem(task: $0.title) }
         let content = PersonalDataContent(
             transcript: Transcript(segments: [], language: "", modelName: "", actionItems: items), title: ask.transcript
         )
