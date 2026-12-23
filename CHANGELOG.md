@@ -272,6 +272,7 @@ The changes you are most likely to notice:
 - On the Dictations page, History and Saved stay in one place. Each dictation shows more of its text, with the time on the right.
 - The Library page shows one row of folders, so what you pinned stays in view. Show All brings the rest, and the page remembers it.
 - Search results have their title and filters where the library has them.
+- In Recently Deleted, dates and the days left end at the same edge, and Sort names the order you chose.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.

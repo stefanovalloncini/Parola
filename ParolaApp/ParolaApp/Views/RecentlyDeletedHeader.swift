@@ -68,13 +68,17 @@ struct RecentlyDeletedHeader: View {
             )
         ) {
             if !(model?.deletedEntries.isEmpty ?? true) {
-                kindMenu
-                sortMenu
-                if selection.isEmpty {
-                    deleteAllButton
-                } else {
-                    restoreSelectionButton
-                    deleteSelectionButton
+                ChipGroup {
+                    kindMenu
+                    sortMenu
+                }
+                ChipGroup(isLast: true) {
+                    if selection.isEmpty {
+                        deleteAllButton
+                    } else {
+                        restoreSelectionButton
+                        deleteSelectionButton
+                    }
                 }
             }
         }
@@ -123,7 +127,7 @@ struct RecentlyDeletedHeader: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
+            Label(LocalizedStringKey(sortOption == .deletedEarliest ? "Sort" : sortOption.title), systemImage: "arrow.up.arrow.down")
         }
         .labelStyle(.titleAndIcon)
         .filterChip()

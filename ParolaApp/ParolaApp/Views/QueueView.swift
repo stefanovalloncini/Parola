@@ -194,13 +194,13 @@ struct QueueView: View {
     private func controls(showsControls: Bool) -> some View {
         if showsControls {
             let runs = model.canPauseBatchQueue || model.batchBuckets.hasInFlight
-            chipGroup(isLast: false) { addFilesChip }
-            chipGroup(isLast: !runs) {
+            ChipGroup { addFilesChip }
+            ChipGroup(isLast: !runs) {
                 sortMenu
                 clearFinishedChip
             }
             if runs {
-                chipGroup(isLast: true) {
+                ChipGroup(isLast: true) {
                     if model.canPauseBatchQueue {
                         QueuePauseButton()
                     }
@@ -209,14 +209,6 @@ struct QueueView: View {
                     }
                 }
             }
-        }
-    }
-
-    /// One item of the header's flow, so a narrow page breaks between two groups and never inside one.
-    private func chipGroup<Chips: View>(isLast: Bool, @ViewBuilder _ chips: () -> Chips) -> some View {
-        HStack(alignment: .lastTextBaseline, spacing: DS.Spacing.small) {
-            chips()
-            if !isLast { ChipGroupDivider() }
         }
     }
 

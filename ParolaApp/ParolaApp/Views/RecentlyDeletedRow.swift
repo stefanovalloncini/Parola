@@ -41,8 +41,10 @@ struct RecentlyDeletedRow: View {
                 isSelected: isSelected,
                 help: helpText,
                 drawsHover: false,
+                hovered: revealed,
+                titleAccessory: AnyView(actions),
                 accessory: { countdown },
-                trailingActions: { actions }
+                trailingActions: { EmptyView() }
             )
             expiryBar
         }
