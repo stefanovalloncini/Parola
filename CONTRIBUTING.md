@@ -69,6 +69,12 @@ The Simulator needs no developer account. To run on your own iPhone or iPad you 
 
 Then run `xcodegen generate` again.
 
+## Translations
+
+Both apps come in English, Italian, Spanish, French and German. The Spanish, French and German texts still need to be read by someone who speaks the language natively, and you don't have to write code for that.
+
+If something sounds wrong, start a [discussion](https://github.com/stefanovalloncini/Parola/discussions) with the text as it is and how you would say it. You can also change it yourself in `ParolaApp/ParolaApp/Resources/Localizable.xcstrings`, or `ParolaiOS/ParolaiOS/Resources/Localizable.xcstrings` for the iPhone and iPad, and open a pull request. Xcode shows these files as a table, with one column for each language's text.
+
 ## Run the tests
 
 `scripts/check.sh` runs what a pull request has to pass. It regenerates the Xcode project, builds `ParolaCore` and runs its tests, then builds the app and runs the app suite, and ends with the mock scenarios and the bench's Python tests. It stops at the first step that fails and says where the full log is. A full run takes about 15 minutes, most of it the app suite. `--quick` runs only the core and takes about a minute once the package is built.
