@@ -98831,6 +98831,35 @@
         }
       }
     },
+    "Every file of %@ is as it should be, so nothing was downloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Dateien von %@ sind in Ordnung, es wurde nichts geladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los archivos de %@ están bien, así que no se ha descargado nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les fichiers de %@ sont en bon état, rien n'a donc été téléchargé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutti i file di %@ sono a posto, quindi non è stato scaricato nulla."
+          }
+        }
+      }
+    },
     "Download Again": {
       "extractionState": "manual",
       "localizations": {

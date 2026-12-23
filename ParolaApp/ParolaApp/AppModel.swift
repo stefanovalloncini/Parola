@@ -3034,13 +3034,21 @@ final class AppModel {
         return Task { [weak self] in
             await self?.modelResidency.free(name)
             do {
-                try await OffMain.io { try store.recheck(variant: name) }
+                if try await OffMain.io({ try store.recheck(variant: name) }) {
+                    self?.noteWholeModel(name)
+                    return
+                }
             } catch {
                 self?.modelActionError = FailureText.message(for: error)
                 return
             }
             self?.downloadModel(name)
         }
+    }
+
+    private func noteWholeModel(_ name: String) {
+        let message = String(localized: "Every file of \(Self.modelLabel(name)) is as it should be, so nothing was downloaded.")
+        exportNotice = ExportNotice(message: message, failures: [], folder: nil, tone: .info)
     }
 
     // Freeing the superseded copy alone still frees the disk, so only both removals failing is a failure.
@@ -3128,11 +3136,17 @@ final class AppModel {
 
     /// Goes on with what was coming down when Parola quit; one the person had paused stays where it is.
     func resumeUnfinishedDownloads() {
-        for id in modelDownload.lane.unfinishedAtQuit {
-            if ModelCatalog.shippedVariant(id: id) != nil {
-                if !store.isInstalled(id) { downloadModel(id) }
-            } else if let model = LocalLanguageModel.model(id: id) {
-                localModels.download(model)
+        let store = store
+        Task { [weak self] in
+            try? await OffMain.io { store.endUnfinishedChecks() }
+            guard let self else { return }
+            refreshModelList()
+            for id in modelDownload.lane.unfinishedAtQuit {
+                if ModelCatalog.shippedVariant(id: id) != nil {
+                    if !store.isInstalled(id) { downloadModel(id) }
+                } else if let model = LocalLanguageModel.model(id: id) {
+                    localModels.download(model)
+                }
             }
         }
     }

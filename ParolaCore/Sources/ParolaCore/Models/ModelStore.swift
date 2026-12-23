@@ -99,7 +99,7 @@ public final class ModelStore: Sendable {
 
     /// Tokenizer/config assets WhisperKit caches alongside a model. A directory holding only
     /// these (e.g. an `openai/whisper-tiny` tokenizer dir) is not a runnable model.
-    private static let modelMetadataFilenames: Set<String> = [
+    static let modelMetadataFilenames: Set<String> = [
         "config.json", "tokenizer.json", "tokenizer_config.json",
         "generation_config.json", "preprocessor_config.json",
         "special_tokens_map.json", "vocab.json", "merges.txt",
@@ -634,15 +634,26 @@ public final class ModelStore: Sendable {
         }
     }
 
-    /// Makes an installed model read as not installed, so its next download checks every file and fetches only the ones that fail.
-    public func recheck(variant: String) throws {
+    /// Checks an installed model against the checksums its download left. False when a file fails, or there are none to go by: the model
+    /// then reads as not installed, and its next download fetches only what differs.
+    public func recheck(variant: String) throws -> Bool {
         guard let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource else { throw ParolaError.modelNotFound(variant) }
-        let folder = installedURL(for: source)
-        guard FileManager.default.fileExists(atPath: folder.path) else { return }
-        try HuggingFaceDownloader.markForRepair(at: folder, repo: source.huggingFaceRepo, revision: source.pin?.revision ?? "main")
+        guard isInstalled(variant) else { return false }
+        return try HuggingFaceDownloader.check(
+            installedURL(for: source), repo: source.huggingFaceRepo, revision: source.pin?.revision ?? "main"
+        ) == .whole
     }
 
-    /// Gives back the space of a download the person gave up on, once it has let go of the folder. A finished model is left alone.
+    /// Lets the models read as installed again whose check a quit cut short before any file had failed.
+    public func endUnfinishedChecks() {
+        for variant in ModelCatalog.all {
+            let folder = installedURL(for: variant.downloadSource)
+            let sidecar = try? DownloadSidecar.read(at: folder.appendingPathComponent(HuggingFaceDownloader.sidecarFilename))
+            if sidecar?.nothingFailed == true { try? HuggingFaceDownloader.discardUnfinished(at: folder) }
+        }
+    }
+
+    /// Gives back the space of a download the person gave up on, once it has let go of the folder. A model that was here before stays.
     public func discardUnfinishedDownload(variant: String) async throws {
         guard let source = ModelCatalog.shippedVariant(id: variant)?.downloadSource else { return }
         try await downloadGate.serialized(variant) {
@@ -760,10 +771,7 @@ public final class ModelStore: Sendable {
         let destination = installedURL(for: source)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         let sidecar = destination.appendingPathComponent(HuggingFaceDownloader.sidecarFilename)
-        if !FileManager.default.fileExists(atPath: sidecar.path) {
-            let placeholder = DownloadSidecar(repo: source.huggingFaceRepo, revision: "main", files: [:])
-            try? placeholder.write(to: sidecar)
-        }
+        try? HuggingFaceDownloader.markStarted(at: destination, repo: source.huggingFaceRepo)
         let result: URL
         do {
             result = try await downloader(name, self, progress)
@@ -815,11 +823,7 @@ public final class ModelStore: Sendable {
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         // A directory left over from an earlier attempt gets a sidecar too: without one, an
         // interrupted retry would leave a half-filled directory reporting as installed.
-        let sidecar = destination.appendingPathComponent(HuggingFaceDownloader.sidecarFilename)
-        if !FileManager.default.fileExists(atPath: sidecar.path) {
-            let placeholder = DownloadSidecar(repo: source.huggingFaceRepo, revision: "main", files: [:])
-            try? placeholder.write(to: sidecar)
-        }
+        try? HuggingFaceDownloader.markStarted(at: destination, repo: source.huggingFaceRepo)
         do {
             try await HuggingFaceDownloader.snapshot(
                 repo: source.huggingFaceRepo,
