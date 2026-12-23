@@ -72,7 +72,8 @@ struct RunLanding {
     /// A conversation's speakers, kept in the entry's manifest.
     var conversationSpeakers: [String]?
     var speakerCandidates: [SpeakerCandidate] = []
-    /// Set only where a run's whole transcript of its own audio lands: the one landing Keep only the transcript may take the audio of.
+    /// Set only where a run's whole transcript of its own audio lands: the one landing Keep only the transcript may take the audio of,
+    /// and the one whose entry is marked as a full transcription, which Delete audio after goes by.
     var mayRemoveAudio = false
 
     var policy: LandingPolicy { kind.policy }
@@ -383,7 +384,8 @@ extension AppModel {
                     sourceAppBundleID: landing.sourceAppBundleID,
                     folderID: folderID,
                     conversationSpeakers: landing.conversationSpeakers,
-                    speakerCandidates: landing.speakerCandidates
+                    speakerCandidates: landing.speakerCandidates,
+                    isFullTranscription: landing.mayRemoveAudio
                 )
                 self?.audioRemoval.entryLanded(entry.id)
                 self?.place(entry, landing, navigation: navigation)
@@ -414,7 +416,7 @@ extension AppModel {
                     try await library.updateTranscript(transcript, for: entryID)
                 }
                 try await library.setTranscriptionDetails(
-                    modelName: transcript.modelName, language: transcript.language, for: entryID
+                    modelName: transcript.modelName, language: transcript.language, isFullTranscription: landing.mayRemoveAudio, for: entryID
                 )
                 if landing.expecting == nil {
                     let stored = try await library.replaceFavoritesWithTakeMarkers(in: transcript.segments, for: entryID)

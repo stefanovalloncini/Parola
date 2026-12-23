@@ -43,7 +43,7 @@ struct ContentSheetsModifier: ViewModifier {
             .sheet(item: $eventLinker.ask) { _ in CalendarEventSheet() }
             .sheet(item: $reminders.ask) { AddToRemindersSheet(opened: $0) }
             .sheet(isPresented: $burn.burnSheetOpen) { BurnStyleSheet() }
-            .audioRetentionSheet(model.audioRemoval, from: .look, isHeldBack: model.pendingRecovery != nil)
+            .audioRetentionSheet(model.audioRemoval, inSettings: false, isHeldBack: model.pendingRecovery != nil)
             .sheet(item: $model.entryTrims.sheet) { request in
                 TrimSheet(request: request)
             }

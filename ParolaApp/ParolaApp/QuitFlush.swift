@@ -5,7 +5,7 @@ import ParolaCore
 /// The writes a quit still owes the disk, taken from the model on the main actor; no step hops back to it, since the terminate fallback runs them with the main thread blocked.
 struct QuitFlush: Sendable {
     enum Step: String, LogSafe {
-        case transcriptSave, library, watchedFolderBaselines, diagnostics
+        case transcriptSave, keptAudio, library, watchedFolderBaselines, diagnostics
 
         var logToken: String { rawValue }
     }
@@ -29,6 +29,9 @@ struct QuitFlush: Sendable {
                         expectingContent: pending.content
                     )
                 }))
+            }
+            if let keeping = model.audioRemoval.keepWrites {
+                steps.append((.keptAudio, { _ = await keeping.result }))
             }
             steps.append((.library, { await library.flush() }))
             if let flushBaselines = model.watchedFolderBaselineFlush() {

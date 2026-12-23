@@ -109,7 +109,8 @@ extension AppModel {
 
     /// The one way an entry loses its audio: an unsaved edit is saved first, and its playback stops before the file goes. Nil once it is gone, else why it stayed.
     /// Without `flushing`, nothing suspends before the store's delete, for a caller that has just made sure no edit waits.
-    func removeAudio(of id: LibraryEntry.ID, flushing: Bool = true) async -> String? {
+    /// Audio that goes by age gives the manifest it was `judged` by, for the store to check against the disk, and leaves Recently Deleted alone.
+    func removeAudio(of id: LibraryEntry.ID, flushing: Bool = true, judged: ParolaDocument.Manifest? = nil) async -> String? {
         if flushing, selectedEntryID == id, !(await flushPendingTranscriptSave()) {
             return String(localized: "Parola couldn't save your last change, so the audio was kept.")
         }
@@ -122,16 +123,16 @@ extension AppModel {
         patchLibraryEntry(id: id) { $0.audioFilename = nil }
         let entry: LibraryEntry
         do {
-            entry = try await library.deleteAudio(of: id)
+            entry = try await library.deleteAudio(of: id, judged: judged)
         } catch {
             ParolaLog.error(.library, "the audio was not deleted", [.error: .error(error)])
             refreshLibrary()
             return Self.audioDeletionFailure(error)
         }
         landLibraryEntry(entry)
-        audioRemoval.audioWasRemoved(from: id)
+        audioRemoval.forgetAudioRemoval(of: id)
         libraryBundleSizes[id] = 0
-        await library.deleteAudioOfReplacedCopies(of: id)
+        if judged == nil { await library.deleteAudioOfReplacedCopies(of: id) }
         if selectedEntryID == id {
             sourceFileURL = nil
             tearDownPlayer()
