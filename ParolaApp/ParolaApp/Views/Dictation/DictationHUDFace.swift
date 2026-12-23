@@ -210,43 +210,14 @@ struct DictationHUDFace: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private let tailAnchor = "dictation.words.tail"
-
     @ViewBuilder
     private var overlayWords: some View {
         if let shownNote {
             noteText(shownNote, font: DS.Font.transcriptCompact)
                 .frame(height: 84, alignment: .topLeading)
         } else {
-            overlayTranscript
+            OverlayTranscript(words: words)
         }
-    }
-
-    private var overlayTranscript: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical, showsIndicators: false) {
-                Text(verbatim: words)
-                    .font(DS.Font.transcriptCompact)
-                    .lineSpacing(DS.Spacing.transcriptLeadingCompact)
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .id(tailAnchor)
-            }
-            .frame(height: 84)
-            .mask(topFade)
-            .onChange(of: words) {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(tailAnchor, anchor: .bottom) }
-            }
-        }
-    }
-
-    private var topFade: some View {
-        LinearGradient(
-            stops: [.init(color: .clear, location: 0), .init(color: .black, location: DS.Floating.liveFade / 84)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
     }
 
     /// The side the panel keeps while it grows, so an outcome's text holds still.
@@ -502,6 +473,50 @@ struct DictationHUDFace: View {
             .stroke(DS.Color.recordingFill, lineWidth: 2)
             .padding(1.5)
             .opacity(strength)
+    }
+}
+
+/// The overlay's words, kept at their newest line. The top edge fades only once lines have scrolled under it.
+private struct OverlayTranscript: View {
+    let words: String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isScrolled = false
+
+    private static let height: CGFloat = 84
+    private let tailAnchor = "dictation.words.tail"
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                Text(verbatim: words)
+                    .font(DS.Font.transcriptCompact)
+                    .lineSpacing(DS.Spacing.transcriptLeadingCompact)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .id(tailAnchor)
+            }
+            .frame(height: Self.height)
+            .mask(topFade)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 0.5 } action: { _, scrolled in
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { isScrolled = scrolled }
+            }
+            .onChange(of: words) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(tailAnchor, anchor: .bottom) }
+            }
+        }
+    }
+
+    private var topFade: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .black.opacity(isScrolled ? 0 : 1), location: 0),
+                .init(color: .black, location: DS.Floating.liveFade / Self.height),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }
 
