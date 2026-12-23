@@ -321,9 +321,7 @@ private struct LiveCaptionsErrorCard: View {
                     "stop.circle")
         }
         if lower.contains("network") || lower.contains("offline") {
-            return ("No connection",
-                    "Some translation paths need a network connection. Try again once you’re back online.",
-                    "wifi.slash")
+            return ("No connection", nil, "wifi.slash")
         }
         return ("Captions unavailable", nil, "exclamationmark.triangle")
     }

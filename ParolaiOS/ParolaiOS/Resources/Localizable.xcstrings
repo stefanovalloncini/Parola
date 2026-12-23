@@ -12754,35 +12754,6 @@
         }
       }
     },
-    "Some translation paths need a network connection. Try again once you’re back online.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manche Übersetzungen brauchen eine Netzwerkverbindung. Erneut versuchen, sobald wieder eine Verbindung besteht."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algunas traducciones necesitan conexión de red. Inténtalo de nuevo cuando vuelvas a estar conectado."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Certaines traductions nécessitent une connexion réseau. Réessayez une fois de nouveau en ligne."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alcune traduzioni richiedono una connessione di rete. Riprova quando sei di nuovo online."
-          }
-        }
-      }
-    },
     "Something unexpected went wrong. Try again, and restart Parola if it keeps happening.": {
       "extractionState": "manual",
       "localizations": {
