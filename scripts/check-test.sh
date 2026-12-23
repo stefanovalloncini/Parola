@@ -196,6 +196,24 @@ expect "a helper that doesn't answer --version fails the helpers check" "$(helpe
 helper parola-mcp 'echo "1.0.0 (build unknown, commit unknown)"'
 expect "two helpers that answer --version pass the helpers check" "$(helpers_check)" "pass"
 
+# A small repository at 1.0.0 with What's New lines for 1.1.0 only, for scripts/bump.sh.
+BUMP="$WORK/bump"
+mkdir -p "$BUMP/scripts" "$BUMP/ParolaCore/Sources/ParolaCore" "$BUMP/ParolaApp/ParolaApp/WhatsNew"
+cp "$(dirname "$0")/bump.sh" "$BUMP/scripts/"
+echo 'public static let version = "1.0.0"' >"$BUMP/ParolaCore/Sources/ParolaCore/Parola.swift"
+printf 'MARKETING_VERSION: "1.0.0"\nCURRENT_PROJECT_VERSION: "1"\n' >"$BUMP/ParolaApp/project.yml"
+echo 'WhatsNewPage(version: "1.1.0", lines: [' >"$BUMP/ParolaApp/ParolaApp/WhatsNew/WhatsNewNotes.swift"
+git -C "$BUMP" init -q
+git -C "$BUMP" add .
+git -C "$BUMP" -c user.name=check -c user.email=check@localhost -c commit.gpgsign=false commit -qm start
+bump() {
+  "$BUMP/scripts/bump.sh" "$@" --dry-run >"$WORK/bump.log" 2>&1 && echo pass || echo fail
+}
+expect "a major version without What's New lines is refused" "$(bump 2.0.0)" "fail"
+expect "the refusal says where the lines go" "$(grep -c 'WhatsNew/WhatsNewNotes.swift' "$WORK/bump.log")" "1"
+expect "a minor version with its lines goes through" "$(bump --level=minor)" "pass"
+expect "a patch needs no lines" "$(bump --level=patch)" "pass"
+
 if [ "$FAILED" -gt 0 ]; then
   echo "$FAILED of $CASES cases failed"
   exit 1
