@@ -74,7 +74,7 @@ Inside `ParolaApp/ParolaApp/`:
 | `Recording/`, `Meetings/`, `Live/` | Recording sessions, call detection, live captions |
 | `Tips/` | The one-time pointers that hang off newer controls: `TipRules` says when one may come up, `TipCenter` runs a window's tips against the ledger of those seen, and `TipPopover.swift` draws them |
 | `ReadAloud/`, `Translation/` | The app side of Read Aloud and transcript translation |
-| `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, `AudioRemovalController`, which deletes a new transcript's audio a day after it lands when Keep only the transcript is on, and a recording's audio once it is as old as the days picked under Delete audio after, and `LabelsController`, which holds the labels' colours and makes every edit to what an entry is labelled with |
+| `Library/` | The shortcut tiles in the sidebar and on the Library page, watched folders, `AudioRemovalController`, which deletes a new transcript's audio a day after it lands when Keep only the transcript is on, `AudioRetentionController`, which deletes audio once it is as old as the days picked under Delete audio after, and `LabelsController`, which holds the labels' colours and makes every edit to what an entry is labelled with |
 | `Export/` | `BurnController`, which burns the open transcript into a video as hard subtitles |
 | `Notes/` | `EntryNotes`, one entry's notes as its Notes tab edits them; the notes of a running take sit in its `RecordingSession` |
 | `Delivery/` | `DeliveryController`, which sends a transcript to the Send To destinations, keeps their list and the queue behind it, and says how the last send went |

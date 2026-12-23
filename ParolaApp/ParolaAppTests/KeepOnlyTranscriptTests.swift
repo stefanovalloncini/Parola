@@ -317,6 +317,7 @@ struct KeepOnlyTranscriptTests {
             #expect(warning == AudioRemovalController.audioKeptForExportsNote(title: "Weekly sync"))
             #expect(warningTitle == "Audio kept")
             #expect(audioFiles(in: entry) == ["audio.wav"])
+            #expect(model.audioRemoval.keptForGood == [entry.id], "what it says holds for later launches and the other rule")
         }
     }
 

@@ -17,7 +17,7 @@ final class AudioRetentionController {
     private(set) var agreement: AudioRetentionAgreement?
     /// Nothing goes by age while it waits for an answer.
     private(set) var ask: AudioRetentionAsk?
-    /// How far the read for a sheet or the delete after it is; nil when neither runs.
+    /// How far the read for a choice in Settings, or a delete, is; nil when neither runs.
     private(set) var progress: AudioRetentionProgress?
     /// Entries something keeps from both rules.
     @ObservationIgnored var isKept: @MainActor (LibraryEntry.ID) -> Bool = { _ in true }
@@ -310,7 +310,7 @@ final class AudioRetentionController {
         let askedAt = standIns.now()
         guard var counts = await counts(at: askedAt, since: reason == .notAgreed ? nil : agreement) else { return .unreadable }
         let due = AudioRetention.due(counts, after: days, by: askedAt)
-        let recordings = await recordings(due)
+        let recordings = await recordings(due, reports: reason == .chosen)
         guard host != nil, !Task.isCancelled else { return .dropped }
         if reason != .chosen {
             guard settings.audioRetentionDays == days, ask == nil, listing == nil else { return .dropped }
@@ -342,11 +342,11 @@ final class AudioRetentionController {
     }
 
     /// The entries of these whose transcript is proved to take its audio's place, as the sheet lists them.
-    private func recordings(_ ids: [LibraryEntry.ID]) async -> [AudioRetentionAsk.Recording] {
+    private func recordings(_ ids: [LibraryEntry.ID], reports: Bool) async -> [AudioRetentionAsk.Recording] {
         var found: [AudioRetentionAsk.Recording] = []
         for (index, id) in ids.enumerated() {
             guard !Task.isCancelled else { return found }
-            progress = AudioRetentionProgress(step: .reading, done: index, total: ids.count)
+            if reports { progress = AudioRetentionProgress(step: .reading, done: index, total: ids.count) }
             guard let loaded = try? await library.load(id), await mayTakeItsPlace(loaded) else { continue }
             let bundle = loaded.entry.bundleURL
             guard let bytes = try? await OffMain.io({ LibraryStore.mediaBytes(in: bundle) }) else { continue }
@@ -355,7 +355,7 @@ final class AudioRetentionController {
                 date: loaded.entry.createdAt, bytes: bytes
             ))
         }
-        if !Task.isCancelled { progress = nil }
+        if reports, !Task.isCancelled { progress = nil }
         return found
     }
 
