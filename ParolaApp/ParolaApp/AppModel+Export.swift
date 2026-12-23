@@ -252,6 +252,11 @@ extension AppModel {
             guard transcript != nil else { return }
             setExportSpec(spec)
             exportSheetOpen = true
+        case .showAnswer(let answer, let entryID):
+            Task { [weak self] in
+                guard let self, (try? await self.openEntry(entryID)) != nil else { return }
+                self.promptOutput = answer
+            }
         case .saveAgain(let unsaved):
             saveAgain(unsaved)
         }

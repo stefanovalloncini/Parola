@@ -20,6 +20,7 @@ final class AIJobRegistry {
     private var keys: [UUID: Key] = [:]
     @ObservationIgnored private var runs: [UUID: any Sendable] = [:]
     @ObservationIgnored private var cancels: [UUID: @MainActor () -> Void] = [:]
+    @ObservationIgnored private var endings: [UUID: @MainActor () -> Void] = [:]
 
     /// The chat replies on their way, ended and moved with the entry's other runs.
     @ObservationIgnored private(set) lazy var chatReplies = ChatReplies(jobs: self)
@@ -50,14 +51,15 @@ final class AIJobRegistry {
         CountedLanguageModel(base: model, registry: self)
     }
 
-    /// Runs `work` unless the kind already runs for the entry; `land`/`fail` get the owner at the end, a cancelled run neither.
+    /// Runs `work` unless the kind already runs for the entry; `land`/`fail` get the owner at the end, a cancelled run neither. `ended` hears of every end.
     @discardableResult
     func start<Output: Sendable>(
         _ kind: Kind,
         for entryID: LibraryEntry.ID?,
         work: @escaping @Sendable () async throws -> Output,
         land: @escaping @MainActor (Output, LibraryEntry.ID?) async -> Void,
-        fail: @escaping @MainActor (any Error, LibraryEntry.ID?) -> Void
+        fail: @escaping @MainActor (any Error, LibraryEntry.ID?) -> Void,
+        ended: (@MainActor () -> Void)? = nil
     ) -> Task<Output, any Error>? {
         guard !isRunning(kind, for: entryID) else { return nil }
         if let entryID, held.contains(entryID) {
@@ -69,6 +71,7 @@ final class AIJobRegistry {
         keys[id] = Key(entryID: entryID, kind: kind)
         runs[id] = run
         cancels[id] = { run.cancel() }
+        endings[id] = ended
         Task { [weak self] in
             let outcome = await run.result
             guard let self, let owner = self.keys[id] else { return }
@@ -122,6 +125,7 @@ final class AIJobRegistry {
         keys[id] = nil
         runs[id] = nil
         cancels[id] = nil
+        endings.removeValue(forKey: id)?()
     }
 }
 

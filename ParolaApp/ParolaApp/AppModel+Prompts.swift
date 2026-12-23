@@ -62,7 +62,7 @@ extension AppModel {
         }
     }
 
-    /// A prompt's answer is shown, not saved, so it only appears while its transcript is still on screen.
+    /// A prompt's answer is shown, not saved: over its transcript, or, once the person went elsewhere, behind a notice that leads back to it.
     private func startPromptJob(
         named name: String,
         failure: PromptFailure,
@@ -70,23 +70,51 @@ extension AppModel {
     ) {
         let entryID = selectedEntryID
         let artifacts = derivedArtifactsGeneration
+        let waiting = sideWork.begin(String(localized: "Working on “\(name)”…"), holdsQuit: false) { [weak self] in
+            guard let self else { return }
+            // Asked for before its transcript was saved, the run belongs to the entry it was saved as.
+            aiJobs.cancel(.prompt, for: entryID ?? selectedEntryID)
+        }
         let started = aiJobs.start(
             .prompt,
             for: entryID,
             work: work,
             land: { [weak self] answer, entryID in
-                guard let self, isOnScreen(entryID, askedAt: artifacts) else { return }
-                promptOutput = PromptOutput(promptName: name, text: answer.text, unsaid: answer.unsaid)
+                guard let self else { return }
+                show(PromptOutput(promptName: name, text: answer.text, unsaid: answer.unsaid), of: entryID, askedAt: artifacts)
             },
             fail: { [weak self] error, entryID in
                 guard let self else { return }
+                let reason = Self.promptFailureMessage(failure, error: error)
                 if isOnScreen(entryID, askedAt: artifacts) {
-                    promptOutput = PromptOutput(promptName: name, text: "", failure: AIFailure(Self.promptFailureMessage(failure, error: error), from: error))
+                    promptOutput = PromptOutput(promptName: name, text: "", failure: AIFailure(reason, from: error))
+                } else {
+                    noteAIFailure(reason, of: entryID)
                 }
                 refreshAIAvailability()
-            }
+            },
+            ended: { [weak self] in self?.sideWork.end(waiting) }
         )
-        if started != nil { promptOutput = nil }
+        if started == nil { sideWork.end(waiting) } else { promptOutput = nil }
+    }
+
+    private func show(_ answer: PromptOutput, of entryID: LibraryEntry.ID?, askedAt artifacts: Int) {
+        guard !isOnScreen(entryID, askedAt: artifacts) else {
+            promptOutput = answer
+            return
+        }
+        guard let entryID, let entry = libraryEntry(id: entryID) else { return }
+        show(.answerReady(answer, of: entryID, titled: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)))
+    }
+
+    /// An AI job the person asked for failed after they went to another page, where its own place to say so can't be seen.
+    func noteAIFailure(_ reason: String, of entryID: LibraryEntry.ID?) {
+        guard let entryID, let entry = libraryEntry(id: entryID) else { return }
+        show(ExportNotice(
+            message: reason, failures: [], folder: nil, tone: .failure,
+            actions: [ExportNotice.Action(title: String(localized: "Open"), handler: .openEntry(entryID))],
+            detail: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
+        ))
     }
 
     func extractActionItems() {

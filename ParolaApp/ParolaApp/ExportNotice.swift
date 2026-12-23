@@ -35,13 +35,15 @@ struct ExportNotice: Equatable, Identifiable {
             case retryRun(AppModel.RunRetry)
             /// Reopens the export sheet in the format a failed export used, to pick another place.
             case exportAs(ExportSpec)
+            /// Shows a prompt's answer that came while another page was up, over the transcript it was asked of.
+            case showAnswer(AppModel.PromptOutput, LibraryEntry.ID)
             /// Writes a transcript the library couldn't take once more.
             case saveAgain(UnsavedTranscript)
 
             var takeID: Int? {
                 switch self {
                 case .retryTake(let id), .showTake(let id), .resumeTake(let id), .finishTake(let id): id
-                case .openEntry, .transcribeEntry, .retrySavedTake, .showSavedTake, .openRecentlyDeleted, .revealFile, .retryRun, .exportAs, .saveAgain: nil
+                case .openEntry, .transcribeEntry, .retrySavedTake, .showSavedTake, .openRecentlyDeleted, .revealFile, .retryRun, .exportAs, .showAnswer, .saveAgain: nil
                 }
             }
 
@@ -96,6 +98,14 @@ struct ExportNotice: Equatable, Identifiable {
             message: String(localized: "Changes to “\(title)” aren't saved"), failures: [], folder: nil, tone: .failure,
             actions: retry.map { [Action(title: String(localized: "Retry"), handler: .saveAgain($0))] } ?? [],
             detail: FailureText.message(for: error), unsavedEntryID: entryID
+        )
+    }
+
+    /// The answer to a prompt whose transcript isn't on screen any more: it is kept nowhere else.
+    static func answerReady(_ answer: AppModel.PromptOutput, of entryID: LibraryEntry.ID, titled title: String) -> ExportNotice {
+        ExportNotice(
+            message: String(localized: "“\(answer.promptName)” is ready"), failures: [], folder: nil, tone: .success,
+            actions: [Action(title: String(localized: "Show"), handler: .showAnswer(answer, entryID))], detail: title
         )
     }
 

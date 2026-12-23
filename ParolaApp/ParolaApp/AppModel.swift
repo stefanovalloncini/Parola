@@ -1033,7 +1033,7 @@ final class AppModel {
     var aiUnavailableReason: String?
     var isAIAvailable: Bool { aiUnavailableReason == nil }
 
-    struct PromptOutput: Identifiable {
+    struct PromptOutput: Identifiable, Equatable {
         let id = UUID()
         let promptName: String
         let text: String

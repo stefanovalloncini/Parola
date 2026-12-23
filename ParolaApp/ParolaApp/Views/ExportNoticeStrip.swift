@@ -89,7 +89,7 @@ struct ExportNoticeStrip: View {
         case .openEntry: "Open"
         case .transcribeEntry: "Transcribe"
         case .retryTake, .retrySavedTake, .retryRun, .saveAgain: "Retry"
-        case .showTake, .showSavedTake: "Show"
+        case .showTake, .showSavedTake, .showAnswer: "Show"
         case .resumeTake: "Resume"
         case .finishTake: "Finish"
         case .openRecentlyDeleted: "RecentlyDeleted"
