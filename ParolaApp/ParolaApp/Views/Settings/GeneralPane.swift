@@ -118,22 +118,20 @@ struct GeneralPane: View {
                         }
                 }
                 SettingRow("Delete audio after",
-                           description: "Deletes the audio of recordings and added files from your library this long after they were added, and keeps the transcripts. Pinned ones, ones with favorites and ones you choose Keep Audio for stay as they are. So does any whose transcript Parola can't be sure is complete. Parola lists what would go and asks before it starts.") {
-                    VStack(alignment: .trailing, spacing: DS.Spacing.tight) {
-                        Picker("", selection: Binding(
-                            get: { model.audioRemoval.retention.days }, set: { model.audioRemoval.retention.choose(days: $0) }
-                        )) {
-                            ForEach(AudioRetention.dayChoices, id: \.self) { days in
-                                Text(verbatim: Self.title(ofRetentionDays: days)).tag(days)
-                            }
+                           description: "Deletes the audio of recordings and added files this long after they were added. The transcripts stay. Pinned ones, ones with favorites, ones you choose Keep Audio for and ones Parola can't be sure it transcribed in full keep their audio. Parola asks before it starts.") {
+                    Picker("", selection: Binding(
+                        get: { model.audioRemoval.retention.days }, set: { model.audioRemoval.retention.choose(days: $0) }
+                    )) {
+                        ForEach(AudioRetention.dayChoices, id: \.self) { days in
+                            Text(verbatim: Self.title(ofRetentionDays: days)).tag(days)
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .frame(width: 180, alignment: .trailing)
-                        .axLeaf("General.Picker.AudioRetention")
-                        if let progress = model.audioRemoval.retention.progress { retentionProgress(progress) }
                     }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 180, alignment: .trailing)
+                    .axLeaf("General.Picker.AudioRetention")
                 }
+                if let progress = model.audioRemoval.retention.progress { retentionProgress(progress) }
             }
 
             SettingsSection("Every transcript") {
@@ -243,13 +241,8 @@ struct GeneralPane: View {
     }
 
     private func retentionProgress(_ progress: AudioRetentionProgress) -> some View {
-        HStack(spacing: DS.Spacing.small) {
-            Text(verbatim: Self.text(for: progress))
-                .font(DS.Font.secondaryDigits)
-                .foregroundStyle(DS.Color.secondaryText)
-                .axLeaf("General.Text.AudioRetentionProgress")
+        SettingRow(titleVerbatim: Self.text(for: progress)) {
             Button("Stop") { model.audioRemoval.retention.stop() }
-                .controlSize(.small)
                 .help(
                     progress.step == .reading
                         ? Text("Stops reading. Nothing is deleted.")
