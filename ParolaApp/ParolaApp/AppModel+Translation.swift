@@ -10,6 +10,14 @@ extension AppModel {
         transcript != nil && !transcriptIsEmpty && selectedEntryID != nil && !translationCoordinator.isRunning
     }
 
+    /// Why this transcript can't be translated yet: one runs at a time, and it is another's.
+    var translationBusyReason: String? {
+        guard translationCoordinator.isRunning, let id = translationCoordinator.activeEntryID, id != selectedEntryID,
+              let entry = libraryEntry(id: id) else { return nil }
+        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: settings.showAITitles)
+        return String(localized: "“\(title)” is being translated. This one can start when it's done.")
+    }
+
     /// How a translation request ended, so a caller reports this run and not whatever state the coordinator holds.
     enum TranslationRunResult: Equatable {
         case landed(cancelled: Bool, translation: TranscriptTranslation)

@@ -72121,6 +72121,35 @@
         }
       }
     },
+    "“%@” is being translated. This one can start when it's done.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ wird gerade übersetzt. Danach kannst du dieses Transkript übersetzen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” se está traduciendo. Esta puede empezar cuando termine."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » est en cours de traduction. Celle-ci pourra commencer ensuite."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” è in traduzione. Potrai tradurre questa quando ha finito."
+          }
+        }
+      }
+    },
     "Keep this part": {
       "extractionState": "manual",
       "localizations": {
