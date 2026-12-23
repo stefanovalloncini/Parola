@@ -11,30 +11,30 @@ struct SegmentTimingPopover: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        return VStack(alignment: .leading, spacing: DS.Spacing.regular) {
-            HStack {
-                SectionCaption("Timing")
-                Spacer()
-                Picker("", selection: $settings.subtitleFPS) {
-                    ForEach(Self.fpsOptions, id: \.self) { fps in
-                        Text(fpsLabel(fps)).tag(fps)
-                    }
+        return SettingsForm {
+            SettingsSection("Timing") {
+                timingRow(.start, value: current?.start ?? segment.start) { delta in
+                    model.nudgeSegmentStart(id: segment.id, frames: delta)
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: 96)
-                .axLeaf("Timing.Picker.Fps")
-            }
-            Divider()
-            timingRow(.start, value: current?.start ?? segment.start) { delta in
-                model.nudgeSegmentStart(id: segment.id, frames: delta)
-            }
-            timingRow(.end, value: current?.end ?? segment.end) { delta in
-                model.nudgeSegmentEnd(id: segment.id, frames: delta)
+                timingRow(.end, value: current?.end ?? segment.end) { delta in
+                    model.nudgeSegmentEnd(id: segment.id, frames: delta)
+                }
+                SettingRow("Frame rate") {
+                    Picker("Frame rate", selection: $settings.subtitleFPS) {
+                        ForEach(Self.fpsOptions, id: \.self) { fps in
+                            Text(fpsLabel(fps)).tag(fps)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .axLeaf("Timing.Picker.Fps")
+                }
             }
         }
-        .padding(DS.Spacing.regular)
-        .frame(width: 260)
+        .scrollContentBackground(.hidden)
+        .frame(width: 300)
+        .fixedSize(horizontal: false, vertical: true)
         .closesOnEscape()
     }
 
@@ -42,23 +42,22 @@ struct SegmentTimingPopover: View {
         case start = "Start"
         case end = "End"
 
+        var title: LocalizedStringKey { self == .start ? "Start" : "End" }
         var minusLabel: LocalizedStringKey { self == .start ? "Start −1 frame" : "End −1 frame" }
         var plusLabel: LocalizedStringKey { self == .start ? "Start +1 frame" : "End +1 frame" }
     }
 
     private func timingRow(_ bound: Bound, value: Double, nudge: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: DS.Spacing.small) {
-            Text(bound.rawValue)
-                .font(DS.Font.bodyStrong)
-                .foregroundStyle(DS.Color.secondaryText)
-                .frame(width: 36, alignment: .leading)
-            nudgeButton(bound, by: -1, systemName: "minus", help: "−1 frame", label: bound.minusLabel) { nudge(-1) }
-                .axLeaf("Timing.Button.Nudge.\(bound.rawValue).minus")
-            Text(Self.format(value))
-                .font(DS.Font.bodyDigits)
-                .frame(maxWidth: .infinity)
-            nudgeButton(bound, by: 1, systemName: "plus", help: "+1 frame", label: bound.plusLabel) { nudge(1) }
-                .axLeaf("Timing.Button.Nudge.\(bound.rawValue).plus")
+        SettingRow(bound.title) {
+            HStack(spacing: DS.Spacing.small) {
+                nudgeButton(bound, by: -1, systemName: "minus", help: "−1 frame", label: bound.minusLabel) { nudge(-1) }
+                    .axLeaf("Timing.Button.Nudge.\(bound.rawValue).minus")
+                Text(Self.format(value))
+                    .font(DS.Font.bodyDigits)
+                nudgeButton(bound, by: 1, systemName: "plus", help: "+1 frame", label: bound.plusLabel) { nudge(1) }
+                    .axLeaf("Timing.Button.Nudge.\(bound.rawValue).plus")
+            }
+            .foregroundStyle(DS.Color.primaryText)
         }
     }
 
