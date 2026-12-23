@@ -108,6 +108,40 @@ struct LanguageModelSelectionTests {
         }
     }
 
+    @Test("a model Ollama runs on its own servers is an online service, whatever it is called here")
+    func ollamaOnlineModels() async throws {
+        @Sendable func choice(_ model: String, port: Int = 11434) -> LanguageModelProviderChoice {
+            .ollama(endpoint: URL(string: "http://127.0.0.1:\(port)")!, model: model)
+        }
+        for name in ["gpt-oss:120b-cloud", "glm-4.6:cloud", "GLM-4.6:Cloud"] {
+            #expect(choice(name).isRemote, "\(name)")
+            #expect(LanguageModelProviderChoice.custom(baseURL: URL(string: "http://localhost:11434/v1")!, model: name).isRemote, "\(name)")
+        }
+        #expect(!choice("cloudy").isRemote)
+
+        try await withMocks([:]) {
+            let port = 11999
+            let endpoint = URL(string: "http://localhost:\(port)")!
+            let listing = Data(#"""
+            {"models":[{"name":"mine:latest","size":384,"remote_model":"gpt-oss:120b","remote_host":"https://ollama.com:443"},
+                       {"name":"here:latest","size":2000}]}
+            """#.utf8)
+            let session = StubURLProtocol.session(status: 200, body: listing)
+            #expect(!choice("mine", port: port).isRemote, "nothing says so yet")
+
+            try await OllamaCatalog.confirmRunsHere("here", at: endpoint, session: session)
+            #expect(!choice("here", port: port).isRemote)
+            #expect(choice("mine", port: port).isRemote)
+            #expect(LanguageModelProviderChoice.custom(baseURL: endpoint.appending(path: "v1"), model: "mine").isRemote)
+            await #expect(throws: OllamaError.self) { try await OllamaCatalog.confirmRunsHere("mine", at: endpoint, session: session) }
+            await #expect(throws: OllamaError.self) { try await OllamaCatalog.confirmRunsHere("gone", at: endpoint, session: session) }
+            await #expect(throws: OllamaError.self) {
+                try await OllamaCatalog.refuseOnlineModel("mine", behind: endpoint.appending(path: "v1"), session: session)
+            }
+            #expect(StubURLProtocol.lastURL()?.path == "/api/tags")
+        }
+    }
+
     // MARK: - Factory routing
 
     private func selection(_ choice: LanguageModelProviderChoice, for task: LanguageModelTask) -> LanguageModelSelection {

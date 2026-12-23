@@ -494,6 +494,35 @@
         }
       }
     },
+    "%@ runs online. Parola now counts it as an online service.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ läuft online. Parola zählt es jetzt als Onlinedienst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ funciona en línea. Parola lo cuenta ahora como servicio en línea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fonctionne en ligne. Parola le compte désormais comme un service en ligne."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gira online. Da ora Parola lo conta tra i servizi online."
+          }
+        }
+      }
+    },
     "%@ stopped before finishing its answer. Try again.": {
       "extractionState": "manual",
       "localizations": {

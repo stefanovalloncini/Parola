@@ -381,6 +381,8 @@ struct AIFailureLanguageTests {
          "The server refused the API key (HTTP 401).", "Il server ha rifiutato la chiave API (HTTP 401)."),
         (OllamaError.unreachable(address: "127.0.0.1:11434"),
          "Ollama isn't answering at 127.0.0.1:11434.", "Ollama non risponde all'indirizzo 127.0.0.1:11434."),
+        (OllamaError.runsOnline(model: "mine"),
+         "mine runs online. Parola now counts it as an online service.", "mine gira online. Da ora Parola lo conta tra i servizi online."),
         (OllamaError.requestFailed(status: 404, body: #"{"error":"model 'nope' not found"}"#),
          "Ollama answered HTTP 404. model 'nope' not found", "Ollama ha risposto HTTP 404. model 'nope' not found"),
     ]

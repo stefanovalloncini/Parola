@@ -97,6 +97,8 @@ public enum OllamaError: Error, LocalizedError, Sendable {
     case requestFailed(status: Int, body: String)
     case streamError(message: String)
     case unreachable(address: String)
+    /// The Ollama on this Mac passes this model on to a server elsewhere, and Parola took it for one that runs here.
+    case runsOnline(model: String)
 
     public var errorDescription: String? {
         switch self {
@@ -108,6 +110,8 @@ public enum OllamaError: Error, LocalizedError, Sendable {
             return "Ollama failed mid-response: \(message)"
         case .unreachable(let address):
             return "Ollama isn't answering at \(address)."
+        case .runsOnline(let model):
+            return "\(model) runs online. Parola now counts it as an online service."
         }
     }
 

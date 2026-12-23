@@ -529,6 +529,8 @@ enum FailureText {
             return String(localized: "\(name) returned a malformed response.", bundle: bundle)
         case .unreachable(let address):
             return String(localized: "\(name) isn't answering at \(address).", bundle: bundle)
+        case .runsOnline(let model):
+            return String(localized: "\(model) runs online. Parola now counts it as an online service.", bundle: bundle)
         }
     }
 

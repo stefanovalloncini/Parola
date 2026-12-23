@@ -222,6 +222,9 @@ struct AIServiceEditor: View {
         if service.kind == .ollama && !ollamaReachable {
             return String(localized: "Ollama isn't answering at that address — type the model name instead.")
         }
+        if service.kind == .ollama, let endpoint = parsedEndpoint, LanguageModelProviderChoice.isLoopback(endpoint), saved().choice.isRemote {
+            return String(localized: "This model runs on Ollama's servers, not on this Mac.")
+        }
         return String(localized: "The model this service answers with.")
     }
 

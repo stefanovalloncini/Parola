@@ -105,12 +105,13 @@ extension ParolaAutomationServer {
         return rows.first { row in
             guard row.choice.isRemote else { return false }
             guard let before = current[row.id] else { return true }
-            return before.kind != row.kind
+            return !before.choice.isRemote
+                || before.kind != row.kind
                 || before.endpoint != row.endpoint
                 || (before.transcriptionModel ?? "") != (row.transcriptionModel ?? "")
         }.map { row in
             switch row.kind {
-            case .custom, .ollama: row.endpoint?.host() ?? row.name
+            case .custom, .ollama: row.endpoint.flatMap { LanguageModelProviderChoice.isLoopback($0) ? nil : $0.host() } ?? row.name
             case .openAI, .anthropic, .groq, .cerebras: row.kind.displayName
             }
         }

@@ -52,7 +52,7 @@ public enum LanguageModelFactory {
             if choice.isRemote && managed.disableCloudLLM {
                 throw CloudLLMError.disabledByPolicy
             }
-            return await makeOllama(
+            return try await makeOllama(
                 model: model,
                 endpoint: endpoint,
                 instructions: instructions,
@@ -109,9 +109,11 @@ public enum LanguageModelFactory {
         if let mock = await MockLanguageModelStore.shared.resolve(for: .custom) {
             return await MockLanguageModelStore.shared.model(for: .custom, response: mock, clock: clock)
         }
-        if managed.disableCloudLLM && LanguageModelProviderChoice.custom(baseURL: baseURL, model: model).isRemote {
+        let isRemote = LanguageModelProviderChoice.custom(baseURL: baseURL, model: model).isRemote
+        if managed.disableCloudLLM && isRemote {
             throw CloudLLMError.disabledByPolicy
         }
+        if !isRemote { try await OllamaCatalog.refuseOnlineModel(model, behind: baseURL) }
         let key = try await keyStore.customEndpointKey(for: baseURL)
         return CloudLanguageModel(
             openAICompatibleBaseURL: baseURL,
@@ -127,9 +129,12 @@ public enum LanguageModelFactory {
         instructions: String = defaultInstructions,
         contextTokens: Int = 8192,
         clock: any Clock<Duration> = ContinuousClock()
-    ) async -> any LanguageModel {
+    ) async throws -> any LanguageModel {
         if let mock = await MockLanguageModelStore.shared.resolve(for: .ollama) {
             return await MockLanguageModelStore.shared.model(for: .ollama, response: mock, clock: clock)
+        }
+        if !LanguageModelProviderChoice.ollama(endpoint: endpoint, model: model).isRemote {
+            try await OllamaCatalog.confirmRunsHere(model, at: endpoint)
         }
         return OllamaLanguageModel(model: model, endpoint: endpoint, instructions: instructions, contextTokens: contextTokens)
     }
