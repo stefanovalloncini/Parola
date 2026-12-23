@@ -15,21 +15,20 @@ struct UpdatesPane: View {
                 SettingsSection {
                     SettingRowGroup {
                         SettingRow("Check automatically",
-                                   description: "Looks for updates in the background once a day.") {
+                                   description: "Once a day, in the background.") {
                             Toggle("", isOn: $settings.sparkleAutomatic).labelsHidden()
                                 .axLeaf("Updates.Toggle.Automatic")
                         }
                     } children: {
                         SettingRow("Install updates automatically",
-                                   description: "Downloads an update in the background and installs it when you quit Parola.") {
+                                   description: "When you quit Parola.") {
                             Toggle("", isOn: installsAutomatically).labelsHidden()
                                 .disabled(!settings.sparkleAutomatic)
                                 .help(settings.sparkleAutomatic ? "" : String(localized: "Turn on Check automatically first."))
                                 .axLeaf("Updates.Toggle.InstallAutomatically")
                         }
                     }
-                    SettingRow("Check now",
-                               description: "Looks for a new version right away.") {
+                    SettingRow("Check now") {
                         Button("Check for Updates…") {
                             SparkleUpdater.shared.checkForUpdates()
                         }
@@ -41,7 +40,7 @@ struct UpdatesPane: View {
             } else {
                 SettingsSection {
                     SettingRow("New versions",
-                               description: "Automatic updates aren't available in this build.") {
+                               description: "This copy of Parola doesn't update by itself.") {
                         Button("Open Releases Page") {
                             NSWorkspace.shared.open(SupportLinks.releases)
                         }
