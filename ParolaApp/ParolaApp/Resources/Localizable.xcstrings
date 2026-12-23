@@ -32771,6 +32771,615 @@
         }
       }
     },
+    "Paste this into ~/.cursor/mcp.json. If the file already lists servers, add only the parola part.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ~/.cursor/mcp.json einfügen. Stehen in der Datei schon Server, nur den Teil parola ergänzen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega esto en ~/.cursor/mcp.json. Si el archivo ya tiene servidores, añade solo la parte de parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collez ceci dans ~/.cursor/mcp.json. Si le fichier contient déjà des serveurs, ajoutez seulement la partie parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incolla questo in ~/.cursor/mcp.json. Se il file elenca già dei server, aggiungi solo la parte parola."
+          }
+        }
+      }
+    },
+    "Connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collega"
+          }
+        }
+      }
+    },
+    "Connect %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ verbinden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecter %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collega %@"
+          }
+        }
+      }
+    },
+    "Remove Parola from %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola aus %@ entfernen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar Parola de %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer Parola de %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi Parola da %@"
+          }
+        }
+      }
+    },
+    "Replace the parola entry in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eintrag parola in %@ ersetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazar la entrada parola de %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer l'entrée parola de %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisci la voce parola di %@"
+          }
+        }
+      }
+    },
+    "Couldn't check": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfung nicht möglich"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido comprobar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification impossible"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllo non riuscito"
+          }
+        }
+      }
+    },
+    "Not found on this Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Mac nicht gefunden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encuentra en este Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introuvable sur ce Mac"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non trovato su questo Mac"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbunden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecté"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collegato"
+          }
+        }
+      }
+    },
+    "Another parola entry": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein anderer Eintrag parola"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra entrada parola"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une autre entrée parola"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un'altra voce parola"
+          }
+        }
+      }
+    },
+    "Start %@ again if it's open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starte %@ neu, falls es offen ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si %@ está abierto, reinícialo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si %@ est ouvert, relancez-le."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se %@ è aperto, riavvialo."
+          }
+        }
+      }
+    },
+    "Parola didn't find %@. You can still paste the block below by hand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola hat %@ nicht gefunden. Du kannst den Block unten trotzdem von Hand einfügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha encontrado %@. Aun así, puedes pegar a mano el bloque de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas trouvé %@. Vous pouvez quand même coller le bloc ci-dessous à la main."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non ha trovato %@. Puoi comunque incollare a mano il blocco qui sotto."
+          }
+        }
+      }
+    },
+    "Connect adds Parola to %@ and keeps a copy of the file. %@ can then transcribe files and read your transcripts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinden trägt Parola in %1$@ ein und behält eine Kopie der Datei. Danach kann %2$@ Dateien transkribieren und deine Transkripte lesen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar añade Parola a %1$@ y guarda una copia del archivo. Después, %2$@ puede transcribir archivos y leer tus transcripciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecter ajoute Parola à %1$@ et garde une copie du fichier. %2$@ peut ensuite transcrire des fichiers et lire vos transcriptions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collega aggiunge Parola a %1$@ e conserva una copia del file. Poi %2$@ può trascrivere file e leggere le tue trascrizioni."
+          }
+        }
+      }
+    },
+    "%@ can transcribe files and read your transcripts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kann Dateien transkribieren und deine Transkripte lesen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ puede transcribir archivos y leer tus transcripciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ peut transcrire des fichiers et lire vos transcriptions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ può trascrivere file e leggere le tue trascrizioni."
+          }
+        }
+      }
+    },
+    "%@, with more settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, mit weiteren Einstellungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, con más ajustes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, avec d'autres réglages"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, con altre impostazioni"
+          }
+        }
+      }
+    },
+    "%@ already has a different parola entry: %@. Replace swaps it for Parola's own and keeps a copy of the file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ enthält schon einen anderen Eintrag parola: %2$@. Ersetzen tauscht ihn gegen den von Parola und behält eine Kopie der Datei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ya tiene otra entrada parola: %2$@. Reemplazar la cambia por la de Parola y guarda una copia del archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ contient déjà une autre entrée parola : %2$@. Remplacer met celle de Parola à sa place et garde une copie du fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ contiene già un'altra voce parola: %2$@. Sostituisci mette al suo posto quella di Parola e conserva una copia del file."
+          }
+        }
+      }
+    },
+    "Parola can't read %@, so it left the file alone. Correct the file, or paste the block below by hand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola kann %@ nicht lesen und hat die Datei nicht angerührt. Berichtige sie oder füge den Block unten von Hand ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no puede leer %@, así que no ha tocado el archivo. Corrígelo o pega a mano el bloque de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola ne peut pas lire %@ et n'a pas touché au fichier. Corrigez-le ou collez le bloc ci-dessous à la main."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non riesce a leggere %@, quindi non ha toccato il file. Correggilo oppure incolla a mano il blocco qui sotto."
+          }
+        }
+      }
+    },
+    "%@ is a link to another file, so Parola left it alone. Paste the block below by hand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist ein Link zu einer anderen Datei, deshalb hat Parola nichts geändert. Füge den Block unten von Hand ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ es un enlace a otro archivo, así que Parola no lo ha tocado. Pega a mano el bloque de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ est un lien vers un autre fichier, Parola n'y a donc pas touché. Collez le bloc ci-dessous à la main."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è un collegamento a un altro file, quindi Parola non l'ha toccato. Incolla a mano il blocco qui sotto."
+          }
+        }
+      }
+    },
+    "Another program just changed %@, so Parola left it alone. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein anderes Programm hat %@ gerade geändert, deshalb hat Parola die Datei nicht angerührt. Versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro programa acaba de cambiar %@, así que Parola no lo ha tocado. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un autre programme vient de modifier %@, Parola n'y a donc pas touché. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un altro programma ha appena modificato %@, quindi Parola non l'ha toccato. Riprova."
+          }
+        }
+      }
+    },
+    "Parola couldn't write %@. Check that the file isn't locked and the disk isn't full, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte %@ nicht schreiben. Prüfe, ob die Datei geschützt oder das Volume voll ist, und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido escribir %@. Comprueba que el archivo no esté bloqueado ni el disco lleno y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu écrire %@. Vérifiez que le fichier n'est pas verrouillé et que le disque n'est pas plein, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scrivere %@. Controlla che il file non sia bloccato e che il disco non sia pieno, poi riprova."
+          }
+        }
+      }
+    },
+    "%@ didn't answer within 10 seconds. Quit it, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat nicht innerhalb von 10 Sekunden geantwortet. Beende es und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha respondido en 10 segundos. Ciérralo y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas répondu en 10 secondes. Quittez-le, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha risposto entro 10 secondi. Chiudilo e riprova."
+          }
+        }
+      }
+    },
+    "%@ didn't make the change. Try again, or paste the block below by hand.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat die Änderung nicht übernommen. Versuche es erneut oder füge den Block unten von Hand ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha hecho el cambio. Vuelve a intentarlo o pega a mano el bloque de abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'a pas fait la modification. Réessayez ou collez le bloc ci-dessous à la main."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha fatto la modifica. Riprova oppure incolla a mano il blocco qui sotto."
+          }
+        }
+      }
+    },
     "Drop to Transcribe": {
       "extractionState": "manual",
       "localizations": {

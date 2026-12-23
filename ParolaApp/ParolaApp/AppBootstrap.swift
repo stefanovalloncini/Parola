@@ -50,6 +50,9 @@ struct AppBootstrap: @unchecked Sendable {
     let readsWithRealVoices: Bool
     /// Test mode and the test host only: where a move to the Trash lands, since the system call ignores a sandboxed home.
     let trashFolder: URL?
+    /// The home folder with the settings of the programs Parola connects to. Nil keeps them out of reach, as in every test, a
+    /// Debug build and Parola Dev; a sandbox gets a made-up one inside its own cache folder.
+    let programHome: URL?
 
     init(
         mode: Mode,
@@ -78,7 +81,8 @@ struct AppBootstrap: @unchecked Sendable {
         physicalMemory: UInt64? = nil,
         keyboardLanguage: String? = nil,
         readsWithRealVoices: Bool = false,
-        trashFolder: URL? = nil
+        trashFolder: URL? = nil,
+        programHome: URL? = nil
     ) {
         self.mode = mode
         self.library = library
@@ -107,12 +111,14 @@ struct AppBootstrap: @unchecked Sendable {
         self.keyboardLanguage = keyboardLanguage
         self.readsWithRealVoices = readsWithRealVoices
         self.trashFolder = trashFolder
+        self.programHome = programHome
     }
 
     static let normal: AppBootstrap = AppBootstrap(
         mode: .normal,
         sideEffects: AppVariant.current == .dev ? BootstrapSideEffect.dev : BootstrapSideEffect.all,
-        filePicker: SystemFilePicker()
+        filePicker: SystemFilePicker(),
+        programHome: OneRunningCopy.isReleaseBuild && AppVariant.current == .standard ? .homeDirectory : nil
     )
 
     /// A `--test-mode` launch reads its sandbox from the flags; the unit-test host gets one of its own. A Release build has no test mode, whatever it is launched with.
@@ -145,7 +151,8 @@ struct AppBootstrap: @unchecked Sendable {
             physicalMemory: map["--test-memory"].flatMap { UInt64($0) },
             keyboardLanguage: map["--test-keyboard-language"],
             readsWithRealVoices: args.contains("--real-voices"),
-            trashFolder: map["--cache-dir"].map { URL(fileURLWithPath: $0).appending(path: "Trash", directoryHint: .isDirectory) }
+            trashFolder: map["--cache-dir"].map { URL(fileURLWithPath: $0).appending(path: "Trash", directoryHint: .isDirectory) },
+            programHome: map["--cache-dir"].map { URL(fileURLWithPath: $0).appending(path: "Home", directoryHint: .isDirectory) }
         )
         #else
         return nil

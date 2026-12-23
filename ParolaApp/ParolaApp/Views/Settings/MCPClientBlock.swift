@@ -1,15 +1,12 @@
 import Foundation
+import ParolaCore
 
-/// The lines that connect a program to parola-mcp, in the form that program's own settings file takes.
-enum MCPClientBlock: CaseIterable, Identifiable {
-    case claudeCode
-    case codex
-
-    var id: Self { self }
-
+/// The lines that connect a program to parola-mcp by hand, in the form that program's own settings file takes.
+extension MCPProgram {
     var name: String {
         switch self {
         case .claudeCode: "Claude Code"
+        case .cursor: "Cursor"
         case .codex: "Codex"
         }
     }
@@ -18,6 +15,8 @@ enum MCPClientBlock: CaseIterable, Identifiable {
         switch self {
         case .claudeCode:
             String(localized: "Paste this into .mcp.json in your project's folder. Programs with an mcpServers list in their settings take the same block.")
+        case .cursor:
+            String(localized: "Paste this into ~/.cursor/mcp.json. If the file already lists servers, add only the parola part.")
         case .codex:
             String(localized: "Paste this at the end of ~/.codex/config.toml.")
         }
@@ -34,6 +33,18 @@ enum MCPClientBlock: CaseIterable, Identifiable {
                   "command": \(command),
                   "args": [],
                   "env": {}
+                }
+              }
+            }
+            """
+        case .cursor:
+            return """
+            {
+              "mcpServers": {
+                "parola": {
+                  "type": "stdio",
+                  "command": \(command),
+                  "args": []
                 }
               }
             }
