@@ -267,6 +267,7 @@ The changes you are most likely to notice:
 - A transcript's Details list the entry first, then how it was transcribed, then the counts, with a line between rows.
 - VoiceOver opens a transcript with one press, reaches the controls of Live Captions and the recording pill, and says when a transcription, a summary or an answer is done.
 - Back returns to the transcript you came from in the list.
+- The library's pages share one order: recent recordings, folders, what you pinned, then the dates. Lines run only between rows, and dates and lengths end at the same edge.
 
 ### Fixed
 - Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.

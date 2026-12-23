@@ -15,7 +15,7 @@ enum LibraryListItem: Identifiable, Equatable {
 
     /// The page's own top, the row a list puts before every item.
     static let pageTopID = "page/top"
-    static let afterPinnedID = "page/afterPinned"
+    static let foldersID = "page/folders"
 
     var id: String {
         switch self {
@@ -147,8 +147,8 @@ struct LibraryRowList<Top: View>: View {
     var scrollToPageTop: (() -> Void)?
     /// False for a list that stays mounted under another page, so what it scrolled to never raises the header band over the page above.
     var drivesBand = true
-    /// A row of its own after the Pinned group, or at the head of the list when nothing is pinned: the Library's folder shelf.
-    var afterPinned: AnyView?
+    /// The page's folder cards, a row of their own above the groups.
+    var folders: AnyView?
     @State private var hover = RowHover()
     /// The tile the keyboard is on; the list keeps the responder, and the arrows are read here while this is set.
     @State private var shelfCursor: LibraryEntry.ID?
@@ -167,7 +167,7 @@ struct LibraryRowList<Top: View>: View {
         titleScrolledAway: Binding<Bool>? = nil,
         scrollToPageTop: (() -> Void)? = nil,
         drivesBand: Bool = true,
-        afterPinned: AnyView? = nil,
+        folders: AnyView? = nil,
         top: Top? = nil
     ) {
         self.items = items
@@ -185,7 +185,7 @@ struct LibraryRowList<Top: View>: View {
         self.titleScrolledAway = titleScrolledAway
         self.scrollToPageTop = scrollToPageTop
         self.drivesBand = drivesBand
-        self.afterPinned = afterPinned
+        self.folders = folders
         self.top = top
     }
 
@@ -210,6 +210,7 @@ struct LibraryRowList<Top: View>: View {
                 detail: detail,
                 isSelected: selection.contains(row.id),
                 nextIsSelected: section.rows.indices.contains(index + 1) && selection.contains(section.rows[index + 1].id),
+                endsGroup: index == section.rows.count - 1,
                 rename: rename,
                 delete: delete,
                 menuEntries: menuEntries
@@ -223,21 +224,19 @@ struct LibraryRowList<Top: View>: View {
     }
 
     @ViewBuilder
-    private var afterPinnedRow: some View {
-        if let afterPinned {
-            afterPinned
+    private var foldersRow: some View {
+        if let folders {
+            folders
                 .listRowInsets(Self.titleInsets)
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
-                .id(LibraryListItem.afterPinnedID)
+                .id(LibraryListItem.foldersID)
         }
     }
 
     /// A plain row, not a pinned header: a pinned one would draw AppKit's own hairline under the header band's.
-    private func titleRow(_ title: String, of section: LibraryListSection) -> some View {
-        let index = sections.firstIndex { $0.id == section.id } ?? 0
-        let followsRows = index > 0 && (afterPinned == nil || sections[index - 1].id != LibraryListSection.pinnedID)
-        return LibraryGroupHeader(title: title, top: followsRows ? DS.Spacing.large * 2 : DS.Spacing.large, bottom: DS.Spacing.tight)
+    private func titleRow(_ title: String) -> some View {
+        LibraryGroupHeader(title: title, bottom: DS.Spacing.tight)
             .listRowInsets(Self.titleInsets)
             .listRowSeparator(.hidden)
             .selectionDisabled()
@@ -279,12 +278,10 @@ struct LibraryRowList<Top: View>: View {
                 .selectionDisabled()
                 .id(LibraryListItem.pageTopID)
             }
-            let leadsWithPinned = sections.first?.id == LibraryListSection.pinnedID
-            if !leadsWithPinned { afterPinnedRow }
+            foldersRow
             ForEach(sections) { section in
-                if let title = section.title { titleRow(title, of: section) }
+                if let title = section.title { titleRow(title) }
                 rows(of: section)
-                if leadsWithPinned, section.id == LibraryListSection.pinnedID { afterPinnedRow }
             }
         }
         .listStyle(.inset)
@@ -414,13 +411,12 @@ struct LibraryRowList<Top: View>: View {
 /// A date group's title, with its air above so it belongs to the rows under it.
 struct LibraryGroupHeader: View {
     let title: String
-    var top = DS.Spacing.large
     let bottom: CGFloat
 
     var body: some View {
         SectionCaption(Text(verbatim: title))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, top)
+            .padding(.top, DS.Spacing.large)
             .padding(.bottom, bottom)
     }
 }
@@ -438,6 +434,8 @@ struct LibraryListRow: View, Equatable {
     let detail: Detail
     let isSelected: Bool
     var nextIsSelected = false
+    /// The last row of its group, with no row under it to be parted from.
+    var endsGroup = false
     let rename: (LibraryEntry) -> Void
     let delete: (Set<LibraryEntry.ID>) -> Void
     let menuEntries: (LibraryEntry) -> [LibraryEntry]
@@ -446,6 +444,7 @@ struct LibraryListRow: View, Equatable {
 
     nonisolated static func == (lhs: LibraryListRow, rhs: LibraryListRow) -> Bool {
         lhs.row == rhs.row && lhs.detail == rhs.detail && lhs.isSelected == rhs.isSelected && lhs.nextIsSelected == rhs.nextIsSelected
+            && lhs.endsGroup == rhs.endsGroup
     }
 
     var body: some View {
@@ -495,7 +494,7 @@ struct LibraryListRow: View, Equatable {
                 display: row, detail: .excerpt(row.excerpt), isSelected: isSelected, hovered: isHovered,
                 titleAccessory: AnyView(menuSlot),
                 showsPin: false,
-                hidesDivider: nextIsSelected,
+                hidesDivider: nextIsSelected || endsGroup,
                 afterRecording: model?.takesAfterRecording.state(of: row.id),
                 accessory: { EmptyView() },
                 trailingActions: { EmptyView() }
@@ -511,7 +510,7 @@ struct LibraryListRow: View, Equatable {
                 isSelected: isSelected,
                 showsTimestamp: showsTimestamp,
                 hovered: isHovered,
-                hidesDivider: nextIsSelected,
+                hidesDivider: nextIsSelected || endsGroup,
                 titleAccessory: AnyView(menuSlot),
                 titleQuery: query,
                 openHit: openHit,
@@ -525,7 +524,7 @@ struct LibraryListRow: View, Equatable {
 }
 
 extension LibraryListRow {
-    /// Always there, so the date and duration keep their columns; the button fades in over it.
+    /// Fades in where the duration stands, which gives way to it.
     private var menuSlot: some View {
         ZStack {
             if isHovered, let model {

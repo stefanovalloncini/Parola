@@ -181,7 +181,7 @@ struct LibraryPageHeader: View {
         }
         if showsIntakeSettings {
             IntakeSettingsButton(iconOnly: fold != .unfolded)
-                .padding(.trailing, showsFilters || showsListControls ? DS.Spacing.small : 0)
+            if showsFilters || showsListControls { ChipGroupDivider() }
         }
         LibraryBulkActions(selection: selection, pendingBulkDelete: $pendingBulkDelete)
         if showsFilters, fold != .filters {
