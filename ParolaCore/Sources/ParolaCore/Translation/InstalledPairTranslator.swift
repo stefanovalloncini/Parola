@@ -72,6 +72,13 @@ public enum InstalledPairTranslator {
         }
     }
 
+    /// A short text in another language, nil when this device lacks the pair or the translator stops.
+    public static func text(_ text: String, from source: String, to target: String) async -> String? {
+        guard #available(macOS 26.0, iOS 26.0, *), await status(from: source, to: target) == .installed else { return nil }
+        let session = TranslationSession(installedSource: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
+        return try? await session.translate(text).targetText
+    }
+
     /// The transcript's translation into `target`. A transcript already in that language comes back
     /// with no translation at all.
     @available(macOS 26.0, iOS 26.0, *)

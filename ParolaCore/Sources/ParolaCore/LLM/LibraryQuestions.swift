@@ -51,13 +51,31 @@ public struct LibraryQuestionDocument: Sendable {
     public let id: String
     public let title: String
     public let createdAt: Date
+    /// The language spoken, empty when nobody knows.
+    public let language: String
     public let segments: [TranscriptSegment]
 
-    public init(id: String, title: String, createdAt: Date, segments: [TranscriptSegment]) {
+    public init(id: String, title: String, createdAt: Date, language: String = "", segments: [TranscriptSegment]) {
         self.id = id
         self.title = title
         self.createdAt = createdAt
+        self.language = language
         self.segments = segments
+    }
+}
+
+/// One recording as a list shows it, for a question about when or how many.
+public struct LibraryQuestionRecording: Sendable, Hashable {
+    public let id: String
+    public let createdAt: Date
+    public let language: String
+    public let isMeeting: Bool
+
+    public init(id: String, createdAt: Date, language: String = "", isMeeting: Bool = false) {
+        self.id = id
+        self.createdAt = createdAt
+        self.language = language
+        self.isMeeting = isMeeting
     }
 }
 
@@ -68,6 +86,23 @@ public protocol LibraryQuestionSource: Sendable {
     /// Entries holding the query's words, best first, limited to `allowed` when it is set.
     func search(_ query: String, among allowed: Set<String>?) async -> [String]
     func document(_ id: String) async -> LibraryQuestionDocument?
+    /// The scope's recordings, newest first, without opening them.
+    func recordings(in scope: LibraryQuestionScope) async -> [LibraryQuestionRecording]
+}
+
+extension LibraryQuestionSource {
+    public func recordings(in scope: LibraryQuestionScope) async -> [LibraryQuestionRecording] {
+        var found: [LibraryQuestionRecording] = []
+        for id in await entryIDs(in: scope == .all ? .everything : scope) ?? [] {
+            if let document = await document(id) { found.append(.init(id: id, createdAt: document.createdAt, language: document.language)) }
+        }
+        return found
+    }
+}
+
+extension LibraryQuestionScope {
+    /// The whole library as a list, which `.all` doesn't ask for.
+    static let everything = LibraryQuestionScope.dates(DateInterval(start: .distantPast, end: .distantFuture))
 }
 
 /// A stretch of one recording handed to the model under its number.
@@ -79,6 +114,8 @@ public struct LibraryPassage: Sendable, Hashable, Identifiable {
     public let segmentID: Int
     public let start: Double
     public let text: String
+    /// The language spoken in the recording, empty when nobody knows.
+    var language = ""
 
     public var id: Int { number }
 }
@@ -121,14 +158,23 @@ public struct LibraryAnswer: Sendable, Hashable {
     public let cutOff: Bool
     /// How many recordings it read parts of, when it went through the scope and couldn't take in all of it; nil otherwise.
     public let readPartsOf: Int?
+    /// It asked about a time nothing was recorded in, so no model ran.
+    public let missedPeriod: Bool
+    /// Numbers, times, days and names in the text that nothing the model was given holds, for the reader to check.
+    public let unsaid: [String]
 
     /// An answer written from `passages`, its citations read from the text.
-    public init(question: String, text: String, passages: [LibraryPassage], cutOff: Bool = false, readPartsOf: Int? = nil) {
+    public init(
+        question: String, text: String, passages: [LibraryPassage], cutOff: Bool = false, readPartsOf: Int? = nil, missedPeriod: Bool = false,
+        unsaid: [String] = []
+    ) {
         self.question = question
         self.text = text
         self.passages = passages
         self.cutOff = cutOff
         self.readPartsOf = readPartsOf
+        self.missedPeriod = missedPeriod
+        self.unsaid = unsaid
         citations = LibraryPassages.citations(in: text, passages: passages)
     }
 
@@ -166,6 +212,11 @@ public actor LibraryQuestionSession {
     private let makeModel: @Sendable (String) async throws -> any LanguageModel
     public private(set) var answers: [LibraryAnswer] = []
     private var lastTerms: [String] = []
+    private let now: @Sendable () -> Date
+    private let translate: Translate
+
+    /// A question put into another language, nil where this device can't.
+    public typealias Translate = @Sendable (_ text: String, _ source: String, _ target: String) async -> String?
 
     static let maxEntries = 12
     static let maxPassages = 40
@@ -174,9 +225,13 @@ public actor LibraryQuestionSession {
         scope: LibraryQuestionScope,
         source: any LibraryQuestionSource,
         budget: TokenBudget,
+        now: @escaping @Sendable () -> Date = { Date() },
+        translate: @escaping Translate = { await InstalledPairTranslator.text($0, from: $1, to: $2) },
         makeModel: @escaping @Sendable (String) async throws -> any LanguageModel
     ) {
         self.scope = scope
+        self.now = now
+        self.translate = translate
         self.source = source
         self.budget = budget
         self.makeModel = makeModel
@@ -230,15 +285,18 @@ public actor LibraryQuestionSession {
         _ question: String, reading: LibraryQuestionReading, heard: (@Sendable (LibraryAnswerEvent) -> Void)?
     ) async throws -> LibraryAnswer {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        var terms = reading == .matches ? LibraryPassages.terms(of: question) : []
-        if terms.isEmpty, reading == .matches { terms = lastTerms }
-        var found = terms.isEmpty ? await scopedDocuments() : (documents: await retrieve(terms: terms), leavesOut: false)
-        lastTerms = terms
+        guard let look = reading == .matches ? await look(for: question) : Look(found: await scopedDocuments()) else {
+            return LibraryAnswer(question: question, text: "", passages: [], missedPeriod: true)
+        }
+        var terms = look.terms, found = look.found
         let turns = LibraryPassages.replayedTurns(answers, room: budget.tokens / 6, budget: budget)
-        let used = budget.estimate(LibraryPassages.header) + budget.estimate(question)
+        let used = budget.estimate(LibraryPassages.header) + budget.estimate(look.lead) + budget.estimate(question)
             + turns.reduce(0) { $0 + budget.estimate($1.text) + 4 } + 16
         func pack(limit: Int) -> [LibraryPassage] {
-            LibraryPassages.pack(documents: found.documents, terms: terms, room: budget.tokens - used, budget: budget, limit: limit)
+            LibraryPassages.pack(
+                documents: found.documents, terms: terms, leaned: look.leaned, asksDecision: look.asksDecision, perRecording: look.perRecording,
+                room: budget.tokens - used, budget: budget, limit: limit
+            )
         }
         var passages = pack(limit: Self.maxPassages)
         if passages.isEmpty, !terms.isEmpty, scope != .all {
@@ -257,24 +315,25 @@ public actor LibraryQuestionSession {
         let user = ChatTurn(role: .user, text: question)
         let reply: (text: String, cutOff: Bool)
         do {
-            reply = try await write(from: passages, readPartsOf: partsRead(), history: turns + [user], heard: heard)
+            reply = try await write(from: passages, lead: look.lead, readPartsOf: partsRead(), history: turns + [user], heard: heard)
         } catch where passages.count > 1 && LanguageModelFactory.isContextOverflow(error) {
             passages = pack(limit: passages.count / 2)
-            reply = try await write(from: passages, readPartsOf: partsRead(), history: [user], heard: heard)
+            reply = try await write(from: passages, lead: look.lead, readPartsOf: partsRead(), history: [user], heard: heard)
         }
         try Task.checkCancellation()
         let answer = LibraryAnswer(
             question: question, text: reply.text.trimmingCharacters(in: .whitespacesAndNewlines), passages: passages,
-            cutOff: reply.cutOff, readPartsOf: partsRead()
+            cutOff: reply.cutOff, readPartsOf: partsRead(),
+            unsaid: LibraryPassages.unsaid(in: reply.text, question: question, passages: passages, lead: look.lead)
         )
         if !answer.text.isEmpty { answers.append(answer) }
         return answer
     }
 
     private func write(
-        from passages: [LibraryPassage], readPartsOf: Int?, history: [ChatTurn], heard: (@Sendable (LibraryAnswerEvent) -> Void)?
+        from passages: [LibraryPassage], lead: String, readPartsOf: Int?, history: [ChatTurn], heard: (@Sendable (LibraryAnswerEvent) -> Void)?
     ) async throws -> (text: String, cutOff: Bool) {
-        let model = try await makeModel(LibraryPassages.instructions(for: passages))
+        let model = try await makeModel(LibraryPassages.instructions(for: passages, lead: lead))
         guard let heard else { return (try await model.respond(history: history), false) }
         heard(.began(passages, readPartsOf: readPartsOf))
         var text = ""
@@ -290,14 +349,128 @@ public actor LibraryQuestionSession {
         return (text, false)
     }
 
-    /// The scope's recordings holding the terms, best first: the whole query's matches, then each word's on its own.
-    private func retrieve(terms: [String]) async -> [LibraryQuestionDocument] {
-        let scoped = await source.entryIDs(in: scope)
-        if let scoped, scoped.isEmpty { return [] }
-        let allowed = scoped.map(Set.init)
+    /// Where a question's answer is looked for.
+    private struct Look {
+        /// The words to find, or none to read through the recordings.
+        var terms: [String] = []
+        var found: (documents: [LibraryQuestionDocument], leavesOut: Bool)
+        /// What the model has to know of these recordings that no passage says.
+        var lead = ""
+        /// The words that come from the question before.
+        var leaned: Set<String> = []
+        var asksDecision = false
+        /// The most passages of one recording, so that a small model told of eight says something of each.
+        var perRecording = Int.max
+    }
+
+    /// Nil when the question is about a time nothing was recorded in.
+    private func look(for question: String) async -> Look? {
+        let asked = AskedRecordings(question, now: now())
+        var terms = asked.terms
+        var recordings: [LibraryQuestionRecording]?
+        if asked.period != nil || asked.newest != nil || asked.counts { recordings = await source.recordings(in: scope) }
+        if let period = asked.period, let all = recordings {
+            let then = all.filter { period.contains($0.createdAt) && $0.createdAt < period.end }
+            if then.isEmpty {
+                // "The exam in January" is a date in a recording, not of one.
+                guard !terms.isEmpty else { return nil }
+                terms = LibraryPassages.terms(of: question)
+                recordings = asked.newest == nil && !asked.counts ? nil : all
+            } else {
+                recordings = then
+            }
+        }
+        if let newest = asked.newest, var held = recordings {
+            if asked.onlyMeetings, held.contains(where: \.isMeeting) { held.removeAll { !$0.isMeeting } }
+            if !terms.isEmpty {
+                let holding = Set(await retrieve(terms: terms, among: Set(held.map(\.id))).map(\.id))
+                if !holding.isEmpty { held.removeAll { !holding.contains($0.id) } }
+            }
+            return await reading(Array(held.prefix(newest)), as: newest == 1 ? "the user's latest one" : "the user's latest, the newest first")
+        }
+        if let recordings, terms.isEmpty {
+            lastTerms = []
+            return await reading(recordings, as: asked.period.map(named) ?? "the user's library")
+        }
+        let allowed = recordings.map { Set($0.map(\.id)) }
+        var leaned: Set<String> = []
+        if asked.followsUp || terms.isEmpty {
+            let before = lastTerms.filter { !terms.contains($0) }
+            if !terms.isEmpty { leaned = Set(before) }
+            terms += before
+        }
+        guard !terms.isEmpty else { return Look(found: await scopedDocuments()) }
+        var documents = await retrieve(terms: terms, among: allowed)
+        let foreign = await translatedTerms(of: question, unlessIn: documents, terms: terms, leansOnAnother: !leaned.isEmpty)
+        if !foreign.isEmpty {
+            terms += foreign.filter { !terms.contains($0) }
+            documents = await retrieve(terms: terms, among: allowed)
+        }
+        if documents.isEmpty, let recordings { return await reading(recordings, as: asked.period.map(named) ?? "the user's library") }
+        lastTerms = terms
+        var look = Look(terms: terms, found: (documents, false), leaned: leaned, asksDecision: asked.asksDecision)
+        if let period = asked.period, let recordings { look.lead = lead(recordings, as: named(period)) }
+        return look
+    }
+
+    /// The recordings read through, as many as are read at once.
+    private func reading(_ recordings: [LibraryQuestionRecording], as name: String) async -> Look {
+        var documents: [LibraryQuestionDocument] = []
+        for recording in recordings.prefix(Self.maxEntries) {
+            if let document = await source.document(recording.id) { documents.append(document) }
+        }
+        return Look(
+            found: (documents, recordings.count > Self.maxEntries), lead: lead(recordings, as: name),
+            perRecording: documents.count > 3 ? 1 : .max
+        )
+    }
+
+    private func lead(_ recordings: [LibraryQuestionRecording], as name: String) -> String {
+        "Today is \(LibraryPassages.day(now())). The passages are from \(name): \(recordings.count) recording\(recordings.count == 1 ? "" : "s").\n\n"
+    }
+
+    private func named(_ period: DateInterval) -> String {
+        let first = LibraryPassages.day(period.start), last = period.end.addingTimeInterval(-1), calendar = Calendar.current
+        guard calendar.isDate(period.start, inSameDayAs: last) else { return "\(first) to \(LibraryPassages.day(last))" }
+        return switch calendar.dateComponents([.day], from: period.start, to: calendar.startOfDay(for: now())).day {
+        case 0: "today"
+        case 1: "yesterday, \(first)"
+        default: first
+        }
+    }
+
+    /// The question's words in the language of the recordings, when one of them is in no recording or they fit one in another language.
+    private func translatedTerms(of question: String, unlessIn documents: [LibraryQuestionDocument], terms: [String], leansOnAnother: Bool) async -> [String] {
+        guard let spoken = StatedFacts.language(of: question) else { return [] }
+        let hits = LibraryPassages.Hits(documents, terms: terms)
+        var targets = [documents.indices.max { hits.reach($0) < hits.reach($1) }.map { documents[$0].language }].compactMap { $0 }
+        if documents.isEmpty || hits.lacksAWord && !leansOnAnother {
+            let counts = Dictionary(await source.recordings(in: scope).map { ($0.language, 1) }, uniquingKeysWith: +)
+            targets += counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key).filter { !targets.contains($0) }
+        }
+        var found: [String] = []
+        for target in targets.filter({ !$0.isEmpty && !InstalledPairTranslator.sameLanguage($0, spoken) }).prefix(3) {
+            guard let words = await translate(question, spoken, target) else { continue }
+            found += AskedRecordings(words, now: now()).terms
+        }
+        return found
+    }
+
+    /// The recordings among `allowed`, or in the scope, that hold the terms, best first: the whole query's matches, then each word's on its own.
+    private func retrieve(terms: [String], among allowed: Set<String>? = nil) async -> [LibraryQuestionDocument] {
+        var allowed = allowed
+        if allowed == nil {
+            let scoped = await source.entryIDs(in: scope)
+            if let scoped, scoped.isEmpty { return [] }
+            allowed = scoped.map(Set.init)
+        }
         var lists = [await source.search(terms.joined(separator: " "), among: allowed)]
-        if terms.count > 1 {
-            for term in terms.prefix(6) { lists.append(await source.search(term, among: allowed)) }
+        for term in terms.prefix(8) where terms.count > 1 || lists[0].isEmpty {
+            // The index knows a word by its start: "exam" for "exams", "lavor" for "lavori".
+            for stem in [term, String(term.dropLast()), String(term.dropLast(2))] where stem == term || stem.count >= 4 {
+                let ids = await source.search(stem, among: allowed)
+                if !ids.isEmpty { lists.append(ids); break }
+            }
         }
         var documents: [LibraryQuestionDocument] = []
         for id in LibraryPassages.merged(lists).prefix(Self.maxEntries) {
@@ -308,8 +481,7 @@ public actor LibraryQuestionSession {
 
     /// The first recordings of the scope, and whether it holds more of them than are read.
     private func scopedDocuments() async -> (documents: [LibraryQuestionDocument], leavesOut: Bool) {
-        let everything = LibraryQuestionScope.dates(DateInterval(start: .distantPast, end: .distantFuture))
-        guard let scoped = await source.entryIDs(in: scope == .all ? everything : scope) else { return ([], false) }
+        guard let scoped = await source.entryIDs(in: scope == .all ? .everything : scope) else { return ([], false) }
         var documents: [LibraryQuestionDocument] = []
         for id in scoped.prefix(Self.maxEntries) {
             if let document = await source.document(id) { documents.append(document) }
@@ -321,22 +493,23 @@ public actor LibraryQuestionSession {
 /// The pieces of a library question that need no model: words, passages, packing, citations.
 enum LibraryPassages {
     static let header = """
-        You answer questions about the user's recordings using only the numbered passages below. Each passage names its recording, the day it was made and the time in the recording where the passage starts. After each sentence that uses a passage, cite it as [n], or [1][3] for several. If the passages don't hold the answer, say so in one sentence. If the message is only small talk, answer kindly in a few words without the passages and ask what the user would like to know from the recordings. Never add facts the passages don't state. Answer in the language of the question, in a few sentences unless asked for more.
+        You answer questions about the user's recordings using only the numbered passages below. Each passage names its recording and the day it was made. After each sentence that uses a passage, cite it as [n], or [1][3] for several. If the passages don't hold the answer, say so in one sentence. If the message is only small talk, answer kindly in a few words without the passages and ask what the user would like to know from the recordings. Never add facts the passages don't state. Answer in the language of the question, in a few sentences unless asked for more.
 
         PASSAGES:
 
         """
 
-    static func instructions(for passages: [LibraryPassage]) -> String {
-        header + passages.map(render).joined(separator: "\n")
+    static func instructions(for passages: [LibraryPassage], lead: String = "") -> String {
+        lead + header + passages.map(render).joined(separator: "\n")
     }
 
     static func render(_ passage: LibraryPassage) -> String {
-        "[\(passage.number)] \(passage.title) — \(day(passage.createdAt)), \(Timecode.format(passage.start))\n\(passage.text)\n"
+        "[\(passage.number)] \(passage.title) — \(day(passage.createdAt))\n\(passage.text)\n"
     }
 
-    private static func day(_ date: Date) -> String {
-        date.formatted(.iso8601.year().month().day())
+    /// The weekday and the date here, where the recording was made.
+    static func day(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .complete, time: .omitted, locale: Locale(identifier: "en")))
     }
 
     /// The question's own words: three letters or more, or two in a script such as Chinese, and not one of the little words every question holds.
@@ -349,7 +522,11 @@ enum LibraryPassages {
     }
 
     /// The words of `text` in lowercase. Scripts that put no spaces between them are split first the way the library's search splits them.
-    private static func words(in text: String) -> [String] {
+    static func words(of segment: TranscriptSegment) -> [String] {
+        words(in: (segment.speaker.map { $0 + " " } ?? "") + segment.text)
+    }
+
+    static func words(in text: String) -> [String] {
         let text = text.lowercased()
         let runsOn = text.unicodeScalars.contains { $0.value > 0x52F } && MeetingSummary.Script.used(in: text).contains(.other)
         return (runsOn ? LibrarySearchIndex.tokenize(text) : [text]).flatMap { piece in
@@ -370,16 +547,18 @@ enum LibraryPassages {
         return out
     }
 
-    /// The passages that fit `room` tokens: the lines that hold the most terms with one line either side,
+    /// The passages that fit `room` tokens: the lines that hold the most terms with the line before and the two after,
     /// or with no terms, stretches spread over the whole of each recording. Numbered by recording, then by time.
     static func pack(
-        documents: [LibraryQuestionDocument], terms: [String], room: Int, budget: TokenBudget, limit: Int
+        documents: [LibraryQuestionDocument], terms: [String], leaned: Set<String> = [], asksDecision: Bool = false, perRecording: Int = .max,
+        room: Int, budget: TokenBudget, limit: Int
     ) -> [LibraryPassage] {
-        let candidates = terms.isEmpty ? coverage(documents) : hits(documents, terms: terms)
+        let candidates = terms.isEmpty ? coverage(documents) : hits(documents, terms: terms, leaned: leaned, asksDecision: asksDecision)
         var left = room
         var picked: [Candidate] = []
         for candidate in candidates {
             guard picked.count < limit else { break }
+            guard perRecording == .max || picked.count(where: { $0.rank == candidate.rank }) < perRecording else { continue }
             let cost = budget.estimate(candidate.text) + budget.estimate(candidate.title) + 16
             guard cost <= left else { continue }
             left -= cost
@@ -390,28 +569,97 @@ enum LibraryPassages {
             let document = documents[candidate.rank]
             return LibraryPassage(
                 number: index + 1, entryID: document.id, title: document.title, createdAt: document.createdAt,
-                segmentID: candidate.segmentID, start: candidate.start, text: candidate.text
+                segmentID: candidate.segmentID, start: candidate.start, text: candidate.text, language: document.language
             )
         }
     }
 
     struct Candidate {
         let rank: Int
-        let score: Int
+        let score: Double
         let segmentID: Int
         let start: Double
         let title: String
         let text: String
     }
 
-    private static func hits(_ documents: [LibraryQuestionDocument], terms: [String]) -> [Candidate] {
+    /// A question's words over the recordings found for them: which words of a line stand for each, and how much each one tells.
+    struct Hits {
+        private let terms: [String]
+        /// Words of the recordings a misspelled term was most likely meant to be.
+        private var meant: [String: Set<String>] = [:]
+        private var weights: [String: Double] = [:]
+        private let lines: [[[String]]]
+        private let titles: [[String]]
+        private let asksDecision: Bool
+
+        init(_ documents: [LibraryQuestionDocument], terms: [String], leaned: Set<String> = [], asksDecision: Bool = false) {
+            self.init(
+                lines: documents.map { $0.segments.map(LibraryPassages.words(of:)) }, titles: documents.map { LibraryPassages.words(in: $0.title) },
+                terms: terms, leaned: leaned, asksDecision: asksDecision
+            )
+        }
+
+        init(lines: [[[String]]], titles: [[String]], terms: [String], leaned: Set<String> = [], asksDecision: Bool = false) {
+            self.terms = terms
+            self.asksDecision = asksDecision
+            self.lines = lines
+            self.titles = titles
+            let vocabulary = Set(lines.joined().joined()).union(titles.joined())
+            for term in terms where term.count >= 5 && !vocabulary.contains(where: { LibraryPassages.fits($0, term) }) {
+                meant[term] = vocabulary.filter { LibraryPassages.isSlip($0, of: term) }
+            }
+            for term in terms {
+                let count = lines.joined().count { holds($0, term) }
+                weights[term] = (leaned.contains(term) ? 0.4 : 1) / (1 + log(Double(1 + count)))
+            }
+        }
+
+        private func holds(_ words: [String], _ term: String) -> Bool {
+            words.contains { LibraryPassages.fits($0, term) || meant[term]?.contains($0) == true }
+        }
+
+        private func weight(_ held: [String]) -> Double { held.reduce(0) { $0 + (weights[$1] ?? 0) } }
+
+        /// Every line's weight in one recording, 0 for a line that holds no term; what its title holds counts for each.
+        func scores(in rank: Int) -> [Double] {
+            let title = terms.filter { holds(titles[rank], $0) }
+            return lines[rank].map { line in
+                let own = terms.filter { holds(line, $0) }
+                let settles = asksDecision && line.contains(where: AskedRecordings.settles)
+                guard !own.isEmpty || settles && !title.isEmpty else { return 0 }
+                return weight(own) + weight(title.filter { !own.contains($0) }) * 0.9 + (settles ? 0.3 : 0)
+            }
+        }
+
+        /// The weight of a title that holds every term, so the question is about that recording as a whole; nil for any other.
+        func wholeTitle(_ rank: Int) -> Double? { terms.allSatisfy { holds(titles[rank], $0) } ? weight(terms) * 0.9 : nil }
+
+        /// One of the longer terms is in none of the recordings.
+        var lacksAWord: Bool {
+            terms.contains { term in
+                term.count >= 5 && !titles.contains { holds($0, term) } && !lines.contains { $0.contains { holds($0, term) } }
+            }
+        }
+
+        /// What the recording holds of the terms anywhere.
+        func reach(_ rank: Int) -> Double {
+            weight(terms.filter { term in holds(titles[rank], term) || lines[rank].contains { holds($0, term) } })
+        }
+    }
+
+    private static func hits(
+        _ documents: [LibraryQuestionDocument], terms: [String], leaned: Set<String>, asksDecision: Bool
+    ) -> [Candidate] {
+        let hits = Hits(documents, terms: terms, leaned: leaned, asksDecision: asksDecision)
         var out: [Candidate] = []
         for (rank, document) in documents.enumerated() {
             let segments = document.segments
-            let scores = segments.map { score($0.text, terms: terms) }
-            var windows: [(range: ClosedRange<Int>, score: Int)] = []
+            let scores = hits.scores(in: rank)
+            var windows: [(range: ClosedRange<Int>, score: Double)] = []
             for index in segments.indices where scores[index] > 0 {
-                let range = max(0, index - 1)...min(segments.count - 1, index + 1)
+                // People name a thing first and settle it after.
+                let range = max(0, index - 1)...min(segments.count - 1, index + 2)
                 if let last = windows.last, last.range.upperBound >= range.lowerBound {
                     windows[windows.count - 1] = (last.range.lowerBound...range.upperBound, max(last.score, scores[index]))
                 } else {
@@ -425,12 +673,19 @@ enum LibraryPassages {
                     rank: rank, score: window.score, segmentID: first.id, start: first.start, title: document.title, text: text(of: lines)
                 ))
             }
+            if let weight = hits.wholeTitle(rank) {
+                let all = stretches(of: document, rank: rank)
+                out += spread(all.count).map { all[$0] }.filter { stretch in !out.contains { $0.rank == rank && $0.segmentID == stretch.segmentID } }
+                    .map { Candidate(rank: rank, score: weight, segmentID: $0.segmentID, start: $0.start, title: $0.title, text: $0.text) }
+            }
         }
-        return out.sorted { lhs, rhs in
-            if lhs.score != rhs.score { return lhs.score > rhs.score }
-            if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-            return lhs.start < rhs.start
-        }
+        // Lines with half the words say little beside one with all of them, and a small model answers from whatever it is given.
+        let least = (out.map(\.score).max() ?? 0) / 2
+        return out.filter { $0.score >= least }.enumerated().sorted { lhs, rhs in
+            if lhs.element.score != rhs.element.score { return lhs.element.score > rhs.element.score }
+            if lhs.element.rank != rhs.element.rank { return lhs.element.rank < rhs.element.rank }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
     }
 
     static let coverageLines = 6
@@ -483,10 +738,35 @@ enum LibraryPassages {
         return out
     }
 
-    /// How many of the terms start a word of `text`, as the library's search matches them.
+    /// How many of the terms a word of `text` stands for.
     static func score(_ text: String, terms: [String]) -> Int {
         let words = words(in: text)
-        return terms.count { term in words.contains { $0.hasPrefix(term) } }
+        return terms.count { term in words.contains { fits($0, term) } }
+    }
+
+    /// Whether `word` starts with `term`, as the library's search matches them, or differs in its last letter: exam and exams, lavori and lavoro.
+    static func fits(_ word: String, _ term: String) -> Bool {
+        if word.hasPrefix(term) { return true }
+        let shared = zip(word, term).prefix { $0 == $1 }.count
+        return shared >= 4 && word.count - shared <= 1 && term.count - shared <= 1
+    }
+
+    /// Whether `term` is `word` with a letter missing, too many or two swapped, and in a long word also with one wrong or two such slips. In a
+    /// short one a wrong letter is mostly another word: heating and hearing.
+    static func isSlip(_ word: String, of term: String) -> Bool {
+        let a = Array(word), b = Array(term), limit = b.count >= 8 ? 2 : 1
+        guard a.first == b.first, abs(a.count - b.count) <= limit else { return false }
+        var rows = [Array(0...b.count)]
+        for i in 1...a.count {
+            var row = [i]
+            for j in 1...b.count {
+                var cost = min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + (a[i - 1] == b[j - 1] ? 0 : b.count >= 8 ? 1 : 2))
+                if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] { cost = min(cost, rows[i - 2][j - 2] + 1) }
+                row.append(cost)
+            }
+            rows.append(row)
+        }
+        return rows[a.count][b.count] <= limit
     }
 
     private static func text(of lines: [TranscriptSegment]) -> String {
@@ -525,6 +805,42 @@ enum LibraryPassages {
                 Int($0.trimmingCharacters(in: .whitespaces))
             }
         }
+    }
+
+    /// What an answer states that the model was given nowhere: numbers, times, days and amounts, and names in the middle of a sentence. A small
+    /// count such as "two things" is the answer's own.
+    static func unsaid(in text: String, question: String, passages: [LibraryPassage], lead: String) -> [String] {
+        let text = withoutCitations(text)
+        let language = StatedFacts.language(of: text, expecting: StatedFacts.language(of: question))
+        var given = [(text: question + "\n" + lead, language: language)]
+        for lines in Dictionary(grouping: passages, by: \.entryID).values {
+            given.append((([lines[0].title] + lines.map(\.text)).joined(separator: "\n"), lines[0].language.isEmpty ? language : lines[0].language))
+            given.append((day(lines[0].createdAt), "en"))
+        }
+        let answer = StatedFacts(in: text, language: language)
+        var facts = StatedFacts(in: "", language: language).added(by: answer)
+        for source in given where !facts.isEmpty {
+            let missing = Set(StatedFacts(in: source.text, language: source.language).added(by: answer))
+            facts.removeAll { !missing.contains($0) }
+        }
+        let starts = Set(passages.map { Timecode.format($0.start) })
+        facts.removeAll { starts.contains($0.text) }
+        facts.removeAll { fact in fact.kind == .number && (SpokenNumbers.value(of: fact.text, in: language) ?? 100) < 10 }
+        return facts.map(\.text) + (language == "de" ? [] : strangers(in: text, given: given.map(\.text), language: language))
+    }
+
+    /// Names in the middle of a sentence that nothing the model was given holds; a day or a month is a fact already.
+    private static func strangers(in text: String, given: [String], language: String?) -> [String] {
+        let calendar = language.flatMap(SpokenNumbers.Language.init(rawValue:)).map { SpokenNumbers(language: $0) }
+        let known = Set(given.flatMap { words(in: StatedFacts.folded($0)) })
+        var found: [String] = []
+        for match in text.matches(of: /[\p{L}\p{N},;)] (\p{Lu}\p{Ll}{2,})/) {
+            let name = String(match.output.1), word = StatedFacts.folded(name)
+            guard calendar?.month(word) == nil, calendar?.weekday(word) == nil, !found.contains(name),
+                  !known.contains(where: { fits($0, word) || fits(word, $0) }) else { continue }
+            found.append(name)
+        }
+        return found
     }
 
     /// The newest questions and answers that fit `room`, starting on a question, their [n] taken out: the numbers named other passages.
@@ -581,6 +897,12 @@ public struct LibraryStoreQuestionSource: LibraryQuestionSource {
         return scope.entries(in: await store.list(), folders: await folders()).map(\.id)
     }
 
+    public func recordings(in scope: LibraryQuestionScope) async -> [LibraryQuestionRecording] {
+        scope.entries(in: await store.list(), folders: await folders()).map {
+            LibraryQuestionRecording(id: $0.id, createdAt: $0.createdAt, language: $0.language, isMeeting: $0.category == .meeting)
+        }
+    }
+
     public func search(_ query: String, among allowed: Set<String>?) async -> [String] {
         let ids = await store.search(query, snippetLimit: 0).map(\.entryID)
         guard let allowed else { return ids }
@@ -590,7 +912,7 @@ public struct LibraryStoreQuestionSource: LibraryQuestionSource {
     public func document(_ id: String) async -> LibraryQuestionDocument? {
         guard let loaded = try? await store.load(id), loaded.entry.deletedAt == nil else { return nil }
         return LibraryQuestionDocument(
-            id: id, title: loaded.entry.title, createdAt: loaded.entry.createdAt, segments: loaded.document.transcript.segments
+            id: id, title: loaded.entry.title, createdAt: loaded.entry.createdAt, language: loaded.document.transcript.language, segments: loaded.document.transcript.segments
         )
     }
 }

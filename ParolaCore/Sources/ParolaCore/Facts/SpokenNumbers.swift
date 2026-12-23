@@ -82,6 +82,15 @@ struct SpokenNumbers: Sendable {
         }
     }
 
+    /// What a number of digits or words is worth; nil for anything else.
+    static func value(of text: String, in language: String?) -> Double? {
+        if let value = Double(text) { return value }
+        guard let language = language.flatMap(Language.init(rawValue:)) else { return nil }
+        let words = StatedFacts.folded(text).split { !$0.isLetter }.map(String.init)
+        guard !words.isEmpty, let number = SpokenNumbers(language: language).number(in: words, at: 0, joined: { _ in true }), number.count == words.count else { return nil }
+        return number.value
+    }
+
     // MARK: - One word
 
     /// What a word is worth, lowercase and without accents; nil when it is no number.
