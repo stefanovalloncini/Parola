@@ -207,6 +207,7 @@ struct RootView: View {
         ToolbarItem(placement: .bottomBar) {
             newMenu
         }
+        .sharedBackgroundVisibility(.hidden)
     }
 
     private var moreMenu: some View {
@@ -247,9 +248,13 @@ struct RootView: View {
             Button { showingImporter = true } label: { Label("Import File…", systemImage: "doc") }
         } label: {
             Image(systemName: "plus")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(DS.Color.onAccent)
+                .frame(width: 44, height: 44)
+                .contentShape(.circle)
+                .glassEffect(.regular.tint(DS.Color.accentFill).interactive(), in: .circle)
         }
-        .buttonStyle(.glassProminent)
-        .tint(DS.Color.accentFill)
+        .buttonStyle(.plain)
         .accessibilityLabel(Text("New"))
     }
 }
