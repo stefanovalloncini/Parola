@@ -277,7 +277,7 @@ struct InspectorDisclosureStyle: DisclosureGroupStyle {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(configuration.isExpanded ? Text("Collapse") : Text("Expand"))
+                .accessibilityLabel { _ in configuration.label }
                 .accessibilityValue(configuration.isExpanded ? Text("Expanded") : Text("Collapsed"))
                 .axLeaf(leaf)
                 HStack(spacing: DS.Spacing.small) {
