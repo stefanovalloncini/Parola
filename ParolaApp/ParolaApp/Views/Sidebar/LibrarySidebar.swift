@@ -49,11 +49,14 @@ struct LibrarySidebar: View {
                 PeopleSidebarSection(people: people)
             }
             if let activity = queueActivity {
+                // The files a quit or a lost connection left waiting run only once the person says so, as in a paused queue.
+                let paused = model.batchQueuePaused || model.canResumeBatch
                 Section("Activity") {
-                    Label { Text("Queue") } icon: { SidebarIcon(Self.queueSymbol(for: activity, paused: model.batchQueuePaused)) }
+                    Label { Text("Queue") } icon: { SidebarIcon(Self.queueSymbol(for: activity, paused: paused)) }
                         .badge(activity.count)
                         .badgeProminence(activity.isFailed ? .increased : .standard)
-                        .accessibilityValue(activity.isFailed ? Text("Activity.Failed") : model.batchQueuePaused ? Text("Paused") : Text(verbatim: ""))
+                        .accessibilityValue(activity.isFailed ? Text("Activity.Failed") : paused ? Text("Paused") : Text(verbatim: ""))
+                        .help(paused && !activity.isFailed ? QueueCopy.waiting(activity.count) : "")
                         .tag(SidebarItem.activity)
                         .axLeaf("Row.Activity")
                 }
