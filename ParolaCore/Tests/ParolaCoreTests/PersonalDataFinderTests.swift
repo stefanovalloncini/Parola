@@ -314,11 +314,13 @@ struct PersonalDataFinderTests {
     @Test("without the system's names the search says so, and still ends")
     func saysWhenNamesCantBeLookedUp() async {
         let content = PersonalDataContent(texts: ["The invoice is ready and the meeting starts at nine tomorrow."])
+        let held = DispatchSemaphore(value: 0)
         let finder = PersonalDataFinder(
             rules: PersonalDataRules(placeholders: Self.placeholders), limit: .milliseconds(50),
-            makeTagger: { _ in WordTagger(isPerson: { _ in false }, nouns: { _ in [] }, people: { _ in Thread.sleep(forTimeInterval: 2); return [] }) }
+            makeTagger: { _ in WordTagger(isPerson: { _ in false }, nouns: { _ in [] }, people: { _ in _ = held.wait(timeout: .now() + 60); return [] }) }
         )
         let search = await finder.search(content)
+        held.signal()
         #expect(!search.looksUpNames)
     }
 
