@@ -45,6 +45,14 @@ public enum SnippetVariable: String, CaseIterable, Sendable {
 
     /// How the variable is written in a snippet's text, as in `{{DATE}}`.
     public var token: String { "{{\(rawValue)}}" }
+
+    /// Whether the iPhone fills it in too: dictation there has no clipboard, selection, app or name to read, so those come out empty.
+    public var isFilledOnIPhone: Bool {
+        switch self {
+        case .date, .time, .isoDate: true
+        case .clipboard, .selection, .app, .name, .firstName: false
+        }
+    }
 }
 
 extension Snippet {
