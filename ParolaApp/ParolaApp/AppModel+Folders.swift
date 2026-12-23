@@ -556,6 +556,7 @@ extension AppModel {
         for id in ids where batchJobCanChangeFolder(id) {
             mutateBatchJob(id) { $0.folderID = target }
         }
+        saveBatchQueueSnapshot()
     }
 
     func batchJobCanChangeFolder(_ id: BatchJob.ID) -> Bool {
@@ -581,6 +582,7 @@ extension AppModel {
         for index in batchJobs.indices where batchJobs[index].folderID.map(subtree.contains) == true {
             batchJobs[index].folderID = nil
         }
+        saveBatchQueueSnapshot()
         if let chosen = settings.queueSaveToFolder, subtree.contains(chosen) { settings.queueSaveToFolder = nil }
     }
 

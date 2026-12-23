@@ -69,6 +69,31 @@ struct QueueSaveToTests {
         #expect(try await landed(job, in: model).folderID == nil)
     }
 
+    @Test("A waiting file and link come back in their folder after a quit, and a queue saved without folders still reads")
+    func folderSurvivesRelaunch() async throws {
+        let (model, first, second) = try await makeModel("queue-relaunch")
+        let library = model.library.libraryURL
+        let file = try audio("queue-relaunch.wav")
+        let link = try #require(URL(string: "https://example.com/queued"))
+        let inLine = "https://example.com/in-line"
+        let job = BatchJob(url: file, folderID: first)
+        model.batchJobs = [job, BatchJob(url: link, folderID: first)]
+        model.setBatchJobsFolder([job.id], to: second)
+        model.noteIntake(link: inLine, folder: first)
+        model.deferredLinks = [.transcribe(inLine)]
+
+        let restored = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
+
+        #expect(restored.batchJobs.map(\.url) == [file, link])
+        #expect(restored.batchJobs.map(\.folderID) == [second, first])
+        #expect(restored.takeIntakeFolder(inLine) == first)
+        restored.cancelCurrentWork()
+
+        try JSONEncoder().encode([["url": file]]).write(to: restored.batchQueueFileURL)
+        let older = AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: library)
+        #expect(older.batchJobs.map(\.url) == [file])
+    }
+
     @Test("The header default reaches items added after it changes, not those already queued")
     func headerDefaultAppliesToLaterItems() async throws {
         let (model, first, second) = try await makeModel("queue-default")

@@ -436,10 +436,19 @@ extension AppModel {
                 language: job.tracks == nil ? choices?.language : batchConversations[job.id]?.language,
                 title: batchConversations[job.id]?.title ?? job.title, service: batchJobServices[job.id],
                 exportFormats: choices?.exportFormats?.map(\.rawValue), exportFolder: choices?.exportFolder,
-                queued: job.url.isWebLink ? true : nil
+                queued: job.url.isWebLink ? true : nil, folder: job.folderID
             )
         }
-        saved += deferredArrivals.map { SavedQueueJob(url: $0) } + deferredLinks.compactMap(SavedQueueJob.init(link:))
+        saved += deferredArrivals.map { url in
+            var row = SavedQueueJob(url: url)
+            row.folder = intakeFolders[Self.intakeKey(url)] ?? (row.waitsInLine ? nil : queueDefaultFolder)
+            return row
+        }
+        saved += deferredLinks.compactMap { link in
+            var row = SavedQueueJob(link: link)
+            row?.folder = intakeFolders[link.address]
+            return row
+        }
         guard saved != lastSavedBatchQueue else { return }
         lastSavedBatchQueue = saved
         if saved.isEmpty {
@@ -467,7 +476,7 @@ extension AppModel {
         lastSavedBatchQueue = saved
         let jobs = saved.filter { !$0.waitsInLine }.map { saved -> BatchJob in
             guard let tracks = saved.tracks else {
-                let job = BatchJob(url: saved.url, model: saved.model, title: saved.title)
+                let job = BatchJob(url: saved.url, folderID: saved.folder, model: saved.model, title: saved.title)
                 if let service = saved.service { batchJobServices[job.id] = service }
                 if let choices = saved.choices { batchJobChoices[job.id] = choices }
                 return job
@@ -478,12 +487,14 @@ extension AppModel {
                 title: saved.title ?? saved.url.deletingPathExtension().lastPathComponent
             )
             let mixdown = Self.conversationMixdownURL(fileName: saved.url.lastPathComponent, folder: id, in: conversationScratchRoot)
-            return BatchJob(id: id, url: mixdown, tracks: tracks)
+            return BatchJob(id: id, url: mixdown, folderID: saved.folder, tracks: tracks)
         }
         batchJobs = jobs
         heldBatchJobIDs = Set(batchJobs.map(\.id))
         selectedBatchJobID = batchJobs.first?.id
         let inLine = saved.filter(\.waitsInLine)
+        // Before the lines fill: each change to one writes the queue file again.
+        for row in inLine { intakeFolders[Self.intakeKey(row.url)] = row.folder }
         deferredLinks += inLine.compactMap(\.link)
         deferredArrivals += inLine.filter { $0.link == nil }.map(\.url)
     }
@@ -798,6 +809,8 @@ struct SavedQueueJob: Codable, Equatable {
     var captions: Bool?
     /// A link that is a job in the Queue, not one waiting outside it.
     var queued: Bool?
+    /// The library folder its transcript lands in.
+    var folder: UUID?
 
     /// The choices a file was queued with; the model goes back on the job itself.
     var choices: BatchJobChoices? {
