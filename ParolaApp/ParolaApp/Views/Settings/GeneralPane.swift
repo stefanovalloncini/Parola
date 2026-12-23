@@ -203,7 +203,7 @@ struct GeneralPane: View {
                 }
                 .help("Without its audio, a recording can't be played or transcribed again. Transcripts already in your library keep theirs.")
                 SettingRow("Delete audio after",
-                           description: "Counts from the day a recording or file was added. The transcript stays, and Parola asks before it starts.") {
+                           description: "Recordings transcribed before Parola had this setting keep their audio. The transcript always stays, and Parola asks before it starts.") {
                     Picker("", selection: Binding(
                         get: { model.audioRemoval.retention.days }, set: { model.audioRemoval.retention.choose(days: $0) }
                     )) {
@@ -216,7 +216,7 @@ struct GeneralPane: View {
                     .frame(width: 180, alignment: .trailing)
                     .axLeaf("General.Picker.AudioRetention")
                 }
-                .help("Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs.")
+                .help("Counts from the day a recording or file was added. Pinned ones, ones with favorites and ones you choose Keep Audio for stay. For older ones choose Delete Audio… in the Library.")
                 if let progress = model.audioRemoval.retention.progress { retentionProgress(progress) }
             }
 

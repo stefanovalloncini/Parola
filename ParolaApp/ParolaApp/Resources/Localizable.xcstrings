@@ -2274,60 +2274,60 @@
         }
       }
     },
-    "Counts for recordings transcribed from now on; for older ones choose Delete Audio… in the Library. Pinned ones, ones with favorites and ones you choose Keep Audio for keep theirs.": {
+    "Counts from the day a recording or file was added. Pinned ones, ones with favorites and ones you choose Keep Audio for stay. For older ones choose Delete Audio… in the Library.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gilt für Aufnahmen, die ab jetzt transkribiert werden; bei älteren wähle „Audio löschen …“ in der Mediathek. Angeheftete, solche mit Favoriten und solche mit „Audio behalten“ behalten ihres."
+            "value": "Zählt ab dem Tag, an dem eine Aufnahme oder Datei hinzugefügt wurde. Angeheftete, solche mit Favoriten und solche mit „Audio behalten“ bleiben. Bei älteren wähle „Audio löschen …“ in der Mediathek."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuenta para las grabaciones transcritas a partir de ahora; para las anteriores, elige “Eliminar audio…” en la biblioteca. Conservan el suyo las fijadas, las que tienen favoritos y las que tienen “Conservar audio”."
+            "value": "Cuenta desde el día en que se añadió la grabación o el archivo. Se quedan las fijadas, las que tienen favoritos y las que tienen “Conservar audio”. Para las anteriores, elige “Eliminar audio…” en la biblioteca."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vaut pour les enregistrements transcrits à partir de maintenant ; pour les plus anciens, choisissez « Supprimer l'audio… » dans la bibliothèque. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio » gardent le leur."
+            "value": "Compte à partir du jour où l'enregistrement ou le fichier a été ajouté. Ceux qui sont épinglés, qui ont des favoris ou « Garder l'audio » restent. Pour les plus anciens, choisissez « Supprimer l'audio… » dans la bibliothèque."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vale per le registrazioni trascritte da ora in poi; per quelle precedenti scegli “Elimina audio…” nella libreria. Conservano il loro quelle fissate, quelle con preferiti e quelle con “Conserva audio”."
+            "value": "Conta dal giorno in cui la registrazione o il file è stato aggiunto. Restano quelle fissate, quelle con preferiti e quelle con “Conserva audio”. Per quelle precedenti scegli “Elimina audio…” nella libreria."
           }
         }
       }
     },
-    "Counts from the day a recording or file was added. The transcript stays, and Parola asks before it starts.": {
+    "Recordings transcribed before Parola had this setting keep their audio. The transcript always stays, and Parola asks before it starts.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zählt ab dem Tag, an dem eine Aufnahme oder Datei hinzugefügt wurde. Das Transkript bleibt, und Parola fragt, bevor es beginnt."
+            "value": "Aufnahmen, die transkribiert wurden, bevor es diese Einstellung gab, behalten ihr Audio. Das Transkript bleibt immer, und Parola fragt vorher."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuenta desde el día en que se añadió la grabación o el archivo. La transcripción se queda y Parola pregunta antes de empezar."
+            "value": "Las grabaciones transcritas antes de que existiera este ajuste conservan su audio. La transcripción siempre se queda y Parola pregunta antes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compte à partir du jour où l'enregistrement ou le fichier a été ajouté. La transcription reste, et Parola demande avant de commencer."
+            "value": "Les enregistrements transcrits avant l'arrivée de ce réglage gardent leur audio. La transcription reste toujours, et Parola demande avant."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conta dal giorno in cui la registrazione o il file è stato aggiunto. La trascrizione resta e Parola chiede prima di cominciare."
+            "value": "Le registrazioni trascritte prima che ci fosse questa impostazione conservano l'audio. La trascrizione resta sempre e Parola chiede prima."
           }
         }
       }
