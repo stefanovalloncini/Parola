@@ -37,7 +37,7 @@ struct TranscriptDetailView: View {
     @State private var confirmingTranscribeAgain = false
     @State private var ignoringPhrase: String?
     @State private var notes: NotesDraft?
-    @State private var showsNotes = false
+    @State private var part = TranscriptPart.transcript
     /// Goes up with each Add Note, which puts the keyboard in a new line.
     @State private var writeRequest = 0
     @FocusState private var focusedNote: TakeNote.ID?
@@ -121,8 +121,12 @@ struct TranscriptDetailView: View {
                         title = LibraryEntryDisplay.listTitle(for: listedEntry, showsAITitle: true)
                         if focusedNote == nil { notes?.adopt(listedEntry.takeNotes) }
                     }
-                    .onChange(of: showsNotes) { _, shown in
-                        if shown { endFinding() } else { writeRequest = 0 }
+                    .onChange(of: part) { _, shown in
+                        if shown != .transcript { endFinding() }
+                        if shown != .notes { writeRequest = 0 }
+                    }
+                    .onChange(of: model.summaries.isWriting(entryID)) { _, writing in
+                        if !writing { Task { await reload() } }
                     }
                     .onChange(of: listedAudioDeletedAt) { _, deleted in
                         guard deleted != nil, loaded.entry.audioDeletedAt == nil else { return }
@@ -166,6 +170,7 @@ struct TranscriptDetailView: View {
             playback.pause()
             playback.cancelIndexing()
         }
+        .onDisappear { model.summaries.forgetFailure(of: entryID) }
     }
 
     private func content(_ loaded: LoadedEntry) -> some View {
@@ -174,18 +179,30 @@ struct TranscriptDetailView: View {
         let header = TranscriptHeader(
             entry: loaded.entry,
             title: title,
-            summary: (listedEntry ?? loaded.entry).shortSummary,
+            summary: part == .summary ? nil : (listedEntry ?? loaded.entry).shortSummary,
             labels: (listedEntry ?? loaded.entry).labels,
             onLabels: { showingLabels = true },
             transcript: loaded.document.transcript,
             speakerCount: speakers.count,
             speakers: speakers,
-            showsSpeakerChips: showSpeaker && !showsNotes,
+            showsSpeakerChips: showSpeaker && part == .transcript,
             selectedSpeaker: $selectedSpeaker,
-            showsNotes: showsNotes || notes?.isEmpty == false ? $showsNotes : nil
+            parts: parts(of: loaded),
+            part: $part
         )
         return Group {
-            if showsNotes, let notes {
+            if part == .summary {
+                SummaryPane(
+                    header: header, summary: Self.summary(of: loaded), title: title,
+                    isWriting: model.summaries.isWriting(entryID), failure: model.summaries.failures[entryID],
+                    measure: measure, titleVisible: $titleVisible,
+                    write: { model.summaries.start(for: entryID) },
+                    stop: {
+                        model.summaries.stop(entryID)
+                        if Self.summary(of: loaded) == nil { part = .transcript }
+                    }
+                )
+            } else if part == .notes, let notes {
                 NotesPane(
                     header: header, draft: notes, focused: $focusedNote, writeRequest: writeRequest,
                     measure: measure, titleVisible: $titleVisible
@@ -269,6 +286,8 @@ struct TranscriptDetailView: View {
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
+                Button("Summarize") { summarize(loaded) }
+                Divider()
                 ForEach(Prompt.builtIns) { prompt in
                     Button(prompt.displayName()) {
                         model.runPrompt(prompt, on: loaded.document.transcript, of: entryID)
@@ -303,12 +322,12 @@ struct TranscriptDetailView: View {
     private func moreMenu(_ loaded: LoadedEntry) -> some View {
         Menu {
             Button {
-                showsNotes = false
+                part = .transcript
                 isFinding = true
             } label: { Label("Find in Transcript", systemImage: "magnifyingglass") }
                 .disabled(transcriptIsEmpty)
             Button {
-                showsNotes = true
+                part = .notes
                 writeRequest += 1
             } label: { Label("Add Note", systemImage: "note.text.badge.plus") }
             Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
@@ -435,7 +454,30 @@ struct TranscriptDetailView: View {
             saved: { [weak model] in model?.entryEditEnded($0) }
         )
         writeRequest = 0
-        showsNotes = !opened.entry.takeNotes.isEmpty && opened.document.audioURL == nil && AppModel.hasNoWords(opened.entry)
+        let notesAlone = !opened.entry.takeNotes.isEmpty && opened.document.audioURL == nil && AppModel.hasNoWords(opened.entry)
+        part = notesAlone ? .notes : .transcript
+    }
+
+    /// The one there is, or a new one.
+    private func summarize(_ loaded: LoadedEntry) {
+        if Self.summary(of: loaded) == nil { model.summaries.start(for: entryID) }
+        part = .summary
+    }
+
+    private static func summary(of loaded: LoadedEntry) -> Summary? {
+        loaded.document.transcript.summary.flatMap { $0.isBlank ? nil : $0 }
+    }
+
+    /// A part stays while it is on screen, even with nothing in it yet.
+    private func parts(of loaded: LoadedEntry) -> [TranscriptPart] {
+        let summarized = Self.summary(of: loaded) != nil || model.summaries.isWriting(entryID) || model.summaries.failures[entryID] != nil
+        return TranscriptPart.allCases.filter {
+            switch $0 {
+            case .transcript: true
+            case .summary: summarized || part == .summary
+            case .notes: notes?.isEmpty == false || part == .notes
+            }
+        }
     }
 
     private func endFinding() {
@@ -526,6 +568,75 @@ struct TranscriptDetailView: View {
     }
 }
 
+enum TranscriptPart: CaseIterable {
+    case transcript, summary, notes
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .transcript: "Transcript"
+        case .summary: "Summary"
+        case .notes: "Notes"
+        }
+    }
+}
+
+private struct PartPicker: View {
+    let parts: [TranscriptPart]
+    @Binding var part: TranscriptPart
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Segments keep their small type at any size.
+        if typeSize.isAccessibilitySize {
+            Picker("Show", selection: $part) {
+                ForEach(parts, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.menu)
+        } else {
+            PartSegments(parts: parts, part: $part)
+        }
+    }
+}
+
+/// SwiftUI gives every segment the same width, which cuts "Zusammenfassung" beside two others.
+private struct PartSegments: UIViewRepresentable {
+    let parts: [TranscriptPart]
+    @Binding var part: TranscriptPart
+
+    final class Coordinator {
+        var titles: [String] = []
+        var pick: (Int) -> Void = { _ in }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control = UISegmentedControl()
+        control.apportionsSegmentWidthsByContent = true
+        control.addAction(UIAction { [coordinator = context.coordinator] action in
+            guard let control = action.sender as? UISegmentedControl else { return }
+            coordinator.pick(control.selectedSegmentIndex)
+        }, for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        context.coordinator.pick = { index in if parts.indices.contains(index) { part = parts[index] } }
+        let titles = parts.map { String(localized: $0.title) }
+        if titles != context.coordinator.titles {
+            context.coordinator.titles = titles
+            control.removeAllSegments()
+            for (index, title) in titles.enumerated() { control.insertSegment(withTitle: title, at: index, animated: false) }
+        }
+        control.selectedSegmentIndex = parts.firstIndex(of: part) ?? UISegmentedControl.noSegment
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        let size = uiView.intrinsicContentSize
+        return CGSize(width: proposal.replacingUnspecifiedDimensions(by: size).width, height: size.height)
+    }
+}
+
 private struct TranscriptHeader: View {
     let entry: LibraryEntry
     let title: String
@@ -538,8 +649,8 @@ private struct TranscriptHeader: View {
     let speakers: [String]
     let showsSpeakerChips: Bool
     @Binding var selectedSpeaker: String?
-    /// Nil for an entry without notes, whose page is the transcript alone.
-    let showsNotes: Binding<Bool>?
+    let parts: [TranscriptPart]
+    @Binding var part: TranscriptPart
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -573,13 +684,9 @@ private struct TranscriptHeader: View {
                     .foregroundStyle(.secondary)
                     .padding(.top, DS.Spacing.tight)
             }
-            if let showsNotes {
-                Picker("Show", selection: showsNotes) {
-                    Text("Transcript").tag(false)
-                    Text("Notes").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .padding(.top, DS.Spacing.small)
+            if parts.count > 1 {
+                PartPicker(parts: parts, part: $part)
+                    .padding(.top, DS.Spacing.small)
             }
             if showsSpeakerChips {
                 SpeakerChipRow(speakers: speakers, selection: $selectedSpeaker)
