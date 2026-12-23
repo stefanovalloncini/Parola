@@ -11,8 +11,7 @@ struct CustomizationPane: View {
         @Bindable var settings = model.settings
         return SettingsForm {
             SettingsSection("Theme and colors") {
-                SettingRow("Appearance",
-                           description: "Follows the system unless you pick light or dark.") {
+                SettingRow("Appearance") {
                     Picker("", selection: $settings.appTheme) {
                         Text("Match system").tag("system")
                         Text("Light").tag("light")
@@ -24,11 +23,11 @@ struct CustomizationPane: View {
                     .axLeaf("Customization.Picker.Appearance")
                 }
                 SettingRow("Theme",
-                           description: "Recolors the accent across the whole app.") {
+                           description: "The color of buttons and highlights.") {
                     ThemePresetGallery()
                 }
                 SettingRow("Custom colors",
-                           description: "Pick your own palette instead of a preset.") {
+                           description: "Pick every color of the window yourself.") {
                     Toggle("", isOn: Binding(
                         get: { model.settings.themeIsCustom },
                         set: { on in
@@ -48,32 +47,31 @@ struct CustomizationPane: View {
                 SettingsSection("Palette") { CustomThemeEditor() }
             }
 
-            SettingsSection("Text") {
-                SettingRow("Monospaced timestamps",
-                           description: "Shows timestamps in the transcript in a fixed-width font.") {
-                    Toggle("", isOn: $settings.monospacedTimestamps).labelsHidden()
-                        .axLeaf("Customization.Toggle.MonospacedTimestamps")
-                }
-                SettingRow("Show timestamps",
-                           description: "Shows when each paragraph and segment starts.") {
-                    Toggle("", isOn: $settings.showTranscriptTimestamps).labelsHidden()
-                        .axLeaf("Customization.Toggle.ShowTimestamps")
-                }
-                SettingRow("Show milliseconds",
-                           description: "Adds milliseconds to the transcript's timestamps.") {
-                    Toggle("", isOn: $settings.showTimestampMilliseconds).labelsHidden()
-                        .disabled(!model.settings.showTranscriptTimestamps)
-                        .axLeaf("Customization.Toggle.ShowMilliseconds")
-                }
+            SettingsSection("Transcripts") {
                 SettingRow("Serif font for transcripts",
-                           description: "Shows transcripts in New York, a serif typeface.") {
+                           description: "New York, a typeface like the one in a book.") {
                     Toggle("", isOn: $settings.serifTranscript).labelsHidden()
                         .axLeaf("Customization.Toggle.SerifTranscript")
                 }
+                SettingRowGroup {
+                    SettingRow("Show timestamps", description: "When each paragraph starts.") {
+                        Toggle("", isOn: $settings.showTranscriptTimestamps).labelsHidden()
+                            .axLeaf("Customization.Toggle.ShowTimestamps")
+                    }
+                } children: {
+                    SettingRow("Show milliseconds") {
+                        Toggle("", isOn: $settings.showTimestampMilliseconds).labelsHidden()
+                            .disabled(!model.settings.showTranscriptTimestamps)
+                            .axLeaf("Customization.Toggle.ShowMilliseconds")
+                    }
+                    SettingRow("Monospaced timestamps", description: "Digits of one width, so the times line up.") {
+                        Toggle("", isOn: $settings.monospacedTimestamps).labelsHidden()
+                            .axLeaf("Customization.Toggle.MonospacedTimestamps")
+                    }
+                }
             }
             SettingsSection("Video captions") {
-                SettingRow("Caption size",
-                           description: "How large captions are over a video, inline and in full screen.") {
+                SettingRow("Caption size") {
                     Picker("", selection: $captionSize) {
                         Text("Small").tag(VideoCaptionSize.small)
                         Text("Medium").tag(VideoCaptionSize.medium)
@@ -84,7 +82,7 @@ struct CustomizationPane: View {
                     .axLeaf("Customization.Picker.CaptionSize")
                 }
                 SettingRow("Show speaker names",
-                           description: "Start a caption with the speaker's name when the speaker changes.") {
+                           description: "At the start of a caption, when the speaker changes.") {
                     Toggle("", isOn: $captionSpeakerNames).labelsHidden()
                         .axLeaf("Customization.Toggle.CaptionSpeakerNames")
                 }
