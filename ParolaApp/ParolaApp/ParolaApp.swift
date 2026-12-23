@@ -276,6 +276,8 @@ struct ParolaApp: App {
             AskLibraryWindow()
                 .tint(DS.Color.accent)
                 .environment(model)
+                .serifTranscript(model.settings.serifTranscript)
+                .transcriptTextStep(model.settings.transcriptTextSizeStep)
                 .preferredColorScheme(model.settings.preferredColorScheme)
                 .bindsMainWindowOpening(to: model)
         }
