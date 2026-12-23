@@ -17763,31 +17763,31 @@
         }
       }
     },
-    "A destination receives the transcript when you send it: a Markdown note, a page or a JSON post. Turn on Send automatically to send as soon as a transcription finishes. A batch run is not sent automatically.": {
+    "Send a transcript with its Send To menu. With Send automatically on, each new one goes by itself, except when you transcribe several files at once.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Ziel erhält das Transkript beim Senden: als Markdown-Notiz, Seite oder JSON-Post. „Automatisch senden“ aktivieren, um sofort nach einer Transkription zu senden. Ein Stapellauf wird nicht automatisch gesendet."
+            "value": "Ein Transkript sendest du über sein Menü „Senden an“. Mit „Automatisch senden“ geht jedes neue von selbst, außer du transkribierst mehrere Dateien auf einmal."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un destino recibe la transcripción cuando la envías: una nota Markdown, una página o un envío JSON. Activa Enviar automáticamente para enviarla en cuanto termine una transcripción. Un lote no se envía automáticamente."
+            "value": "Envía una transcripción desde su menú Enviar a. Con Enviar automáticamente activado, cada una nueva se envía sola, salvo cuando transcribes varios archivos a la vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une destination reçoit la transcription quand vous l'envoyez : une note Markdown, une page ou un envoi JSON. Activez Envoyer automatiquement pour envoyer dès qu'une transcription se termine. Un lot n'est pas envoyé automatiquement."
+            "value": "Envoyez une transcription avec son menu Envoyer vers. Avec Envoyer automatiquement, chaque nouvelle part toute seule, sauf quand vous transcrivez plusieurs fichiers à la fois."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una destinazione riceve la trascrizione quando la invii: una nota Markdown, una pagina o un invio JSON. Attiva Invia automaticamente per inviare appena finisce una trascrizione. Un'elaborazione in batch non viene inviata in automatico."
+            "value": "Invia una trascrizione dal suo menu Invia a. Con Invia automaticamente attivo, ogni nuova parte da sola, tranne quando trascrivi più file insieme."
           }
         }
       }

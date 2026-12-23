@@ -102,7 +102,7 @@ struct SendToPane: View {
                 )
             }
 
-            SettingHelper(text: "A destination receives the transcript when you send it: a Markdown note, a page or a JSON post. Turn on Send automatically to send as soon as a transcription finishes. A batch run is not sent automatically.")
+            SettingHelper(text: "Send a transcript with its Send To menu. With Send automatically on, each new one goes by itself, except when you transcribe several files at once.")
 
             ResetPaneButton(scope: .sendTo)
         }
