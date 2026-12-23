@@ -47208,31 +47208,31 @@
         }
       }
     },
-    "Needed to transcribe YouTube and other video links. The audio is downloaded to this Mac and nothing is uploaded.": {
+    "Downloads the audio of a YouTube or other link to this Mac. Nothing is uploaded.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erforderlich zum Transkribieren von YouTube- und anderen Videolinks. Das Audio wird auf diesen Mac geladen, nichts wird hochgeladen."
+            "value": "Lädt das Audio eines YouTube- oder anderen Links auf diesen Mac. Nichts wird hochgeladen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Necesario para transcribir enlaces de YouTube y de otros vídeos. El audio se descarga en este Mac y no se sube nada."
+            "value": "Descarga en este Mac el audio de un enlace de YouTube o de otro sitio. No se sube nada."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nécessaire pour transcrire les liens YouTube et d'autres vidéos. L'audio est téléchargé sur ce Mac et rien n'est envoyé."
+            "value": "Télécharge sur ce Mac l'audio d'un lien YouTube ou autre. Rien n'est envoyé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Serve per trascrivere i link di YouTube e di altri video. L'audio viene scaricato su questo Mac e non viene caricato nulla."
+            "value": "Scarica su questo Mac l'audio di un link di YouTube o di altri siti. Non viene caricato nulla."
           }
         }
       }
@@ -53181,31 +53181,31 @@
         }
       }
     },
-    "Parola uses these tools only when you transcribe a link. It checks for new versions once a day and installs them, except on a hotspot or in Low Data Mode. A copy you install yourself, with Homebrew for example, comes first.": {
+    "Used only when you transcribe a link. Parola keeps its copies up to date, except on a hotspot or in Low Data Mode. A copy you install yourself, with Homebrew for example, comes first.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola verwendet diese Werkzeuge nur beim Transkribieren eines Links. Es sucht einmal täglich nach neuen Versionen und installiert sie, außer bei einem Hotspot oder im Modus für geringe Datennutzung. Eine selbst installierte Kopie, etwa über Homebrew, hat Vorrang."
+            "value": "Nur beim Transkribieren eines Links im Einsatz. Parola hält seine Kopien aktuell, außer bei einem Hotspot oder im Modus für geringe Datennutzung. Eine selbst installierte Kopie, etwa über Homebrew, hat Vorrang."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola usa estas herramientas solo cuando transcribes un enlace. Busca versiones nuevas una vez al día y las instala, salvo en un punto de acceso o en el modo de datos reducidos. Una copia que instales tú, por ejemplo con Homebrew, tiene prioridad."
+            "value": "Solo se usan al transcribir un enlace. Parola mantiene sus copias al día, salvo con un punto de acceso o en modo de datos reducidos. Una copia que instales tú, por ejemplo con Homebrew, tiene prioridad."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola n'utilise ces outils que pour transcrire un lien. Il recherche de nouvelles versions une fois par jour et les installe, sauf sur un point d'accès mobile ou en mode Données réduites. Une copie que vous installez vous-même, avec Homebrew par exemple, est prioritaire."
+            "value": "Ne servent que pour transcrire un lien. Parola garde ses copies à jour, sauf avec un partage de connexion ou en mode Données réduites. Une copie installée par vous, avec Homebrew par exemple, passe en premier."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parola usa questi strumenti solo quando trascrivi un link. Cerca nuove versioni una volta al giorno e le installa, tranne su un hotspot o in modalità Dati ridotti. Una copia che installi tu, per esempio con Homebrew, ha la precedenza."
+            "value": "Servono solo quando trascrivi un link. Parola tiene aggiornate le sue copie, tranne su un hotspot o in modalità Dati ridotti. Una copia che installi tu, per esempio con Homebrew, ha la precedenza."
           }
         }
       }
@@ -59361,31 +59361,31 @@
         }
       }
     },
-    "Runs the scripts YouTube pages need, so yt-dlp can read their audio.": {
+    "Helps yt-dlp read YouTube pages.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Führt die Skripte aus, die YouTube-Seiten brauchen, damit yt-dlp ihr Audio lesen kann."
+            "value": "Hilft yt-dlp, YouTube-Seiten zu lesen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ejecuta los scripts que necesitan las páginas de YouTube para que yt-dlp pueda leer su audio."
+            "value": "Ayuda a yt-dlp a leer las páginas de YouTube."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exécute les scripts dont les pages YouTube ont besoin, pour que yt-dlp puisse lire leur audio."
+            "value": "Aide yt-dlp à lire les pages YouTube."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esegue gli script che servono alle pagine di YouTube, così yt-dlp può leggerne l'audio."
+            "value": "Aiuta yt-dlp a leggere le pagine di YouTube."
           }
         }
       }
