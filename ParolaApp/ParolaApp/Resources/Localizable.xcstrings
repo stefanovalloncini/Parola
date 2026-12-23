@@ -57187,6 +57187,35 @@
         }
       }
     },
+    "Quit Anyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem beenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salir de todos modos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter quand même"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esci comunque"
+          }
+        }
+      }
+    },
     "Read Aloud from Here": {
       "extractionState": "manual",
       "localizations": {
@@ -67531,6 +67560,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sottotitoli (.vtt)"
+          }
+        }
+      }
+    },
+    "Subtitles are still being burned into “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untertitel werden noch in „%@“ eingebrannt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún se están incrustando los subtítulos en “%@”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sous-titres sont encore en cours d'incrustation dans « %@ »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'impressione dei sottotitoli in “%@” non è finita"
           }
         }
       }
@@ -87389,6 +87447,35 @@
         }
       }
     },
+    "If you quit now, it stops and has to start again from the beginning.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du jetzt beendest, bricht der Vorgang ab und muss von vorn beginnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si sales ahora, se detiene y tendrá que empezar desde el principio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous quittez maintenant, l'opération s'arrête et devra reprendre depuis le début."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se esci ora, si interrompe e dovrà ricominciare da capo."
+          }
+        }
+      }
+    },
     "The full text is in Acknowledgements, in the About window.": {
       "extractionState": "manual",
       "localizations": {
@@ -88333,6 +88420,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non danneggiare né sfruttare i minori."
+          }
+        }
+      }
+    },
+    "Don't Quit": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht beenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No salir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne pas quitter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non uscire"
           }
         }
       }
@@ -97233,6 +97349,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” è vuota"
+          }
+        }
+      }
+    },
+    "“%@” is still being transcribed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ wird noch transkribiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” aún se está transcribiendo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » est encore en cours de transcription"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione di “%@” non è finita"
+          }
+        }
+      }
+    },
+    "“%@” is still being translated": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ wird noch übersetzt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” aún se está traduciendo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » est encore en cours de traduction"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La traduzione di “%@” non è finita"
           }
         }
       }

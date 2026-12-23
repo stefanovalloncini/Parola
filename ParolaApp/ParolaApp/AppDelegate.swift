@@ -188,21 +188,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        Self.terminateReply(for: model, ask: Self.presentQuitDuringTakeAlert) { quits in
+        Self.terminateReply(for: model, ask: Self.presentQuitDuringTakeAlert, askAboutLoss: QuitLoss.ask) { quits in
             sender.reply(toApplicationShouldTerminate: quits)
         }
     }
 
-    /// A take capturing asks first; a quit then waits until every take and finished run is in the library and a dictation take is in History, writes what it still owes the disk, and says yes. A second quit meanwhile is refused.
+    /// Work the quit would lose asks first, then a take capturing; a quit then waits until every take and finished run is in the library and a dictation take is in History, writes what it still owes the disk, and says yes. A second quit meanwhile is refused.
     static func terminateReply(
         for model: AppModel?,
         ask: @MainActor () -> AppModel.QuitDuringTake,
+        askAboutLoss: @MainActor (QuitLoss) -> Bool = { _ in true },
         flushDiagnostics: (@Sendable () async -> Void)? = DiagnosticsInstaller.current?.flushForTermination,
         backstop: QuitBackstop? = QuitBackstop.standard(),
         reply: @escaping @MainActor (Bool) -> Void
     ) -> NSApplication.TerminateReply {
         guard let model else { return .terminateNow }
         if model.quitPending { return .terminateCancel }
+        if let loss = QuitLoss.current(in: model), !askAboutLoss(loss) { return .terminateCancel }
         let choice = model.takeInProgress ? ask() : nil
         guard choice != .keepRecording else { return .terminateCancel }
         let takeWork = model.hasPendingTakeWork
@@ -221,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Task { @MainActor in
             async let dictation: Void = model.finishDictationForQuit()
+            async let burn: Void = model.burn.endForQuit(clock: model.clock)
             if let choice {
                 _ = await model.resolveQuitDuringTake(choice)
             } else if takeWork {
@@ -228,6 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             quit.phase = .finishingDictation
             await dictation
+            await burn
             quit.phase = .flushing
             await model.flushForQuit(flushDiagnostics: flushDiagnostics)
             if !quit.answer(true) {
@@ -242,6 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var limit = model.quitFlushLimit + .seconds(1)
         if savingTakes { limit += model.quitSaveLimit }
         if dictationArmed { limit += model.dictationQuitLimit }
+        if model.burn.burnIsRunning { limit += BurnController.quitLimit }
         return limit
     }
 

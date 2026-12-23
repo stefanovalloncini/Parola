@@ -201,6 +201,39 @@ struct BurnSubtitlesTests {
         #expect(model.canCancel == false)
     }
 
+    @Test("a quit asks before it ends a burn, a no keeps it going, and a yes leaves no half-written video")
+    func quitAsksBeforeEndingABurn() async throws {
+        let picker = TestFilePicker()
+        let model = makeBurnModel(picker: picker) { _, _, output, _, progress in
+            try Data("half".utf8).write(to: output)
+            progress(0.25)
+            try await Task.sleep(for: .seconds(60))
+        }
+        model.transcript = Self.makeTranscript()
+        let name = "quit-\(UUID().uuidString).mp4"
+        await startBurn(model, picker: picker, output: name)
+        await Self.waitUntil { model.burn.burnJob?.state == .running(progress: 0.25) }
+        let output = try #require(model.burn.burnJob?.output)
+        var asked: [QuitLoss] = []
+
+        let refused = AppDelegate.terminateReply(
+            for: model, ask: { .keepRecording }, askAboutLoss: { asked.append($0); return false }, backstop: nil
+        ) { _ in }
+        #expect(refused == .terminateCancel)
+        #expect(asked == [.video(name: name)])
+        #expect(model.burn.burnIsRunning)
+        #expect(!model.quitPending)
+
+        var quits: Bool?
+        let reply = AppDelegate.terminateReply(
+            for: model, ask: { .keepRecording }, askAboutLoss: { _ in true }, flushDiagnostics: nil, backstop: nil
+        ) { quits = $0 }
+        #expect(reply == .terminateLater)
+        await Self.waitUntil { quits != nil }
+        #expect(quits == true)
+        #expect(!FileManager.default.fileExists(atPath: output.path))
+    }
+
     @Test("Cancel for a run in the window leaves a burn behind it running")
     func cancelLeavesABackgroundBurn() async {
         let picker = TestFilePicker()
