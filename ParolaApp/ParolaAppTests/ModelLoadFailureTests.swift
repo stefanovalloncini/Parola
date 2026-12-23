@@ -49,19 +49,19 @@ extension TranscriberMockSuites {
                 try FileManager.default.createDirectory(at: installed, withIntermediateDirectories: true)
                 try Data(repeating: 1, count: 64).write(to: installed.appendingPathComponent("weights.bin"))
                 let fetched = OSAllocatedUnfairLock<[String]>(initialState: [])
-                let filesGoneFirst = OSAllocatedUnfairLock(initialState: false)
+                let unusableFirst = OSAllocatedUnfairLock(initialState: false)
                 model.modelDownloadOperation = { name, _ in
-                    filesGoneFirst.withLock { $0 = !FileManager.default.fileExists(atPath: installed.path) }
+                    unusableFirst.withLock { $0 = !store.isInstalled(name) && FileManager.default.fileExists(atPath: installed.path) }
                     fetched.withLock { $0.append(name) }
                 }
 
                 await model.downloadModelAgain(Self.tiny, in: store).value
                 let started = await waitUntil { !fetched.withLock { $0 }.isEmpty }
                 let names = fetched.withLock { $0 }
-                let deletedFirst = filesGoneFirst.withLock { $0 }
+                let heldBack = unusableFirst.withLock { $0 }
                 #expect(started)
                 #expect(names == [Self.tiny])
-                #expect(deletedFirst, "the damaged files go before the download starts")
+                #expect(heldBack, "the model reads as not installed before the download starts, and its files wait to be checked")
             }
         }
     }

@@ -133,22 +133,6 @@ struct DownloadRefusalCorrectionTests {
         return condition()
     }
 
-    @Test("a download refused while another job runs corrects the pick back to the default")
-    func refusedDownloadCorrectsSelection() {
-        let model = makeModel()
-        model.availableModels = [
-            ModelInfo(name: "openai_whisper-tiny", label: "Whisper Tiny", approximateSizeBytes: 0, isMultilingual: true, isInstalled: false),
-        ]
-        model.phase = .transcribing(file: URL(fileURLWithPath: "/dev/null"))
-        model.activateModel("openai_whisper-tiny")
-
-        let started = model.downloadModel("openai_whisper-tiny")
-
-        #expect(started == false)
-        #expect(model.modelActionError != nil)
-        #expect(model.settings.selectedModel == ModelCatalog.defaultModelID())
-    }
-
     @Test("a download that fails after starting corrects the pick instead of leaving it stuck")
     func failedDownloadCorrectsSelection() async throws {
         let model = makeModel()
@@ -165,7 +149,7 @@ struct DownloadRefusalCorrectionTests {
         let corrected = await waitUntil { model.settings.selectedModel != pickedID }
         #expect(corrected)
         #expect(model.settings.selectedModel == ModelCatalog.defaultModelID())
-        #expect(model.modelActionError != nil)
+        #expect(model.modelDownload.failures[pickedID] != nil)
     }
 }
 
@@ -255,8 +239,8 @@ struct ModelDeletionTests {
 }
 
 @MainActor
-@Suite("A finished download hands the phase back only when nothing is waiting on it")
-struct DownloadCompletionPhaseTests {
+@Suite("A model download stays off the phase a run paints")
+struct DownloadBesideThePhaseTests {
     // Apple Speech is installed by definition, so the task reaches its completion path without a network call.
     private let installed = "apple-speech-analyzer"
 
@@ -264,141 +248,46 @@ struct DownloadCompletionPhaseTests {
         AppModel(skipBootstrap: true, defaults: temporaryDefaults(), libraryURL: makeTempLibraryURL("download-completion"))
     }
 
-    private func waitUntil(timeoutMs: Int = 30_000, _ condition: @MainActor () -> Bool) async -> Bool {
-        var elapsed = 0
-        while elapsed < timeoutMs {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(15))
-            elapsed += 15
-        }
-        return condition()
-    }
-
-    @Test("a file run parked on the download keeps the phase the download was showing")
-    func waitingFileRunKeepsThePhase() async {
+    @Test("a run waiting for another model keeps its own bar while a download beside it moves and ends")
+    func otherRunKeepsItsBar() async {
         let model = makeModel()
-        model.phase = .downloadingModel(name: installed, progress: 0)
+        let waiting = AppModel.Phase.downloadingModel(name: "openai_whisper-tiny", progress: 0.2)
+        model.phase = waiting
         model.fileTranscribeTask = Task { try? await Task.sleep(for: .seconds(60)) }
-        defer {
-            model.fileTranscribeTask?.cancel()
-            model.fileTranscribeTask = nil
+        defer { model.fileTranscribeTask?.cancel() }
+
+        #expect(model.downloadModel(installed))
+        await model.modelDownload.settled(installed)
+        await settle(for: .milliseconds(200))
+
+        #expect(model.phase == waiting)
+    }
+
+    @Test("a run waiting for the very model that comes down shows how far it is")
+    func sameModelMovesTheRunsBar() async {
+        let model = makeModel()
+        model.phase = .downloadingModel(name: "openai_whisper-tiny", progress: 0)
+        model.modelDownloadOperation = { _, progress in
+            progress(0.5)
+            try await Task.sleep(for: .seconds(60))
         }
-
-        #expect(model.downloadModel(installed))
-        let wentIdle = await waitUntil(timeoutMs: 1_000) { model.phase == .idle }
-
-        #expect(!wentIdle)
-        #expect(model.phase == .downloadingModel(name: installed, progress: 1))
+        #expect(model.downloadModel("openai_whisper-tiny"))
+        let moved = await waitUntil { model.phase == .downloadingModel(name: "openai_whisper-tiny", progress: 0.5) }
+        #expect(moved)
+        model.cancelModelDownload("openai_whisper-tiny")
     }
 
-    @Test("with nothing waiting on it the finished download hands the phase back")
-    func lonelyDownloadReturnsToIdle() async {
+    @Test("a take recording beside the download, and a transcript on screen, are left alone")
+    func takeAndTranscriptSurvive() async {
         let model = makeModel()
-        model.phase = .downloadingModel(name: installed, progress: 0)
-
-        #expect(model.downloadModel(installed))
-
-        let idled = await waitUntil { model.phase == .idle }
-        #expect(idled)
-    }
-
-    // The phases below are taken over mid-download, which no instant download can stage, so these
-    // drive the completion step the task runs.
-    @Test("a take recording beside the download is left alone")
-    func recordingSurvivesTheDownload() {
-        let model = makeModel()
+        model.phase = .ready
         model.installTestTake(source: .microphone)
 
-        model.finishModelDownload()
+        #expect(model.downloadModel(installed))
+        await model.modelDownload.settled(installed)
 
         #expect(model.recording?.isCapturing == true)
         #expect(model.route == .recording)
-        #expect(model.phase == .idle)
-    }
-
-    @Test("a run that finished a beat before the download keeps its ready phase")
-    func readyPhaseSurvivesTheDownload() {
-        let model = makeModel()
-        model.phase = .ready
-
-        model.finishModelDownload()
-
         #expect(model.phase == .ready)
-    }
-
-    @Test("a progress tick arriving while nothing downloads is dropped, and a take is left alone")
-    func progressTickLeavesARecordingAlone() async {
-        let model = makeModel()
-        let tick = model.makeDownloadProgressHandler(for: installed)
-        model.installTestTake(source: .microphone)
-
-        tick(0.5)
-        await settle(for: .milliseconds(300))
-        #expect(model.phase == .idle)
-        #expect(model.recording?.isCapturing == true)
-
-        model.phase = .downloadingModel(name: installed, progress: 0)
-        tick(0.75)
-
-        let progressLanded = await waitUntil { model.phase == .downloadingModel(name: installed, progress: 0.75) }
-        #expect(progressLanded)
-    }
-
-    @Test("a progress tick while the download owns the phase moves the bar")
-    func progressTickUpdatesTheDownload() async {
-        let model = makeModel()
-        let tick = model.makeDownloadProgressHandler(for: installed)
-        model.phase = .downloadingModel(name: installed, progress: 0)
-
-        tick(0.5)
-
-        let progressLanded = await waitUntil { model.phase == .downloadingModel(name: installed, progress: 0.5) }
-        #expect(progressLanded)
-    }
-
-    @Test("a digest in flight paints no phase, so the finished download still hands it back")
-    func duplicateDigestDoesNotHoldTheBar() {
-        let model = makeModel()
-        model.phase = .downloadingModel(name: installed, progress: 1)
-        model.duplicateCheckTask = Task { try? await Task.sleep(for: .seconds(60)) }
-        defer {
-            model.duplicateCheckTask?.cancel()
-            model.duplicateCheckTask = nil
-        }
-
-        model.finishModelDownload()
-
-        #expect(model.phase == .idle)
-    }
-
-    @Test("a run parked in front of the engine keeps the bar it painted")
-    func parkedRunKeepsItsOwnBar() {
-        let model = makeModel()
-        let parked = AppModel.Phase.downloadingModel(name: "openai_whisper-tiny", progress: 0)
-        model.phase = parked
-        model.fileTranscribeTask = Task { try? await Task.sleep(for: .seconds(60)) }
-        defer {
-            model.fileTranscribeTask?.cancel()
-            model.fileTranscribeTask = nil
-        }
-
-        model.finishModelDownload()
-
-        #expect(model.phase == parked)
-    }
-
-    @Test("a batch job holding the phase keeps it")
-    func batchRunKeepsThePhase() {
-        let model = makeModel()
-        model.phase = .downloadingModel(name: installed, progress: 1)
-        model.batchTask = Task { try? await Task.sleep(for: .seconds(60)) }
-        defer {
-            model.batchTask?.cancel()
-            model.batchTask = nil
-        }
-
-        model.finishModelDownload()
-
-        #expect(model.phase == .downloadingModel(name: installed, progress: 1))
     }
 }

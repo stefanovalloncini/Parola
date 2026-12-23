@@ -969,6 +969,13 @@ final class UserSettings {
 
     // MARK: - Models
 
+    /// A deleted model leaves the choices that named it, so dictation and live text follow the default again instead of fetching it back.
+    func forgetPicks(of model: String) {
+        if dictationModelRaw == model { dictationModelRaw = "" }
+        if liveTextModelRaw == model { liveTextModelRaw = "" }
+        if pinnedModel == model { pinnedModel = "" }
+    }
+
     var pinnedModel: String = SettingKey.pinnedModel.defaultString { didSet { defaults.set(pinnedModel, for: .pinnedModel) } }
     var modelKeepLoadedRaw: String = SettingKey.modelKeepLoaded.defaultString {
         didSet {

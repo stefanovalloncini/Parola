@@ -74,6 +74,7 @@ extension ParolaAutomationServer {
                     let model = ctx.model
                     model.coveredNotice = nil
                     model.cancelAllTasks()
+                    model.modelDownload.lane.cancelAll()
                     await ctx.server.releaseHeldStreamingStart()
                     await model.settleTakeWork(within: .seconds(5))
                     model.dismissTakeSaved()

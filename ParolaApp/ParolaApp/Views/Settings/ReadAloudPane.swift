@@ -191,9 +191,9 @@ private struct ReadAloudVoiceRow: View {
         let inventory = model.readAloud.appleInventory
         let key = ReadAloudVoices.key(for: language)
         if let job = model.voiceDownloads.job, ReadAloudVoices.key(for: job.language) == key {
-            if model.voiceDownloads.progress >= 1 { return String(localized: "Getting the voice ready…") }
+            guard let download = model.modelDownload.lane.download(job.pack) else { return String(localized: "Getting the voice ready…") }
             let name = ReadAloudVoices.displayName(of: job.voice, language: language, in: inventory)
-            return String(localized: "Downloading \(name), \(AppFormat.percent(model.voiceDownloads.progress))")
+            return String(localized: "Downloading \(name), \(AppFormat.percent(download.fraction))")
         }
         if let saved = model.settings.readAloudVoices[key] {
             guard ReadAloudVoices.isUsable(saved, for: language, in: inventory) else {

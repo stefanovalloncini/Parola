@@ -505,7 +505,7 @@ extension ParolaAutomationServer {
         return .object([
             "pack": board.job.map { .string($0.pack) } ?? .null,
             "voiceID": board.job.map { .string($0.voice.rawValue) } ?? .null,
-            "progress": .double(board.progress),
+            "progress": .double(board.job.map { model.modelDownload.lane.download($0.pack)?.fraction ?? 1 } ?? 0),
             "failures": .object(failures),
             "acknowledgement": .bool(board.acknowledgement != nil),
             "acknowledged": .bool(model.supertonicAcknowledged),

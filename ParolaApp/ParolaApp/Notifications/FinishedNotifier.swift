@@ -13,6 +13,8 @@ enum FinishedRun: Equatable, Sendable {
     case dictationKeyRefused(message: String)
     /// New files a watched folder holds in the queue without transcribing them; Transcribe lets them run.
     case filesWaiting(folder: String, files: [URL])
+    /// A model that was coming down is on this Mac.
+    case modelReady(name: String)
 
     /// What a click on its notification opens. It travels in the notification, so a click never reads what is selected by then.
     enum Target: Equatable {
@@ -20,6 +22,7 @@ enum FinishedRun: Equatable, Sendable {
         case queue
         case library
         case dictationSettings
+        case modelSettings
 
         var rawValue: String {
             switch self {
@@ -27,6 +30,7 @@ enum FinishedRun: Equatable, Sendable {
             case .queue: "queue"
             case .library: "library"
             case .dictationSettings: "settings.dictation"
+            case .modelSettings: "settings.localModels"
             }
         }
 
@@ -35,6 +39,7 @@ enum FinishedRun: Equatable, Sendable {
             case "queue": self = .queue
             case "library": self = .library
             case "settings.dictation": self = .dictationSettings
+            case "settings.localModels": self = .modelSettings
             default:
                 guard rawValue.hasPrefix("entry:") else { return nil }
                 self = .entry(String(rawValue.dropFirst("entry:".count)))
@@ -48,13 +53,14 @@ enum FinishedRun: Equatable, Sendable {
         case .batch, .filesWaiting: .queue
         case .watchedFolders: .library
         case .dictationKeyRefused: .dictationSettings
+        case .modelReady: .modelSettings
         }
     }
 
     /// A batch is the run people walk away from, so it tells whatever its length; the rest must reach the minimum.
     func reachesMinimum(minutes: Int) -> Bool {
         switch self {
-        case .batch, .failed, .dictationKeyRefused, .filesWaiting: true
+        case .batch, .failed, .dictationKeyRefused, .filesWaiting, .modelReady: true
         case .entry(_, _, let seconds, _), .watchedFolders(_, let seconds): seconds >= Double(minutes) * 60
         }
     }
@@ -167,6 +173,8 @@ final class FinishedNotifier: NSObject {
                 model.openQueue()
             case .dictationSettings?:
                 model.openSettings(route: .dictation)
+            case .modelSettings?:
+                model.openSettings(route: .localModels)
             case .library?, nil:
                 model.goHome()
             }
@@ -203,6 +211,8 @@ final class FinishedNotifier: NSObject {
                 : String(localized: "\(files.count) new files in \(folder)", bundle: bundle)
             content.body = String(localized: "Waiting in the queue.", bundle: bundle)
             content.categoryIdentifier = waitingCategoryID
+        case .modelReady(let name):
+            content.title = String(localized: "\(name) is ready.", bundle: bundle)
         }
         content.threadIdentifier = threadID
         content.userInfo = [targetKey: run.target.rawValue]

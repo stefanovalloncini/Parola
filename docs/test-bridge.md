@@ -131,6 +131,7 @@ Every `parola_app_*` tool fails with a clean error when the bridge isn't reachab
 | `addModelFolder` | **path** | Test mode: Settings ▸ Models ▸ Add Model… with the folder panel answered by `path`, waiting for the copy. Replies `{problem, addedFolders}`: `problem` is the sentence the pane shows for a folder it refuses, else `null`; `addedFolders` lists each folder in Added Models as `{name, problem}`. |
 | `removeAddedModel` | **name** | Test mode: Remove on a model you added, which moves its folder to the Trash, waiting for it. Replies `{problem, addedFolders, error}`. In a sandbox the Trash is the real one: macOS ignores `CFFIXED_USER_HOME` for it. |
 | `copyModelDetails` | — | Put the selected model's details on the pasteboard, the way Help ▸ Copy Model Details does: name, identifier, engine, catalog source, install state, path, size on disk and language coverage. Replies `{text}` with the same block. |
+| `changeDownload` | **id**, **action** | Pause, resume or cancel a download, by its id in `getState`'s `downloads`, as the buttons beside its bar do; `action` is `pause`, `resume` or `cancel`, and a cancel removes what has come down. `PRECONDITION` when nothing downloads under that id. Replies `{id}`. Each of `downloads` is `{id, state, progress}`, `state` being `waiting`, `running`, `paused` or `offline`; a model that stopped on the way follows as `{id, state: "stopped", error}`. |
 | `parola_app_export_transcript` | **format** | txt / md / html / docx / pdf / csv / srt / vtt / json. The app's save panel handles the destination. |
 | `openExportSheet` | — | Open the Export sheet on the loaded transcript. Replies `{open, spec}`; `PRECONDITION` when nothing is loaded. |
 | `setExportSpec` | **spec** | Merge fields over the sheet's spec (`options` merges field by field, so `{"options":{"timestamps":true}}` keeps the rest). Naming `format` moves the spec to that format's style; naming `style` alone picks that style's first format. Replies `{spec}`. |
@@ -275,9 +276,8 @@ loads nothing. To read a take back, keep its Stage up (`setRoute recording`), wa
 (the transcript is loaded before the save marks the take done), then `getTranscript`. While a take captures, entries
 open as usual, a file, link or batch handed over waits for it (a link replies `parked: true`), and `retranscribeEntry`
 is `PRECONDITION`. While its run transcribes, links, drops and batches still wait behind it, but `transcribeFile` and
-`retranscribeEntry` stop the run and save the take "(not transcribed)" with a notice, and `downloadModel` is
-`PRECONDITION` whatever `phase` reads. `startRecording` stops the run as well and saves the take the same way, but
-that take then waits to be transcribed: its notice says it is transcribed after the new take, and Parola runs it once no
+`retranscribeEntry` stop the run and save the take "(not transcribed)" with a notice. `startRecording` stops the run as
+well and saves the take the same way, but that take then waits to be transcribed: its notice says it is transcribed after the new take, and Parola runs it once no
 take records or transcribes, no other run or full pass holds the session, Live Captions are off and no call is on.
 Several wait in the order they were stopped, and one running when another take starts goes back to waiting. Transcribe
 on the entry, a delete or a quit ends the wait; after a quit the entry stays "(not transcribed)" with its Transcribe.

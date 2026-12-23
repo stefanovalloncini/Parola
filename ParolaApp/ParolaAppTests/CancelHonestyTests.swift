@@ -192,8 +192,8 @@ struct CancelHonestyTests {
         #expect(released)
     }
 
-    @Test("cancel during a take stops a model download beside it and leaves the take")
-    func downloadBesideATakeIsCancelled() async throws {
+    @Test("cancel during a take leaves both the take and a model download beside it")
+    func downloadBesideATakeIsLeftAlone() async throws {
         let (model, server, context, command) = try takeRig("cancel-honesty-download")
         model.modelDownloadOperation = { _, _ in try await Task.sleep(for: .seconds(60)) }
         #expect(model.downloadModel("openai_whisper-tiny"))
@@ -202,10 +202,11 @@ struct CancelHonestyTests {
         let result = try await command.handler(AutomationArgs([:]), context)
         withExtendedLifetime(server) {}
 
-        #expect(flag(result, "cancelled") == true)
-        #expect(model.phase == .idle)
+        #expect(flag(result, "cancelled") == false)
+        #expect(model.modelDownload.isComing("openai_whisper-tiny"))
         #expect(model.recording?.state == .recording)
         #expect(FileManager.default.fileExists(atPath: file.path))
+        model.cancelModelDownload("openai_whisper-tiny")
         await model.discardTake()
     }
 

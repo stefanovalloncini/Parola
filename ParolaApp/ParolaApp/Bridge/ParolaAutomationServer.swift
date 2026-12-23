@@ -612,6 +612,7 @@ final class ParolaAutomationServer {
             "hasTranscript": .bool(model.transcript != nil),
             "transcriptSegments": .int(model.transcript?.segments.count ?? 0),
             "availableModels": .array(AppModel.selectableModelNames(model.availableModels).map { .string($0) }),
+            "downloads": Self.downloadsState(model.modelDownload),
             "isRunningPrompt": .bool(model.isRunningPrompt),
             "youtubeSheetOpen": .bool(model.youtubeSheetOpen),
             "liveCaptionsActive": .bool(model.liveCaptions?.isActive ?? false),
@@ -728,6 +729,21 @@ final class ParolaAutomationServer {
     static func phaseName(for model: AppModel) -> String {
         if liveTake(of: model) != nil { return "recording" }
         return phaseName(model.phase)
+    }
+
+    /// What is coming down, in line order, then the models that stopped on the way.
+    private static func downloadsState(_ downloads: ModelDownload) -> AutomationValue {
+        let coming = downloads.lane.downloads.map { download in
+            AutomationValue.object([
+                "id": .string(download.id), "state": .string("\(download.state)"), "progress": .double(download.fraction),
+            ])
+        }
+        let stopped = downloads.stoppedIDs.map { id in
+            AutomationValue.object([
+                "id": .string(id), "state": .string("stopped"), "error": downloads.failures[id].map { .string($0) } ?? .null,
+            ])
+        }
+        return .array(coming + stopped)
     }
 
     private static func liveTake(of model: AppModel) -> RecordingSession? {

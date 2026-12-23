@@ -369,6 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model?.refreshLibraryIfChangedElsewhere()
         model?.reloadFoldersIfChangedElsewhere()
         model?.labels.reloadIfChangedElsewhere()
+        if model?.modelDownload.folderIsAway == true { model?.refreshModelList() }
     }
 
     func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
@@ -430,7 +431,8 @@ final class DockBadge {
             display(Self.recordingBadge(for: take, now: model.takeClockNow(following: take.state == .recording)))
         } else {
             let takeTranscribing = model.recording?.isTranscribing ?? false
-            display(Self.badge(for: model.phase, takeTranscribing: takeTranscribing, burnProgress: model.burn.burnJob?.progress))
+            let beside = model.burn.burnJob?.progress ?? model.modelDownload.lane.current?.fraction
+            display(Self.badge(for: model.phase, takeTranscribing: takeTranscribing, burnProgress: beside))
         }
     }
 
@@ -453,7 +455,7 @@ final class DockBadge {
         return AppFormat.elapsed(take.elapsed(at: now))
     }
 
-    /// A burn shows its progress only while nothing in the window reports its own; a take transcribing reports as a file's run does.
+    /// A burn, or a model coming down, shows its progress only while nothing in the window reports its own; a take transcribing reports as a file's run does.
     nonisolated static func badge(for phase: AppModel.Phase, takeTranscribing: Bool, burnProgress: Double?) -> String? {
         switch phase {
         case .idle, .ready, .failed:

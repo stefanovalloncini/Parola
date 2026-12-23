@@ -1,7 +1,7 @@
 import SwiftUI
 import ParolaCore
 
-/// Home's lower corner: the more accurate model Parola suggests, then its download, then word that it is here.
+/// Home's lower corner: the model Parola suggests, then whatever is coming down, then word that it is here or why it isn't.
 struct ModelDownloadCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -9,51 +9,130 @@ struct ModelDownloadCard: View {
     static let width: CGFloat = 320
     private static let arrivalSeconds: Double = 5
 
-    private var download: ModelDownload { model.modelDownload }
+    private enum Face: Equatable {
+        case coming(String, following: Int)
+        case stopped(String)
+        case repair(String)
+        case away
+        case arrived(String)
+        case offer(String)
+    }
 
-    /// Nil until the scan has said which models are here, and while a run or a notice has the person's attention.
-    private var offeredID: String? {
-        guard !model.availableModels.isEmpty, model.exportNotice == nil, model.downloadBlockedReason == nil else { return nil }
+    private var downloads: ModelDownload { model.modelDownload }
+
+    /// Nil until the scan has said which models are here, and an offer waits while a notice has the person's attention.
+    private var face: Face? {
+        if let current = downloads.lane.current ?? downloads.lane.downloads.first {
+            return .coming(current.id, following: downloads.lane.downloads.count - 1)
+        }
+        if let failed = downloads.stoppedIDs.first(where: { downloads.failures[$0] != nil }) { return .stopped(failed) }
+        if let arrived = downloads.arrivedID { return .arrived(arrived) }
+        guard !model.availableModels.isEmpty else { return nil }
+        if downloads.folderIsAway { return .away }
+        let selected = model.settings.selectedModel
+        if downloads.needsRepair(selected) { return .repair(selected) }
+        guard model.exportNotice == nil else { return nil }
         let downloaded = model.availableModels.filter { $0.isInstalled && ModelCatalog.variant(id: $0.name)?.engineID != .appleSpeech }
-        return download.offer(selected: model.settings.selectedModel, downloaded: downloaded.map(\.name))
+        return downloads.offer(selected: selected, downloaded: downloaded.map(\.name)).map(Face.offer)
     }
 
     var body: some View {
-        let offered = offeredID
+        let face = face
         Group {
-            if let running = download.running {
-                RunningDownload(running: running, writer: model.settings.selectedModel) { model.cancelModelDownload() }
-            } else if let arrived = download.arrivedID {
-                arrival(arrived)
-            } else if let offered {
-                offer(offered)
+            switch face {
+            case .coming(let id, let following): coming(id, following: following)
+            case .stopped(let id): stopped(id)
+            case .repair(let id): repair(id)
+            case .away: away
+            case .arrived(let id): arrival(id)
+            case .offer(let id): offer(id)
+            case nil: EmptyView()
             }
         }
         // A notice stands at the foot of the page, so a download's card makes room above it.
         .padding(.bottom, model.exportNotice == nil ? 0 : DS.Spacing.large * 2)
-        .animation(reduceMotion ? DS.Motion.crossfade : .spring(response: 0.4, dampingFraction: 0.9), value: shownID(offered))
+        .animation(reduceMotion ? DS.Motion.crossfade : .spring(response: 0.4, dampingFraction: 0.9), value: face)
     }
 
-    private func shownID(_ offered: String?) -> String? {
-        download.running.map { "running " + $0.id } ?? download.arrivedID.map { "arrived " + $0 } ?? offered
+    @ViewBuilder
+    private func coming(_ id: String, following: Int) -> some View {
+        if let download = downloads.lane.download(id) {
+            ModelCard {
+                Text("Downloading \(download.title)")
+                    .modelCardTitle()
+                DownloadProgress(download: download, lane: downloads.lane, leaf: "ModelCard")
+                if downloads.takesOver(id) {
+                    Text("\(AppModel.modelLabel(model.settings.selectedModel)) does the writing until it's here.")
+                        .modelCardLine()
+                }
+                if following > 0 {
+                    Text("\(following) more after this")
+                        .modelCardLine()
+                }
+            }
+        }
+    }
+
+    private func stopped(_ id: String) -> some View {
+        ModelCard {
+            Text("\(AppModel.modelLabel(id)) isn't here yet")
+                .modelCardTitle()
+            Text(verbatim: downloads.failures[id] ?? "")
+                .modelCardLine()
+            buttons(
+                "Not Now", leaf: "Dismiss", dismiss: { downloads.forgetFailure(of: id) },
+                "Try Again", leaf: "TryAgain", action: { model.downloadModel(id) }
+            )
+        }
+    }
+
+    private func repair(_ id: String) -> some View {
+        ModelCard {
+            Text("\(AppModel.modelLabel(id)) needs a few files again")
+                .modelCardTitle()
+            Text(verbatim: DownloadText.repairNote(downloads.incomplete[id]?.reason ?? .damaged))
+                .modelCardLine()
+            HStack {
+                Spacer()
+                Button(downloads.incomplete[id]?.reason == .outdated ? "Update" : "Repair") { model.downloadModel(id) }
+                    .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
+                    .axLeaf("ModelCard.Button.Repair")
+            }
+            .padding(.top, DS.Spacing.tight)
+        }
+    }
+
+    private var away: some View {
+        ModelCard {
+            Text("Your models aren't here right now")
+                .modelCardTitle()
+            Text("Your models folder is on a disk that isn't connected. Connect it, or choose another folder. Your default model stays chosen.")
+                .modelCardLine()
+            HStack {
+                Spacer()
+                Button("Open Settings") { model.openSettings(route: .localModels) }
+                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                    .axLeaf("ModelCard.Button.OpenSettings")
+            }
+            .padding(.top, DS.Spacing.tight)
+        }
     }
 
     private func offer(_ id: String) -> some View {
-        ModelCard {
+        let bytes = ModelCatalog.variant(id: id)?.sizeBytes ?? 0
+        return ModelCard {
             Text("A model that makes fewer mistakes")
                 .modelCardTitle()
-            Text("\(AppModel.modelLabel(id)) downloads \(AppFormat.byteSize(ModelCatalog.variant(id: id)?.sizeBytes ?? 0)) once. Until it's here, Apple Speech does the writing.")
+            Text("\(AppModel.modelLabel(id)) downloads \(AppFormat.byteSize(bytes)) once. Until it's here, Apple Speech does the writing.")
                 .modelCardLine()
-            HStack(spacing: DS.Spacing.small) {
-                Spacer()
-                Button("Not Now") { download.declineOffer() }
-                    .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
-                    .axLeaf("ModelCard.Button.NotNow")
-                Button("Download") { model.downloadModel(id, replacing: model.settings.selectedModel) }
-                    .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
-                    .axLeaf("ModelCard.Button.Download")
+            if let room = DownloadText.roomNote(bytes: bytes, free: model.modelsDiskSpace?.freeBytes) {
+                Text(verbatim: room)
+                    .modelCardLine()
             }
-            .padding(.top, DS.Spacing.tight)
+            buttons(
+                "Not Now", leaf: "NotNow", dismiss: { downloads.declineOffer() },
+                "Download", leaf: "Download", action: { model.downloadModel(id, replacing: model.settings.selectedModel) }
+            )
         }
     }
 
@@ -68,43 +147,24 @@ struct ModelDownloadCard: View {
         }
         .task {
             try? await Task.sleep(for: .seconds(Self.arrivalSeconds))
-            if !Task.isCancelled { download.forgetArrival() }
+            if !Task.isCancelled { downloads.forgetArrival() }
         }
     }
-}
 
-private struct RunningDownload: View {
-    let running: ModelDownload.Running
-    let writer: String
-    let cancel: () -> Void
-
-    @State private var eta = ETACalculator()
-
-    var body: some View {
-        ModelCard {
-            Text("Downloading \(AppModel.modelLabel(running.id))")
-                .modelCardTitle()
-            DSProgressBar(value: running.fraction)
-            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) {
-                Text(verbatim: AppFormat.percent(running.fraction))
-                    .monospacedDigit()
-                if let seconds = eta.remainingSeconds(), seconds > 1 {
-                    Text("\(ETACalculator.format(seconds)) left")
-                        .monospacedDigit()
-                }
-                Spacer()
-                Button("Cancel", action: cancel)
-                    .buttonStyle(.quiet)
-                    .foregroundStyle(DS.Color.accentInk)
-                    .axLeaf("ModelCard.Button.Cancel")
-            }
-            .modelCardLine()
-            if running.replaces != nil {
-                Text("\(AppModel.modelLabel(writer)) does the writing until it's here.")
-                    .modelCardLine()
-            }
+    private func buttons(
+        _ refuse: LocalizedStringKey, leaf refuseLeaf: String, dismiss: @escaping () -> Void,
+        _ go: LocalizedStringKey, leaf goLeaf: String, action: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: DS.Spacing.small) {
+            Spacer()
+            Button(refuse, action: dismiss)
+                .buttonStyle(DSPillButtonStyle(kind: .secondary, size: .compact))
+                .axLeaf("ModelCard.Button.\(refuseLeaf)")
+            Button(go, action: action)
+                .buttonStyle(DSPillButtonStyle(kind: .primary, size: .compact))
+                .axLeaf("ModelCard.Button.\(goLeaf)")
         }
-        .onChange(of: running.fraction, initial: true) { _, fraction in eta.observe(progress: fraction) }
+        .padding(.top, DS.Spacing.tight)
     }
 }
 

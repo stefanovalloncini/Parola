@@ -185,7 +185,7 @@ final class AppModel {
     var chatComposerHasFocus = false
     var phase: Phase = .idle {
         didSet {
-            if phase.isRun, !phaseIsModelDownload, !batchOwnsPhase { liveRun.phase = phase }
+            if phase.isRun, !batchOwnsPhase { liveRun.phase = phase }
             if oldValue.isRun != phase.isRun { givePlaybackItsLines() }
             forgetFailedSource()
             if callHeldByTake != nil { foregroundLetGo() }
@@ -678,8 +678,6 @@ final class AppModel {
         }
         switch phase {
         case .idle, .ready, .failed:
-            startRecording(source: .microphone)
-        case .downloadingModel where modelDownload.task != nil:
             startRecording(source: .microphone)
         default:
             // A take still transcribing gives way to the next one, whatever else holds the phase.
@@ -1626,12 +1624,11 @@ final class AppModel {
     /// Test seam: whether anything has created the detector.
     @ObservationIgnored private(set) var meetingDetectorStarted = false
 
-    /// Never over in-flight work: accepting would stomp a live recording. Only an idle window, a transcript, a failure or a model download is interrupted.
+    /// Never over in-flight work: accepting would stomp a live recording. Only an idle window, a transcript or a failure is interrupted.
     var meetingPromptMayShow: Bool {
         guard !takeIsRunning, takeRun == nil else { return false }
         return switch phase {
         case .idle, .ready, .failed: true
-        case .downloadingModel: modelDownload.task != nil
         default: false
         }
     }
@@ -1733,13 +1730,10 @@ final class AppModel {
         }
     }
 
-    /// The phase the transcript route draws: a batch job's run shows under Activity, and a model download runs beside the page, on a card of its own.
+    /// The phase the transcript route draws: a batch job's run shows under Activity, and a take fetching its model shows that on its Stage.
     var transcriptRoutePhase: Phase {
         if batchOwnsPhase { return .ready }
-        if case .downloadingModel = phase {
-            if recording.map({ !$0.isOver }) ?? false { return .ready }
-            if modelDownload.task != nil { return transcript == nil ? .idle : .ready }
-        }
+        if case .downloadingModel = phase, recording.map({ !$0.isOver }) ?? false { return .ready }
         if liveRun.isAside, phase.isRun { return transcript == nil ? .idle : .ready }
         return phase
     }
@@ -2237,7 +2231,7 @@ final class AppModel {
 
     /// Everything Cancel stops ahead of a burn, which runs beside the rest and has its own Cancel. A live take's stream is the take itself while it records.
     private var hasForegroundWork: Bool {
-        batchTask != nil || (streamingConsumer != nil && !takeIsCapturing) || fileTranscribeTask != nil || modelDownload.task != nil
+        batchTask != nil || (streamingConsumer != nil && !takeIsCapturing) || fileTranscribeTask != nil
             || youtubeTranscribeTask != nil || youtubeSubsTask != nil
     }
 
@@ -2324,8 +2318,6 @@ final class AppModel {
             recording?.nextStart?.cancel()
         }
         forgetIntakeFoldersOfStoppedWork()
-        cancelAndTrack(&modelDownload.task)
-        modelDownload.stopped()
         cancelAndTrack(&fileTranscribeTask)
         retireCurrentFileRun()
         endTakeTranscription()
@@ -2376,7 +2368,6 @@ final class AppModel {
         cancelRecordingAutoStop()
         recordingWatchTask?.cancel(); recordingWatchTask = nil
         searchTask?.cancel(); searchTask = nil
-        modelDownload.task?.cancel(); modelDownload.task = nil
         fileTranscribeTask?.cancel(); fileTranscribeTask = nil
         endTakeTranscription()
         youtubeTranscribeTask?.cancel(); youtubeTranscribeTask = nil
@@ -2644,7 +2635,7 @@ final class AppModel {
         self.peopleController = PeopleController.make(for: bootstrap, library: library, playback: playback, settings: settings)
         self.calendarMeetings = CalendarMeetings.make(for: bootstrap, settings: settings)
         self.localModels = LocalLanguageModels.make(
-            store: .shared, residency: modelResidency, memory: physicalMemoryBytes, helper: engineHelper
+            store: .shared, residency: modelResidency, memory: physicalMemoryBytes, helper: engineHelper, lane: modelDownload.lane
         )
         self.speakerVoices = SpeakerVoiceRecognition(directory: Self.speakerVoicesDirectory(bootstrap))
         let folders = LibraryFolderStore(libraryURL: library.libraryURL)
@@ -2808,6 +2799,7 @@ final class AppModel {
             await self?.refreshDictationTriggerPrompts()
         }
         observeTranscriptEditorDefault()
+        if bootstrap.mode == .normal, !store.folderIsAway { resumeUnfinishedDownloads() }
     }
 
     convenience init(
@@ -2909,28 +2901,32 @@ final class AppModel {
         }
     }
 
-    private func applyModelScan(_ scan: ModelScan) {
+    func applyModelScan(_ scan: ModelScan) {
         let curated = scan.listedCatalog
         let extra = scan.installed.filter { ent in
             !curated.contains { $0.name == ent.name }
         }
         availableModels = curated + extra
         addedModelFolders = scan.addedFolders
-
-        if let corrected = AppModel.correctedSelectedModel(
-            settings.selectedModel, in: availableModels, downloading: downloadingModelName
-        ) {
-            settings.selectedModel = corrected
-        }
+        modelDownload.read(scan)
+        suggestModel()
+        correctSelectionIfNeeded()
         refreshModelSizes()
         refreshModelsDiskSpace()
         refreshSupersededCopies()
     }
 
-    /// The model `downloadModel` is fetching, or nil — a scan mid-download must not correct it away as if uninstalled.
-    var downloadingModelName: String? {
+    /// The selected model while it is on its way, for a run or on its own — a scan mid-download must not correct it away as if uninstalled.
+    private var selectedModelOnItsWay: String? {
+        if modelDownload.isComing(settings.selectedModel) { return settings.selectedModel }
         if case .downloadingModel(let name, _) = phase { return name }
         return nil
+    }
+
+    private func suggestModel() {
+        let spoken = [settings.selectedLanguage, Locale.preferredLanguages.first].compactMap { $0 } + recentLanguages
+        let languages = spoken.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
+        modelDownload.suggest(ModelDownload.offer(managed: managedConfiguration, memory: physicalMemoryBytes, languages: languages))
     }
 
     /// nil when `current` is installed or still downloading, else the default — a deliberate pick must survive a scan landing mid-download.
@@ -3014,12 +3010,12 @@ final class AppModel {
             }
             guard let self else { return }
             self.modelsBeingDeleted.remove(name)
-            self.refreshModelList()
             if let failure {
-                let message = String(localized: "Could not delete \(name): \(FailureText.message(for: failure))")
-                self.phase = .failed(message: message)
-                self.modelActionError = message
+                self.modelActionError = String(localized: "Could not delete \(Self.modelLabel(name)): \(FailureText.message(for: failure))")
+            } else {
+                self.settings.forgetPicks(of: name)
             }
+            self.refreshModelList()
         }
     }
 
@@ -3030,15 +3026,20 @@ final class AppModel {
         return nil
     }
 
-    /// A model that didn't load leaves the disk and comes back through the usual download; one that can't be deleted isn't fetched over.
+    /// Every file of a model that didn't load is checked, and the ones that fail come down again; the model isn't used until all of them pass.
     @discardableResult
     func downloadModelAgain(_ name: String, in store: ModelStore? = nil) -> Task<Void, Never> {
         failedModelLoad = nil
         let store = store ?? self.store
         return Task { [weak self] in
-            await self?.beginDeletingModel(name, in: store)?.value
-            guard let self, !FileManager.default.fileExists(atPath: store.installedURL(for: name).path) else { return }
-            self.downloadModel(name)
+            await self?.modelResidency.free(name)
+            do {
+                try await OffMain.io { try store.recheck(variant: name) }
+            } catch {
+                self?.modelActionError = FailureText.message(for: error)
+                return
+            }
+            self?.downloadModel(name)
         }
     }
 
@@ -3056,88 +3057,84 @@ final class AppModel {
         modelResidency.warmFileSession(settings.selectedModel)
     }
 
-    /// Non-nil when a download would take over UI that another job is using. Downloads render
-    /// through the shared phase, so starting one mid-take replaces the recording controls —
-    /// Stop included — and hands the phase back as `.idle` when it finishes.
-    var downloadBlockedReason: String? {
-        if recordingActive { return "Stop the recording before downloading a model." }
-        switch phase {
-        case .transcribing, .loadingModel, .fetchingLink:
-            return "Wait for the current job to finish before downloading a model."
-        default:
-            // A take's run holds the run slot off the phase, so a download finishing under it could not hand the phase back.
-            return takeTranscription == nil ? nil : "Wait for the current job to finish before downloading a model."
-        }
-    }
-
-    /// A pick that never starts downloading, or stops without installing, must not stick as the
-    /// selection — nothing besides a scan otherwise re-applies `correctedSelectedModel`.
+    /// A pick that was never on this Mac must not stick as the selection. One whose disk is away or that only needs a few files again does.
     private func correctSelectionIfNeeded() {
-        if let corrected = AppModel.correctedSelectedModel(
-            settings.selectedModel, in: availableModels, downloading: downloadingModelName
-        ) {
-            settings.selectedModel = corrected
-        }
+        guard !modelDownload.isExpected(settings.selectedModel), let corrected = AppModel.correctedSelectedModel(
+            settings.selectedModel, in: availableModels, downloading: selectedModelOnItsWay
+        ) else { return }
+        settings.selectedModel = corrected
     }
 
+    /// Runs beside whatever else goes on, after the downloads asked for before it. False when the model is in line already.
     @discardableResult
     func downloadModel(_ name: String, replacing current: String? = nil) -> Bool {
-        guard modelDownload.task == nil else {
-            modelActionError = "Another download is already running. Wait for it to finish."
-            correctSelectionIfNeeded()
-            return false
-        }
-        if let reason = downloadBlockedReason {
-            modelActionError = reason
-            correctSelectionIfNeeded()
-            return false
-        }
         let progress = makeDownloadProgressHandler(for: name)
         let downloadOverride = modelDownloadOperation
-        modelDownload.began(name, replacing: current)
-        modelDownload.task = Task {
-            do {
-                phase = .downloadingModel(name: name, progress: 0)
-                if let downloadOverride {
-                    try await downloadOverride(name, progress)
-                } else {
-                    // Cold launch reaches here before any transcribe has registered the engines,
-                    // and an empty registry silently swaps in the generic HuggingFace downloader.
-                    await ParolaCoreBootstrap.registerBuiltInEngines()
-                    _ = try await store.download(variant: name, progress: progress)
-                }
-                finishModelDownload(name)
-            } catch {
-                if !Task.isCancelled {
-                    modelDownload.stopped()
-                    let message = Self.offlineMessage(for: error) ?? Self.downloadFailureMessage(for: error)
-                    // A take or a run that took the page since keeps it, as does a transcript the bar was drawn past; Settings still says why.
-                    if case .downloadingModel = phase { phase = transcript == nil ? .failed(message: message) : .ready }
-                    modelActionError = message
-                    correctSelectionIfNeeded()
-                }
+        let store = store
+        return modelDownload.start(name, replacing: current) { report in
+            let both: @Sendable (Double) -> Void = { fraction in
+                report(fraction)
+                progress(fraction)
             }
-            if !Task.isCancelled { modelDownload.task = nil }
+            if let downloadOverride { return try await downloadOverride(name, both) }
+            // Cold launch reaches here before any transcribe has registered the engines,
+            // and an empty registry silently swaps in the generic HuggingFace downloader.
+            await ParolaCoreBootstrap.registerBuiltInEngines()
+            _ = try await store.download(variant: name, progress: both)
+        } ended: { [weak self] result in
+            switch result {
+            case .success: self?.finishModelDownload(name)
+            case .failure(is CancellationError): self?.giveUpModelDownload(name)
+            case .failure(let error): self?.modelDownloadFailed(name, error)
+            }
         }
-        return true
     }
 
-    /// Hands the phase back only while it is still the download's: a run, a take or a batch owns it too. A model picked for use loads at once.
-    func finishModelDownload(_ name: String? = nil) {
-        if let name, let next = modelDownload.arrived(name, selected: settings.selectedModel) { settings.selectedModel = next }
-        if let name, name == settings.selectedModel { modelResidency.warmFileSessionAfterRuns(name) }
-        if !runOwnsPhase, case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
+    /// A model picked for use loads at once.
+    func finishModelDownload(_ name: String) {
+        if let next = modelDownload.arrived(name, selected: settings.selectedModel) { settings.selectedModel = next }
+        if name == settings.selectedModel { modelResidency.warmFileSessionAfterRuns(name) }
         refreshModelList()
         applyDictationModelChange()
+        if settings.notifyWhenFinished, !appIsActive() { finishedNotifier?.post(.modelReady(name: Self.modelLabel(name))) }
         if watchedLanePausedAt != nil, !watchedLaneWaitsForRetry { resumeWatchedLane() }
     }
 
-    func cancelModelDownload() {
-        modelDownload.task?.cancel()
-        modelDownload.task = nil
-        modelDownload.stopped()
-        if case .downloadingModel = phase { phase = transcript == nil ? .idle : .ready }
+    private func modelDownloadFailed(_ name: String, _ error: any Error) {
+        modelDownload.stopped(name, saying: Self.offlineMessage(for: error) ?? Self.downloadFailureMessage(for: error))
         refreshModelList()
+        correctSelectionIfNeeded()
+    }
+
+    func cancelModelDownload(_ name: String) {
+        modelDownload.cancel(name)
+    }
+
+    /// Cancelled, so what had come down goes too; also the Delete of a download an earlier try left unfinished.
+    @discardableResult
+    func giveUpModelDownload(_ name: String) -> Task<Void, Never> {
+        modelDownload.stopped(name)
+        let store = store
+        return Task { [weak self] in
+            do {
+                try await store.discardUnfinishedDownload(variant: name)
+            } catch {
+                self?.modelActionError = FailureText.message(for: error)
+            }
+            self?.refreshModelList()
+            self?.correctSelectionIfNeeded()
+        }
+    }
+
+    /// Goes on with what was coming down when Parola quit; one the person had paused stays where it is.
+    func resumeUnfinishedDownloads() {
+        for id in modelDownload.lane.unfinishedAtQuit {
+            if ModelCatalog.shippedVariant(id: id) != nil {
+                if !store.isInstalled(id) { downloadModel(id) }
+            } else if let model = LocalLanguageModel.model(id: id) {
+                localModels.download(model)
+            }
+        }
     }
 
     // MARK: - File transcription
@@ -3545,10 +3542,9 @@ final class AppModel {
         closeTranscript()
     }
 
-    /// Hands the phase back only while it still shows the run; a model download from Settings keeps its bar.
+    /// Hands the phase back only while it still shows the run.
     func leaveRunPhase() {
         switch phase {
-        case .downloadingModel where modelDownload.task != nil: break
         case .loadingModel, .downloadingModel, .transcribing, .fetchingLink: phase = transcript == nil ? .idle : .ready
         default: break
         }
@@ -3708,11 +3704,10 @@ final class AppModel {
         { [weak self] fraction in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                // Only the download's own phase is the bar's to paint; a take or a run owns it outright.
-                if case .downloadingModel = self.phase {
+                // A run that waits for this very model shows it; nothing else on the page is the bar's to paint.
+                if case .downloadingModel(modelName, _) = self.phase {
                     self.phase = .downloadingModel(name: modelName, progress: fraction)
                 }
-                self.modelDownload.progressed(modelName, to: fraction)
                 if fraction >= 1 { self.refreshModelList() }
             }
         }
@@ -6200,9 +6195,7 @@ final class AppModel {
         armTakeFileHeartbeat()
     }
 
-    /// A model download from Settings keeps the phase for its bar; the transcript page shows past it.
     func readyForLandedTake() {
-        if case .downloadingModel = phase, modelDownload.task != nil { return }
         phase = .ready
     }
 

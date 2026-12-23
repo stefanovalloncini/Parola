@@ -203,29 +203,22 @@ struct ModelRowDetailTests {
 
     @Test("a download in flight for this row shows its progress")
     func downloadingRowShowsProgress() {
-        let phase = AppModel.Phase.downloadingModel(name: turbo.id, progress: 0.4)
-        #expect(ModelPickerPopover.trailing(for: turbo, isInstalled: false, phase: phase) == .progress(0.4))
-    }
-
-    @Test("a download in flight for another row leaves this one on its install state")
-    func otherDownloadLeavesTheRowAlone() {
-        let phase = AppModel.Phase.downloadingModel(name: "openai_whisper-tiny", progress: 0.4)
-        #expect(ModelPickerPopover.trailing(for: turbo, isInstalled: false, phase: phase) == .download(ModelPickerPopover.sizeLabel(turbo)))
+        #expect(ModelPickerPopover.trailing(for: turbo, isInstalled: false, coming: 0.4) == .progress(0.4))
     }
 
     @Test("an installed model shows its size plainly")
     func installedRowShowsSize() {
-        #expect(ModelPickerPopover.trailing(for: turbo, isInstalled: true, phase: .idle) == .text(ModelPickerPopover.sizeLabel(turbo)))
+        #expect(ModelPickerPopover.trailing(for: turbo, isInstalled: true, coming: nil) == .text(ModelPickerPopover.sizeLabel(turbo)))
     }
 
     @Test("a model still to fetch shows its size as a download")
     func uninstalledRowShowsDownload() {
-        #expect(ModelPickerPopover.trailing(for: turbo, isInstalled: false, phase: .idle) == .download(ModelPickerPopover.sizeLabel(turbo)))
+        #expect(ModelPickerPopover.trailing(for: turbo, isInstalled: false, coming: nil) == .download(ModelPickerPopover.sizeLabel(turbo)))
     }
 
     @Test("a built-in engine reads as built in, not as a zero-byte download")
     func builtInRowHasNoSize() {
-        #expect(ModelPickerPopover.trailing(for: appleSpeech, isInstalled: true, phase: .idle) == .text("Built in"))
+        #expect(ModelPickerPopover.trailing(for: appleSpeech, isInstalled: true, coming: nil) == .text("Built in"))
     }
 
     @Test("an English-only model says so beside its name")

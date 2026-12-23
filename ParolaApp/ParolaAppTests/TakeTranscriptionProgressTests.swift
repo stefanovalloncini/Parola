@@ -433,8 +433,8 @@ extension TranscriberMockSuites {
             }
         }
 
-        @Test("a model download waits while a take transcribes, as it waits for a file's run")
-        func downloadsWaitForTheTakesRun() async throws {
+        @Test("a model download runs beside a take that transcribes, and neither touches the other")
+        func downloadRunsBesideTheTakesRun() async throws {
             let audio = try makeTakeWAV("take-download", seconds: 2)
             defer { try? FileManager.default.removeItem(at: audio) }
             try await withMocksCleared(.transcriber) {
@@ -446,12 +446,15 @@ extension TranscriberMockSuites {
                 #expect(transcribing)
                 #expect(model.phase == .idle)
 
-                #expect(model.downloadBlockedReason == "Wait for the current job to finish before downloading a model.")
+                model.modelDownloadOperation = { _, _ in }
+                #expect(model.downloadModel("openai_whisper-base"))
+                await model.modelDownload.settled("openai_whisper-base")
+                #expect(model.modelDownload.arrivedID == "openai_whisper-base")
+                #expect(ContentRoutes.stageTranscription(for: model) != nil)
 
                 await gate.open()
                 let landed = await waitUntil { model.takeTranscription == nil && self.isDone(model) }
                 #expect(landed)
-                #expect(model.downloadBlockedReason == nil)
             }
         }
 
