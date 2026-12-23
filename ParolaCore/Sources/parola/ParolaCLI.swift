@@ -18,6 +18,8 @@ struct ParolaCLI: AsyncParsableCommand {
         "bench": Bench.self,
         "library": Library.self,
         "ask": Ask.self,
+        "words": Words.self,
+        "snippets": Snippets.self,
         "diagnostics": Diagnostics.self,
         "mcp": MCP.self,
         "app": App.self,
