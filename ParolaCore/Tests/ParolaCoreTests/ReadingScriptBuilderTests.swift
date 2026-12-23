@@ -521,13 +521,6 @@ struct ReadingScriptBuilderTests {
         #expect(units.allSatisfy { $0.language == nil })
     }
 
-    @Test("summary paragraphs are the non-blank lines of the summary text")
-    func summaryParagraphRanges() {
-        let text = "Intro line\n\n  \n- item\r\nlast"
-        let ranges = ReadingScriptBuilder.summaryParagraphRanges(in: text)
-        #expect(ranges.map { substring(text, $0) } == ["Intro line", "- item", "last"])
-    }
-
     @Test("a summary with only chapters starts with the chapters")
     func summaryWithoutText() {
         let summary = Summary(text: "  ", chapters: [Chapter(id: "c1", title: "Intro", start: 0)])

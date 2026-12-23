@@ -119,20 +119,6 @@ struct StreamingModelCacheTests {
         #expect(probe.loads.value == 2)
     }
 
-    @Test("unloadAll evicts and the next borrow reloads")
-    func unloadAllEvictsAndReloads() async throws {
-        let probe = CacheProbe()
-        let cache = StreamingModelCache.probing(probe)
-        let store = Self.makeStore()
-
-        let first = try await cache.borrow(Self.tiny, store: store)
-        await cache.unloadAll()
-        let second = try await cache.borrow(Self.tiny, store: store)
-
-        #expect(first.shared.kit !== second.shared.kit)
-        #expect(probe.loads.value == 2)
-    }
-
     @Test("a failed load is not cached, the next borrow retries, and the failed borrow holds no lease")
     func failedLoadRetries() async throws {
         struct LoadFailure: Error {}
@@ -493,23 +479,6 @@ struct StreamingModelCacheTests {
         let resident = await cache.residentModelNames()
         #expect(resident == [Self.tiny])
         #expect(probe.unloads.value == 0)
-    }
-
-    @Test("unloadAll forgets an evict that was waiting for a lease")
-    func unloadAllClearsAWaitingEvict() async throws {
-        let probe = CacheProbe()
-        let cache = StreamingModelCache.probing(probe)
-        let store = Self.makeStore()
-
-        let old = try await cache.borrow(Self.tiny, store: store)
-        await cache.evictWhenReleased(Self.tiny)
-        await cache.unloadAll()
-        let fresh = try await cache.borrow(Self.tiny, store: store)
-        await old.release()
-        await fresh.release()
-
-        let resident = await cache.residentModelNames()
-        #expect(resident == [Self.tiny])
     }
 
     @Test("an evict during an unborrowed load drops it when it lands")

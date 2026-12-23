@@ -63,23 +63,4 @@ struct TrimPlanTests {
         #expect(plan.span(from: 5, to: 5) == 3..<3)
         #expect(plan.span(from: 3, to: 3) == nil)
     }
-
-    @Test("speech bounds pad the first and last words and leave out what is already speech")
-    func speechBounds() {
-        let transcript = Transcript(
-            segments: [
-                TranscriptSegment(id: 0, start: 1, end: 3, text: "   "),
-                TranscriptSegment(id: 1, start: 2.5, end: 5, text: "Ciao a tutti", words: [
-                    WordTiming(id: "1-0", word: "Ciao", start: 3, end: 3.4, probability: 1),
-                    WordTiming(id: "1-1", word: "a", start: 3.5, end: 3.6, probability: 1),
-                    WordTiming(id: "1-2", word: "tutti", start: 3.7, end: 4.2, probability: 1),
-                ]),
-                TranscriptSegment(id: 2, start: 6, end: 8, text: "Fine."),
-            ],
-            language: "it", modelName: "m"
-        )
-        #expect(TrimPlan.speechBounds(of: transcript, duration: 20) == [0..<2.5, 8.5..<20])
-        #expect(TrimPlan.speechBounds(of: transcript, duration: 8.2) == [0..<2.5])
-        #expect(TrimPlan.speechBounds(of: Transcript(segments: [], language: "it", modelName: "m"), duration: 20).isEmpty)
-    }
 }

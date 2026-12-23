@@ -9,8 +9,7 @@ public enum ReadingSource: Hashable, Sendable {
 }
 
 /// The element of an entry a reading unit was taken from, so a view can find what to highlight.
-/// Summary paragraphs are counted the way `ReadingScriptBuilder.summaryParagraphRanges(in:)` counts
-/// them; action items are the summary's, by position.
+/// Summary paragraphs are the non-blank lines of the summary text; action items are the summary's, by position.
 public enum ReadingAnchor: Hashable, Sendable {
     case segment(TranscriptSegment.ID)
     case translation(segmentID: TranscriptSegment.ID)

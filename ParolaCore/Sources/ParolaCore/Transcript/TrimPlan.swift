@@ -138,18 +138,4 @@ public struct TrimPlan: Sendable, Equatable {
         }
         return total
     }
-
-    /// The silence before the first word and after the last, less `padding` on each side; empty for a transcript with no words.
-    public static func speechBounds(of transcript: Transcript, duration: Double, padding: Double = 0.5) -> [Range<Double>] {
-        let spoken = transcript.segments.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        guard let first = spoken.first, let last = spoken.last else { return [] }
-        let firstStart = first.words?.first?.start ?? first.start
-        let lastEnd = last.words?.last?.end ?? last.end
-        var out: [Range<Double>] = []
-        let head = firstStart - padding
-        if head > 0 { out.append(0..<head) }
-        let tail = lastEnd + padding
-        if tail < duration { out.append(tail..<duration) }
-        return out
-    }
 }

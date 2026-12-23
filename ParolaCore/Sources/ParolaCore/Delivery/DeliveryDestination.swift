@@ -22,8 +22,6 @@ public enum DestinationKind: String, Codable, Sendable, CaseIterable, Identifiab
         case .appleNotes: return "Apple Notes"
         }
     }
-
-    public var isImplemented: Bool { true }
 }
 
 /// How a destination names the note it writes.

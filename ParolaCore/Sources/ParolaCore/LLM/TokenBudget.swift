@@ -66,11 +66,6 @@ public struct TokenBudget: Sendable, Hashable {
         }
     }
 
-    /// What instructions and input may take in one call on `choice`.
-    public static func tokens(for choice: LanguageModelProviderChoice) -> Int {
-        TokenBudget(for: choice).tokens
-    }
-
     /// Apple's on-device model: the window the OS reports (4,096 before macOS 27), a quarter kept for the answer.
     public static var onDevice: TokenBudget {
         let context = ReportedContextSize.onDevice.value(orElse: 4096)

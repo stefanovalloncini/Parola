@@ -25,10 +25,10 @@ struct TranscriptWindowsTests {
 
     @Test("each provider's budget comes from its own window")
     func budgetPerChoice() {
-        #expect(TokenBudget.tokens(for: .cloud(provider: .openAI, model: "gpt-4o-mini")) == 128_000 - 4096)
-        #expect(TokenBudget.tokens(for: .cloud(provider: .anthropic, model: "claude-haiku-4-5")) == 200_000 - 4096)
-        #expect(TokenBudget.tokens(for: .ollama(endpoint: URL(string: "http://127.0.0.1:11434")!, model: "llama3.2:3b")) == 8192 - 4096)
-        #expect(TokenBudget.tokens(for: .custom(baseURL: URL(string: "http://10.0.0.2:8080/v1")!, model: "m")) == 4096)
+        #expect(TokenBudget(for: .cloud(provider: .openAI, model: "gpt-4o-mini")).tokens == 128_000 - 4096)
+        #expect(TokenBudget(for: .cloud(provider: .anthropic, model: "claude-haiku-4-5")).tokens == 200_000 - 4096)
+        #expect(TokenBudget(for: .ollama(endpoint: URL(string: "http://127.0.0.1:11434")!, model: "llama3.2:3b")).tokens == 8192 - 4096)
+        #expect(TokenBudget(for: .custom(baseURL: URL(string: "http://10.0.0.2:8080/v1")!, model: "m")).tokens == 4096)
         let onDevice = TokenBudget(for: .onDevice)
         #expect(onDevice.contextTokens >= 4096)
         #expect(onDevice.tokens == onDevice.contextTokens - onDevice.contextTokens / 4)

@@ -129,7 +129,7 @@ struct AppModelTermPacksTests {
 
     @Test("a known bundled pack, when its resource is present, merges its rules")
     func bundledKnownMerges() throws {
-        let identifier = try #require(BundledTermPacks.identifiers.first)
+        let identifier = "tech-terms-en"
         try #require(BundledTermPacks.load(identifier) != nil, "bundled term pack resource unavailable in this host")
 
         let model = makeModel()

@@ -218,7 +218,6 @@ struct AnyDestinationCodableTests {
         #expect(DestinationKind.allCases.map(\.rawValue) == [
             "obsidianFolder", "obsidianREST", "webhook", "notion", "bear", "appleNotes",
         ])
-        #expect(DestinationKind.allCases.filter(\.isImplemented) == DestinationKind.allCases)
     }
 
     @Test("a title format resolves the title it names")

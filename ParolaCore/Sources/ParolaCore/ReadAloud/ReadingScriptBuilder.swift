@@ -79,11 +79,6 @@ public enum ReadingScriptBuilder {
         return units(of: script, language: language)
     }
 
-    /// The summary paragraphs `ReadingAnchor.summaryParagraph(_:)` counts: the non-blank lines of the summary text, as UTF-16 ranges.
-    public static func summaryParagraphRanges(in summaryText: String) -> [NSRange] {
-        paragraphs(in: summaryText).map { NSRange($0, in: summaryText) }
-    }
-
     /// The text with heading, list and inline markdown markers removed and links reduced to their text.
     public static func strippingMarkdown(_ text: String) -> String {
         text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
