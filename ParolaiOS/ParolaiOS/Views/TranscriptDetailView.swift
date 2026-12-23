@@ -647,6 +647,7 @@ private struct FindBar: View {
                 Text(counter)
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .fixedSize()
             }
             Button { find.retreat() } label: {
                 Image(systemName: "chevron.up").frame(width: 44, height: 44)
@@ -662,7 +663,9 @@ private struct FindBar: View {
                 query = ""
                 isPresented = false
             }
+            .fixedSize()
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, DS.Layout.screenMargin)
         .padding(.vertical, DS.Spacing.snug)
         .onAppear { focused = true }

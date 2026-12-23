@@ -68,6 +68,8 @@ struct PlayerBar: View {
                 }
             }
         }
+        // Any larger and the times run into the buttons.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, DS.Layout.screenMargin)
         .padding(.top, DS.Spacing.small)
         .padding(.bottom, DS.Spacing.snug)
