@@ -363,6 +363,7 @@ The changes you are most likely to notice:
 - VoiceOver can read and flip the switches in Settings and in the sheets.
 - Corrected texts in Italian, Spanish, French and German.
 - VoiceOver finds each side of a meeting on its own lane while recording.
+- Ask Library answers a greeting or a thank-you as one, with questions to ask, instead of searching the recordings for "hello".
 
 ## 1.0.0 — 2026-12-05
 

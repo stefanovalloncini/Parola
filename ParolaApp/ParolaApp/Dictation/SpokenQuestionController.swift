@@ -218,6 +218,7 @@ final class SpokenQuestionController {
     private func ending(of turnID: AskLibraryModel.Turn.ID, in ask: AskLibraryModel) -> Card.Ending? {
         guard let turn = ask.turns.first(where: { $0.id == turnID }) else { return nil }
         if let failure = turn.failure { return .failed(failure.message, canTryAgain: true) }
+        if let smallTalk = turn.smallTalk { return .answered(AskLibraryModel.words(for: smallTalk)) }
         guard let answer = turn.answer else { return nil }
         if answer.foundNothing, !turn.isAboutSelection {
             return .nothing(String(localized: "No recording holds the words of your question. Try other words."))

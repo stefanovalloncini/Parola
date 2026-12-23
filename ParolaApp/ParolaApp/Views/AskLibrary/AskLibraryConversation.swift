@@ -38,6 +38,7 @@ struct AskLibraryConversation: View {
             .onAppear { proxy.scrollTo(Self.end, anchor: .bottom) }
             .onChange(of: ask.arriving == nil) { _, ended in if ended { announceAnswer() } }
             .onChange(of: ask.turns.last?.id) { _, _ in
+                if ask.turns.last?.smallTalk != nil { announceAnswer() }
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.end, anchor: .bottom) }
             }
         }
@@ -47,7 +48,9 @@ struct AskLibraryConversation: View {
     /// An answer asked for from another app is said by the dictation pill.
     private func announceAnswer() {
         guard model.appIsActive(), let turn = ask.turns.last else { return }
-        if let answer = turn.answer {
+        if let smallTalk = turn.smallTalk {
+            announce(AskLibraryModel.words(for: smallTalk))
+        } else if let answer = turn.answer {
             announce(ChatMarkdown.spoken(ChatMarkdown.blocks(LibraryAnswer.withoutCitations(answer.text))))
         } else if let failure = turn.failure {
             announce(failure.message, priority: .high)
@@ -69,6 +72,7 @@ struct AskLibraryTurnView: View {
     let arriving: AskLibraryModel.Arriving?
     var scopeNote: String?
     var questionWidth: CGFloat = .infinity
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Layout.turnGap) {
@@ -84,7 +88,9 @@ struct AskLibraryTurnView: View {
                 ChatBubble(message: ChatMessage(id: turn.id, role: .user, text: turn.question), maxUserWidth: questionWidth)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            if let answer = turn.answer {
+            if let smallTalk = turn.smallTalk {
+                AskSmallTalkReply(ask: model.askLibrary, turn: turn, smallTalk: smallTalk)
+            } else if let answer = turn.answer {
                 if answer.foundNothing, !turn.isAboutSelection {
                     Text("No recording in this scope holds the words of your question. Try other words, or a wider scope.")
                         .font(DS.Font.body)
@@ -97,6 +103,31 @@ struct AskLibraryTurnView: View {
                 ChatTurnFailure(failure: failure)
             } else if let arriving {
                 ArrivingAnswer(arriving: arriving)
+            }
+        }
+    }
+}
+
+/// The reply to a message that asked nothing, with questions to ask instead while it is the last word.
+private struct AskSmallTalkReply: View {
+    let ask: AskLibraryModel
+    let turn: AskLibraryModel.Turn
+    let smallTalk: SmallTalk
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.small) {
+            Text(verbatim: AskLibraryModel.words(for: smallTalk))
+                .font(DS.Font.body)
+                .foregroundStyle(DS.Color.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .axLeaf("Label.SmallTalk")
+            if smallTalk != .thanks, ask.turns.last?.id == turn.id {
+                AskSuggestionRows(ask: ask) {}
+                    .padding(.horizontal, -DS.Spacing.small)
+                    .opacity(ask.draftIsTyped ? 0 : 1)
+                    .disabled(ask.draftIsTyped)
+                    .accessibilityHidden(true, isEnabled: ask.draftIsTyped)
+                    .rowStateAnimation(ask.draftIsTyped)
             }
         }
     }

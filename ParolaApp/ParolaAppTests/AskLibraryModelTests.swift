@@ -75,6 +75,24 @@ struct AskLibraryModelTests {
         #expect(!ask.isRunning)
     }
 
+    @Test("a greeting is answered without reading a recording or asking a model, and the question after it goes on as ever")
+    func greetingAsksNoModel() async throws {
+        let ask = AskLibraryModel()
+        ask.draft = "Hello"
+        ask.ask()
+        #expect(ask.turns.map(\.smallTalk) == [.greeting])
+        #expect(!ask.isRunning)
+        #expect(ask.draft.isEmpty)
+
+        let (feed, words) = Feed.makeStream()
+        let work = try #require(ask.start(question("What is the budget?"), in: session([feed]), scope: .all))
+        words.yield("Ten [1]")
+        words.finish()
+        await work.value
+        #expect(ask.turns.last?.answer?.text == "Ten [1]")
+        #expect(ask.turns.count == 2)
+    }
+
     @Test("an answer refused partway leaves no words, and its question goes back unless something else was typed")
     func refusedAnswerHandsTheQuestionBack() async throws {
         for typed in ["", "Something else"] {
