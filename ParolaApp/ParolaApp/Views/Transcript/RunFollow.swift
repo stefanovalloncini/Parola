@@ -13,9 +13,13 @@ struct RunFollow: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var follows = true
     @State private var isTurningBack = false
-    /// The heading outlives the run by the blink in which the page turns back.
+    /// The page keeps its room under the text for the blink in which it turns back.
     @State private var holdsRoom = false
+    /// The heading outlives the run while it says that the text is whole.
+    @State private var isDone = false
     @State private var headingIsCompact = false
+    /// The count of the open transcript's changes as the run began, which only a text that landed moves.
+    @State private var versionBefore = 0
     @State private var pageHeight: CGFloat = 0
     @State private var place = Place()
     /// The person's own hand moved the page; the app's scrolls and a window settling don't count.
@@ -57,13 +61,19 @@ struct RunFollow: ViewModifier {
     /// The share of the page left free under the newest line each time it moves up; what was read last stays in sight above it.
     private static let room: CGFloat = 0.35
 
+    /// Long enough to be seen by someone who looks up when the page changes.
+    private static let doneShows: Duration = .seconds(4)
+
     /// This close to the end still counts as reading along.
     private static let reach: CGFloat = 60
 
     func body(content: Content) -> some View {
         content
             .onScrollPhaseChange { _, new, context in
-                if new == .interacting || new == .tracking { wasDragged = true }
+                if new == .interacting || new == .tracking {
+                    wasDragged = true
+                    letGoOfHeading()
+                }
                 guard host.isRunning, new == .idle else { return }
                 place.movesUntil = nil
                 if wasDragged {
@@ -82,8 +92,13 @@ struct RunFollow: ViewModifier {
                 keepUp()
             }
             .onChange(of: host.isRunning, initial: true) { was, running in
-                if !running, was, model.runRowName == nil, follows, !wasDragged, !place.now.isAtTop {
-                    turnBack()
+                if running {
+                    versionBefore = model.transcriptVersion
+                    isDone = false
+                } else if was, model.runRowName == nil {
+                    // A run that was cancelled or failed over an open transcript leaves that one's text as it was.
+                    isDone = model.transcriptVersion != versionBefore && model.retranscribeRequest == nil
+                    if follows, !wasDragged, !place.now.isAtTop { turnBack() }
                 }
                 follows = true
                 wasDragged = false
@@ -91,16 +106,24 @@ struct RunFollow: ViewModifier {
                 place.hasArrived = host.transcript?.segments.isEmpty ?? true
                 placeHeading()
             }
+            .task(id: isDone) {
+                guard isDone else { return }
+                try? await Task.sleep(for: Self.doneShows)
+                if !Task.isCancelled { letGoOfHeading() }
+            }
             .opacity(isTurningBack ? 0 : 1)
             .overlay(alignment: .top) {
-                if host.isRunning || holdsRoom {
-                    RunHeading(isCompact: headingIsCompact)
+                if host.isRunning || holdsRoom || isDone {
+                    RunHeading(isCompact: headingIsCompact, isDone: isDone)
                         .frame(maxWidth: width)
                         .padding(.horizontal, inset)
                         .frame(maxWidth: .infinity)
                         .compositingGroup()
                         .background(alignment: .top) { fullHeading }
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: headingIsCompact)
+                        // The finished page's own name is under it: a click brings it out.
+                        .onTapGesture { letGoOfHeading() }
+                        .accessibilityHidden(true, isEnabled: !host.isRunning)
                         .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
             }
@@ -139,6 +162,11 @@ struct RunFollow: ViewModifier {
     private func placeHeading() {
         let isCompact = place.now.moved > place.giveWay
         if headingIsCompact != isCompact { headingIsCompact = isCompact }
+    }
+
+    private func letGoOfHeading() {
+        guard isDone else { return }
+        withAnimation(.easeOut(duration: 0.25)) { isDone = false }
     }
 
     private func keepUp() {

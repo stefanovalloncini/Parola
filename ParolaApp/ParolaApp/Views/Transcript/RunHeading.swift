@@ -6,6 +6,8 @@ import ParolaCore
 struct RunHeading: View {
     /// The text has moved under it: the name takes one small row and leaves the page to the text.
     var isCompact = false
+    /// The text is whole, and for a moment the line says so.
+    var isDone = false
 
     /// What it takes of the page once it gives way: one row of name, its line, and the gap.
     static let compactHeight = DS.Spacing.regular + 18 + DS.Spacing.tight + 15 + DS.Layout.transcriptTitleGap
@@ -20,7 +22,13 @@ struct RunHeading: View {
     var body: some View {
         let name = Self.name(of: model)
         RunHeadingShape(name: name.isEmpty ? lastName : name, isCompact: isCompact) {
-            if model.runIsOnScreen { RunStatusLine() } else { Text(verbatim: " ") }
+            if model.runIsOnScreen {
+                RunStatusLine()
+            } else if isDone {
+                RunDoneLine(seconds: model.transcript?.transcriptionSeconds)
+            } else {
+                Text(verbatim: " ")
+            }
         }
         .background(alignment: .top) { ground }
         .onChange(of: name, initial: true) { _, name in
@@ -31,11 +39,14 @@ struct RunHeading: View {
     }
 
     /// The page's own colour behind the heading and up under the toolbar, thinning out in the gap over the first line, under the progress.
+    /// At the top of a finished page it covers the whole gap, where a line about the previous transcript may already stand.
     private var ground: some View {
         VStack(spacing: 0) {
             DS.Palette.page
-            LinearGradient(colors: [DS.Palette.page, DS.Palette.page.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: DS.Layout.transcriptTitleGap - RunProgressLine.drop - RunProgressLine.height + (isCompact ? Self.softEdge - DS.Spacing.tight : 0))
+            if !isDone || isCompact {
+                LinearGradient(colors: [DS.Palette.page, DS.Palette.page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: DS.Layout.transcriptTitleGap - RunProgressLine.drop - RunProgressLine.height + (isCompact ? Self.softEdge - DS.Spacing.tight : 0))
+            }
         }
         .padding(.bottom, isCompact ? -Self.softEdge : 0)
         .padding(.horizontal, -DS.Spacing.large)
@@ -109,6 +120,30 @@ private struct RunProgressLine: View {
     var body: some View {
         DSProgressBar(value: fraction, height: Self.height, fillsOnLayer: true)
             .offset(y: Self.drop + Self.height)
+    }
+}
+
+/// For a moment after the last word, where the line of a finished transcript will stand.
+private struct RunDoneLine: View {
+    let seconds: Double?
+
+    /// Less than a second would read as 0:00.
+    private var words: String {
+        guard let seconds, seconds >= 1 else { return String(localized: "Transcription finished.") }
+        return String(localized: "Done in \(ETACalculator.format(seconds))")
+    }
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.tight) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(DS.Color.successText)
+            Text(verbatim: words)
+                .foregroundStyle(DS.Color.primaryText)
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { RunProgressLine(fraction: 1) }
     }
 }
 
