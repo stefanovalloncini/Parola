@@ -31,7 +31,7 @@ struct ReadAloudVoiceSheet: View {
             content: { contentBody },
             footer: { footerBody }
         )
-        .sheetSize(width: 560, minHeight: mode == .noVoice ? 120 : 260, maxHeight: 680)
+        .sheetSize(width: 640, minHeight: mode == .noVoice ? 120 : 260, maxHeight: 680)
         .footerHasCancel()
         .axBranch("VoiceSheet")
         .voiceAcknowledgementSheet()
