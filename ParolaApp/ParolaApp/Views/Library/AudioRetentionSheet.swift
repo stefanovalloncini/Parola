@@ -28,7 +28,7 @@ struct AudioRetentionSheet: View {
 
     nonisolated static func summary(of ask: AudioRetentionAsk, bundle: Bundle = .main) -> String {
         guard !ask.recordings.isEmpty else {
-            return String(localized: "Nothing goes now. Once a recording or file was added \(ask.days) days ago, its audio is deleted and can't be brought back. Its transcript stays.", bundle: bundle)
+            return String(localized: "Nothing goes now. Audio deleted later can't be brought back. The transcripts stay.", bundle: bundle)
         }
         return String(localized: "This frees \(AppFormat.byteSize(ask.bytes)) of disk space.", bundle: bundle) + " "
             + String(localized: "The audio files are deleted from your library, with their videos if they have any, and can't be brought back. The transcripts stay, but they can't be played or transcribed again.", bundle: bundle)
@@ -55,10 +55,14 @@ struct AudioRetentionSheet: View {
             if let reason = Self.reason(of: ask) { note(Text(verbatim: reason), leaf: "Text.WhyItAsks") }
             if !ask.recordings.isEmpty {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: DS.Spacing.small) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(ask.recordings) { recording in
-                            if recording.id != ask.recordings.first?.id { Divider() }
-                            row(recording)
+                            // Every row as tall as the next, line included, or a short list measures too low and its last row is cut.
+                            VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                                Divider().opacity(recording.id == ask.recordings.first?.id ? 0 : 1)
+                                row(recording)
+                            }
+                            .padding(.bottom, DS.Spacing.small)
                         }
                     }
                 }

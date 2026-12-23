@@ -2245,31 +2245,31 @@
         }
       }
     },
-    "Nothing goes now. Once a recording or file was added %lld days ago, its audio is deleted and can't be brought back. Its transcript stays.": {
+    "Nothing goes now. Audio deleted later can't be brought back. The transcripts stay.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jetzt wird nichts gelöscht. Sobald eine Aufnahme oder Datei vor %lld Tagen hinzugefügt wurde, wird ihr Audio gelöscht und lässt sich nicht wiederherstellen. Ihr Transkript bleibt."
+            "value": "Jetzt wird nichts gelöscht. Später gelöschtes Audio lässt sich nicht wiederherstellen. Die Transkripte bleiben."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ahora no se elimina nada. Cuando hayan pasado %lld días desde que se añadió una grabación o un archivo, su audio se elimina y no se puede recuperar. Su transcripción se queda."
+            "value": "Ahora no se elimina nada. El audio que se elimine más adelante no se podrá recuperar. Las transcripciones se quedan."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien n'est supprimé maintenant. Une fois passés %lld jours depuis l'ajout d'un enregistrement ou d'un fichier, son audio est supprimé et ne peut pas être récupéré. Sa transcription reste."
+            "value": "Rien n'est supprimé maintenant. L'audio supprimé plus tard ne pourra pas être récupéré. Les transcriptions restent."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per ora non si elimina nulla. Quando sono passati %lld giorni da quando una registrazione o un file è stato aggiunto, il suo audio viene eliminato e non si può recuperare. La trascrizione resta."
+            "value": "Per ora non si elimina nulla. L'audio eliminato in seguito non si potrà recuperare. Le trascrizioni restano."
           }
         }
       }
