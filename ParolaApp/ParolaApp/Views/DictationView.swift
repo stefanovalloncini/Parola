@@ -34,7 +34,8 @@ struct DictationView: View {
             onCopyOriginal: phase == .edited ? { controller.copyEditOriginal() } : nil,
             onUndo: { controller.undoLearned() },
             onDownloadAgain: downloadAgain,
-            onShowMenu: onShowMenu
+            onShowMenu: onShowMenu,
+            onOutcomeHeight: { controller.outcomeLaidOut(height: $0) }
         )
         .padding(DS.Spacing.tight)
         .floatingFace(anchor: growthEdge)

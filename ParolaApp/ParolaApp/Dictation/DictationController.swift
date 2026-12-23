@@ -1139,6 +1139,17 @@ final class DictationController {
         }
     }
 
+    @ObservationIgnored private var outcomeHeight: CGFloat = 0
+
+    /// The panel follows an outcome that needs more room than the card has.
+    func outcomeLaidOut(height: CGFloat) {
+        guard height != outcomeHeight else { return }
+        outcomeHeight = height
+        guard height > 0 else { return }
+        // Not from inside the layout that measured it.
+        Task { [weak self] in self?.placeHUD(animate: true) }
+    }
+
     private func placeHUD(animate: Bool = false) {
         guard let panel = hud else { return }
         hudPositioner?.place(panel, hudContext(), animate: animate)
@@ -1172,7 +1183,8 @@ final class DictationController {
                     leftArea: $0.auxiliaryTopLeftArea,
                     rightArea: $0.auxiliaryTopRightArea
                 )
-            }
+            },
+            outcomeHeight: outcomeHeight
         )
     }
 
