@@ -26,6 +26,10 @@ The changes you are most likely to notice:
 - Apply Prompt to Selection, in the dictation menu, runs a saved prompt on the selected text in any app.
 - Snippets go in exactly as you wrote them, also when a clean-up style is on. The clean-up could rewrite a signature or an address before. A snippet's text no longer sets off another snippet.
 - A snippet can have several lines, and an Insert menu adds what is filled in as you dictate: the date, the clipboard, your name and more.
+- Transcribe With, in a dictation's menu in History, runs its audio again on another installed model that speaks its language.
+- A clean-up that runs on this Mac, with Apple Intelligence, Qwen3.5 4B or Ollama, gets its model ready while you speak, so the text arrives sooner. A model that doesn't fit in memory beside the speech model waits until you stop.
+- The dictation overlay, the notch pill and the dot follow the window you work in to another display. A place you dragged one to is kept on each display.
+- When the dictation model doesn't speak your language, Settings ▸ Dictation offers up to two that do, installed ones first.
 
 ### Transcripts and dictation
 - Corrections and Find & Replace are one list now, in Settings ▸ Words. Each entry applies to dictation, to transcripts or to both, shows how many times it changed text, and can be starred so the speech model hears it first. Existing corrections and rules move over on their own.
@@ -204,6 +208,10 @@ The changes you are most likely to notice:
 - Cohere and Parakeet in the `parola` command and the MCP server, and the online transcription services, hear both channels of a stereo file. Before, only the left one was transcribed, so a person recorded on the right was missing.
 - Detect speakers and splitting a line no longer put spaces between the words of a Japanese or Chinese line.
 - Merging two Japanese or Chinese lines no longer puts a space between them.
+- Chinese and Japanese text no longer gets a space where two lines meet: in dictations, captions, Copy Transcript, exports and merged translations. Search shows the words around a match in such a text.
+- The dictation pill no longer draws "Listening" and its Stop button twice while it grows for the first words or a note.
+- When Parola can't use the dictation key, the pill that says why is large enough for its text.
+- With Fn alone as the dictation key, Fn pressed with a media key no longer starts a dictation.
 - Summary chapters made with Apple Intelligence land at the right times.
 - Naming a speaker as a new person no longer gives the name to a speaker of another transcript, or of a transcript run again, opened while the person was being added.
 - Rename Speakers, Transcribe Again and the other sheets and questions about a transcript no longer act on another one opened meanwhile, and a line or a title you were still editing is saved to its own transcript.
