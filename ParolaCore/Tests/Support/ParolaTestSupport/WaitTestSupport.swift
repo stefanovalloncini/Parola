@@ -3,7 +3,7 @@ import Testing
 import os
 
 /// State a test awaits instead of polling. A wait gives up on cancellation or at `timeout` and records an issue, so it never hangs the run.
-final class Awaitable<Value: Sendable>: Sendable {
+public final class Awaitable<Value: Sendable>: Sendable {
     private enum Outcome: Sendable {
         case met, timedOut, cancelled
     }
@@ -22,13 +22,13 @@ final class Awaitable<Value: Sendable>: Sendable {
 
     private let state: OSAllocatedUnfairLock<State>
 
-    init(_ value: Value) {
+    public init(_ value: Value) {
         state = OSAllocatedUnfairLock(initialState: State(value: value))
     }
 
-    var value: Value { state.withLock { $0.value } }
+    public var value: Value { state.withLock { $0.value } }
 
-    func update(_ change: @Sendable (inout Value) -> Void) {
+    public func update(_ change: @Sendable (inout Value) -> Void) {
         let ready = state.withLock { state -> [CheckedContinuation<Outcome, Never>] in
             change(&state.value)
             let value = state.value
@@ -44,7 +44,7 @@ final class Awaitable<Value: Sendable>: Sendable {
     }
 
     @discardableResult
-    func wait(
+    public func wait(
         until isMet: @escaping @Sendable (Value) -> Bool,
         _ description: String,
         timeout: Duration = .seconds(120),
@@ -94,17 +94,17 @@ final class Awaitable<Value: Sendable>: Sendable {
     }
 }
 
-typealias TestSignal = Awaitable<Bool>
+public typealias TestSignal = Awaitable<Bool>
 
 extension Awaitable where Value == Bool {
-    convenience init() { self.init(false) }
+    public convenience init() { self.init(false) }
 
-    var fired: Bool { value }
+    public var fired: Bool { value }
 
-    func fire() { update { $0 = true } }
+    public func fire() { update { $0 = true } }
 
     @discardableResult
-    func wait(
+    public func wait(
         _ description: String,
         timeout: Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
@@ -114,10 +114,10 @@ extension Awaitable where Value == Bool {
 }
 
 extension Awaitable where Value == Int {
-    func increment() { update { $0 += 1 } }
+    public func increment() { update { $0 += 1 } }
 
     @discardableResult
-    func wait(
+    public func wait(
         atLeast count: Int,
         _ description: String,
         timeout: Duration = .seconds(120),
@@ -128,11 +128,11 @@ extension Awaitable where Value == Int {
 }
 
 /// Work a test starts now and collects later: work that never finishes records an issue and is cancelled and left behind.
-final class GuardedTask<Success: Sendable>: Sendable {
+public final class GuardedTask<Success: Sendable>: Sendable {
     private let outcome: Awaitable<Result<Success, any Error>?>
     private let task: Task<Void, Never>
 
-    init(_ operation: @escaping @Sendable () async throws -> Success) {
+    public init(_ operation: @escaping @Sendable () async throws -> Success) {
         let outcome = Awaitable<Result<Success, any Error>?>(nil)
         self.outcome = outcome
         task = Task {
@@ -146,12 +146,12 @@ final class GuardedTask<Success: Sendable>: Sendable {
         }
     }
 
-    var isFinished: Bool { outcome.value != nil }
+    public var isFinished: Bool { outcome.value != nil }
 
-    func cancel() { task.cancel() }
+    public func cancel() { task.cancel() }
 
     /// nil when the work did not finish in time; its error when it threw.
-    func value(
+    public func value(
         _ description: String,
         timeout: Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
@@ -167,16 +167,16 @@ final class GuardedTask<Success: Sendable>: Sendable {
 }
 
 // @unchecked is safe: currentInstant, sleepers and cancelledIDs are only touched under `lock`; `parked` locks itself.
-final class TestClock: Clock, @unchecked Sendable {
-    struct Instant: InstantProtocol, Hashable {
-        var offset: Swift.Duration
+public final class TestClock: Clock, @unchecked Sendable {
+    public struct Instant: InstantProtocol, Hashable {
+        public var offset: Swift.Duration
 
-        func advanced(by duration: Swift.Duration) -> Instant { Instant(offset: offset + duration) }
-        func duration(to other: Instant) -> Swift.Duration { other.offset - offset }
-        static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
+        public func advanced(by duration: Swift.Duration) -> Instant { Instant(offset: offset + duration) }
+        public func duration(to other: Instant) -> Swift.Duration { other.offset - offset }
+        public static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
     }
 
-    typealias Duration = Swift.Duration
+    public typealias Duration = Swift.Duration
 
     private struct Sleeper {
         let id: UUID
@@ -195,15 +195,17 @@ final class TestClock: Clock, @unchecked Sendable {
     private var cancelledIDs: Set<UUID> = []
     private let parked = Awaitable(0)
 
-    var now: Instant {
+    public init() {}
+
+    public var now: Instant {
         lock.lock()
         defer { lock.unlock() }
         return currentInstant
     }
 
-    var minimumResolution: Swift.Duration { .zero }
+    public var minimumResolution: Swift.Duration { .zero }
 
-    var sleeperCount: Int {
+    public var sleeperCount: Int {
         lock.lock()
         defer { lock.unlock() }
         return sleepers.count
@@ -211,7 +213,7 @@ final class TestClock: Clock, @unchecked Sendable {
 
     /// Returns once `count` sleepers are parked, so an `advance` after it is sure to reach them.
     @discardableResult
-    func waitForSleeper(
+    public func waitForSleeper(
         count: Int = 1,
         timeout: Swift.Duration = .seconds(120),
         sourceLocation: SourceLocation = #_sourceLocation
@@ -221,7 +223,17 @@ final class TestClock: Clock, @unchecked Sendable {
         )
     }
 
-    func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws {
+    /// Returns once nothing is parked, so a test can tell a sleep was cancelled rather than left to run out.
+    @discardableResult
+    public func waitForNoSleepers(
+        _ description: String,
+        timeout: Swift.Duration = .seconds(120),
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async -> Bool {
+        await parked.wait(until: { $0 == 0 }, description, timeout: timeout, sourceLocation: sourceLocation)
+    }
+
+    public func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws {
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
@@ -252,7 +264,7 @@ final class TestClock: Clock, @unchecked Sendable {
         }
     }
 
-    func advance(by duration: Swift.Duration) {
+    public func advance(by duration: Swift.Duration) {
         lock.lock()
         currentInstant = currentInstant.advanced(by: duration)
         let now = currentInstant

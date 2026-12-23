@@ -1,5 +1,6 @@
 import ArgmaxCore
 import Clocks
+import class ParolaTestSupport.TestClock
 import Foundation
 import os
 import Testing
