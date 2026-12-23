@@ -43,7 +43,7 @@ struct SnippetsPane: View {
                     RuleListToolbar(query: $query, placeholder: "Search snippets…", leafPrefix: "Snippets")
                 }
             } footer: {
-                Text("Say the trigger while you dictate and its text goes in, exactly as written here.")
+                Text("Say the words on the left while you dictate, and the text on the right goes in as it is written here.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -113,13 +113,13 @@ private struct SnippetRow: View {
                 .labelsHidden()
                 .disabled(!canEnable)
                 .axLeaf("Snippets.Toggle.SnippetEnabled")
-            TextField("trigger phrase", text: $snippet.trigger, prompt: Text("trigger phrase"))
+            TextField("what you say", text: $snippet.trigger, prompt: Text("what you say"))
                 .labelsHidden()
                 .ruleRowField(isEmpty: snippet.trigger.isEmpty)
                 .frame(maxWidth: 200)
                 .axLeaf("Snippets.TextField.Trigger")
             Text("→").foregroundStyle(DS.Color.secondaryText)
-            TextField("replacement", text: $snippet.replacement, prompt: Text("replacement"), axis: .vertical)
+            TextField("what Parola writes", text: $snippet.replacement, prompt: Text("what Parola writes"), axis: .vertical)
                 .labelsHidden()
                 .lineLimit(isEditing ? 1...8 : 1...1)
                 .focused($isEditing)
