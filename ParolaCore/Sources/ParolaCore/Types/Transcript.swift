@@ -110,7 +110,7 @@ public struct Transcript: Codable, Hashable, Sendable {
     /// transcript was saved before it was recorded.
     public var speakerModelName: String?
 
-    /// Damaged audio the run read past as silence; nil when every part of the file decoded.
+    /// Audio the run could not decode, damaged in the file or lost by the engine; nil when every part of it was decoded.
     public var skippedAudio: SkippedAudio?
 
     /// Set on a merged conversation when any of its tracks was read past as silence or had its language guessed, which the fields above keep only for one track at most,

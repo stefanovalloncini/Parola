@@ -214,13 +214,14 @@ actor WhisperKitTranscriber: Transcriber {
         let windows = probedPin.map { _ in WindowLanguages() }
         // WhisperKit predates Sendable; its own async calls already run this kit off the actor.
         nonisolated(unsafe) let decoder = kit
+        let lost = LostAudio()
         let decoded = await LanguageHearingKit.$windows.withValue(windows) {
             await StreamingTranscriptionSession.withLiveComputePolicy {
                 await CallYield.shared.during {
                     await WhisperChunks.transcribe(
                         samples, options: decodeOptions, kit: decoder,
                         signOffs: Self.stageProgress(.checkingSignOffs, of: samples, handlers: handlers) { discovery.withLock { $0.checkingSignOffs = true } },
-                        tracking: tracking
+                        tracking: tracking, lost: lost
                     )
                 }
             }
@@ -263,7 +264,12 @@ actor WhisperKitTranscriber: Transcriber {
             let redecoded = await StreamingTranscriptionSession.withLiveComputePolicy {
                 await decoder.transcribe(audioArrays: [window], decodeOptions: greedy, callback: nil)
             }
-            return (redecoded.first ?? nil)?.flatMap(\.segments) ?? []
+            guard let heard = redecoded.first ?? nil else {
+                try Task.checkCancellation()
+                lost.add(seconds: Double(window.count) / Double(WhisperKit.sampleRate))
+                throw ParolaError.transcriptionFailed(FixedFailureText.noResults)
+            }
+            return heard.flatMap(\.segments)
         }
         try Task.checkCancellation()
         let detectedLanguage = outcomes.last?.language ?? options.language ?? "auto"
@@ -279,7 +285,8 @@ actor WhisperKitTranscriber: Transcriber {
                 probed: probed,
                 ranAs: detectedLanguage,
                 canDetect: kit.textDecoder.isModelMultilingual
-            )
+            ),
+            skippedAudio: lost.skipped
         )
     }
 
