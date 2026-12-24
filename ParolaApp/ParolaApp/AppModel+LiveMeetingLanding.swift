@@ -128,20 +128,20 @@ extension AppModel {
         let entry = loaded.entry
         guard entry.holdsLiveText, entry.deletedAt == nil else { return endRecovery(recovery) }
         let untouched = (try? await library.untouchedLiveText(of: entry.id)) ?? nil
-        let model = [checkpoint.modelName, settings.selectedModel].first(where: isModelInstalled)
+        let asked = checkpoint.options ?? makeOptions(
+            task: settings.translate ? .translate : .transcribe, model: checkpoint.modelName, language: checkpoint.language,
+            source: entry.manifest.source
+        )
+        let options = livePassOptions(asked, spoken: loaded.document.transcript.language)
         let pass = LivePass(
-            entryID: entry.id,
-            options: makeOptions(
-                task: settings.translate ? .translate : .transcribe, model: model ?? checkpoint.modelName,
-                language: checkpoint.language, source: entry.manifest.source
-            ),
+            entryID: entry.id, options: options ?? asked,
             snapshot: untouched ?? EntryEdits(loaded.document), live: loaded.document.transcript, source: entry.manifest.source,
             category: entry.category, title: LibraryEntryDisplay.title(for: entry), takeID: nil,
             audioDuration: loaded.document.transcript.durationSeconds, naming: checkpoint.liveNaming ?? LiveSpeakerNaming(),
             recovery: recovery
         )
         let launches = (checkpoint.launches ?? 0) + 1
-        guard untouched != nil, model != nil, loaded.document.audioURL != nil, launches <= Self.livePassLaunchLimit else {
+        guard untouched != nil, options != nil, loaded.document.audioURL != nil, launches <= Self.livePassLaunchLimit else {
             finishLiveLanding(of: pass, entry: entry, using: pass.live)
             return
         }
@@ -152,6 +152,22 @@ extension AppModel {
         livePassQueue.append(pass)
         livePassStates[entry.id] = .waiting
         pumpLivePasses()
+    }
+
+    /// The run as the take's Stop set it up. With its model gone, the selected one steps in where it takes the language; nil when it doesn't, or isn't here either.
+    private func livePassOptions(_ asked: TranscriptionOptions, spoken: String) -> TranscriptionOptions? {
+        if let model = asked.model, isModelInstalled(model) { return asked }
+        let standIn = settings.selectedModel
+        let caps = ModelCatalog.staticCapabilities(forID: standIn) ?? .whisperKitDefaults
+        let languages = LanguageChoices.scope(
+            caps.supportedLanguages, engine: LanguageChoices.engine(of: standIn), appleSpeech: appleSpeechLanguageCodes
+        )
+        guard isModelInstalled(standIn), languages.allows(asked.language ?? spoken) else { return nil }
+        var options = asked
+        options.model = standIn
+        if !caps.supportsTranslate { options.task = .transcribe }
+        options.diarize = asked.diarize && caps.supportsDiarization
+        return options
     }
 
     /// The landing steps and the Stop Recording intent's answer, on the transcript the entry ends up with.
