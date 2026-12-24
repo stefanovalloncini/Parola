@@ -56,4 +56,4 @@ if grep -q '@[A-Z0-9]*@' "$OUT"; then
 fi
 
 echo "✓ Wrote $OUT (version $VERSION, sha256 $SHA)"
-echo "  Next: brew audit --cask --new ./$OUT, then see RELEASING.md."
+echo "  Next: put it in the Homebrew tap (RELEASING.md, Homebrew cask)."

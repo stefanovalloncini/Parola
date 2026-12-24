@@ -14,21 +14,12 @@ cask "parola" do
 
   auto_updates true
   depends_on arch: :arm64
-  depends_on macos: ">= :tahoe"
+  depends_on macos: :tahoe
 
   app "Parola.app"
   # Wrappers, not links to the helpers: a linked helper keeps a compiled-model cache of its own.
-  binary "#{staged_path}/parola.wrapper.sh", target: "parola"
-  binary "#{staged_path}/parola-mcp.wrapper.sh", target: "parola-mcp"
-
-  preflight do
-    ["parola", "parola-mcp"].each do |tool|
-      File.write "#{staged_path}/#{tool}.wrapper.sh", <<~SH
-        #!/bin/sh
-        exec '#{appdir}/Parola.app/Contents/Helpers/#{tool}' "$@"
-      SH
-    end
-  end
+  command_wrapper "parola", executable: "#{appdir}/Parola.app/Contents/Helpers/parola"
+  command_wrapper "parola-mcp", executable: "#{appdir}/Parola.app/Contents/Helpers/parola-mcp"
 
   zap trash: [
     "~/Library/Application Support/Parola/benchmarks",
