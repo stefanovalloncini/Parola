@@ -63,6 +63,7 @@ The changes you are most likely to notice:
 - Hide personal data from online services, in Settings ▸ AI ▸ AI Services: the service gets placeholders, and the answer has the real words back on your Mac. The audio of a file transcribed online still goes out as it is.
 - A summary by Apple Intelligence is written in the recording's language. In Italian, Spanish, French and German it often came out in English.
 - A summary by Apple Intelligence no longer hangs for minutes when the answer loses its way, which also kept other apps waiting for it.
+- A new title for a short recording stays in the recording's language. In Italian, some came with a line in English.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.

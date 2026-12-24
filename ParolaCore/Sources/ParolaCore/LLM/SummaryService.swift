@@ -571,7 +571,8 @@ public actor SummaryService {
         for raw in items {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
-            let key = trimmed.lowercased()
+            let words = trimmed.lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }
+            let key = words.isEmpty ? trimmed : words
             guard !seen.contains(key) else { continue }
             seen.insert(key)
             out.append(trimmed)

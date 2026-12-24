@@ -109,20 +109,21 @@ public enum CardMetadataService {
         guard text.count >= minimumCharacters else { throw Failure.tooShort }
         let excerpt = Self.excerpt(of: text)
         let avoiding = freshWording ? previousTitle : nil
+        let language = writtenLanguage(of: excerpt, heard: transcript.language)
         if let makeModel {
-            let model = try await makeModel(textInstructions(prompts, avoiding: avoiding))
+            let model = try await makeModel(textInstructions(prompts, language: language, avoiding: avoiding))
             return parse(try await model.respond(to: excerpt))
         }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, iOS 26.0, visionOS 26.0, *),
            !(await LanguageModelFactory.onDeviceIsMocked()) {
             return try await answer(
-                structured: { try await generateStructured(excerpt: excerpt, prompts: prompts, freshWording: freshWording, avoiding: avoiding) },
-                asJSON: { try await respondAsJSON(excerpt: excerpt, prompts: prompts, freshWording: freshWording, avoiding: avoiding) }
+                structured: { try await generateStructured(excerpt: excerpt, prompts: prompts, language: language, freshWording: freshWording, avoiding: avoiding) },
+                asJSON: { try await respondAsJSON(excerpt: excerpt, prompts: prompts, language: language, freshWording: freshWording, avoiding: avoiding) }
             )
         }
         #endif
-        let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts, avoiding: avoiding))
+        let model = try await LanguageModelFactory.makeOnDevice(instructions: textInstructions(prompts, language: language, avoiding: avoiding))
         return parse(try await model.respond(to: excerpt))
     }
 
@@ -198,14 +199,24 @@ public enum CardMetadataService {
         }
     }
 
-    static func textInstructions(_ prompts: CardMetadataPrompts, avoiding previousTitle: String? = nil) -> String {
-        let instructions = "Reply with exactly two lines in the language of the transcript. Line 1: \(titleAsk(prompts)). Line 2: \(summaryAsk(prompts)). No quotes, no labels, no preamble."
-        return instructions + avoidingSentence(previousTitle)
+    /// The language to name in the instructions: the one the words are in, when the transcript says the same.
+    static func writtenLanguage(of text: String, heard language: String) -> String? {
+        guard let code = TextLanguageGuess.dominantLanguage(of: text), language.lowercased().hasPrefix(code) else { return nil }
+        return code
     }
 
-    static func jsonInstructions(_ prompts: CardMetadataPrompts, avoiding previousTitle: String? = nil) -> String {
+    private static func languageSentence(_ code: String?) -> String {
+        code.map { " Write both in \(TranscriptLanguageName.english($0))." } ?? ""
+    }
+
+    static func textInstructions(_ prompts: CardMetadataPrompts, language: String? = nil, avoiding previousTitle: String? = nil) -> String {
+        let instructions = "Reply with exactly two lines in the language of the transcript. Line 1: \(titleAsk(prompts)). Line 2: \(summaryAsk(prompts)). No quotes, no labels, no preamble."
+        return instructions + languageSentence(language) + avoidingSentence(previousTitle)
+    }
+
+    static func jsonInstructions(_ prompts: CardMetadataPrompts, language: String? = nil, avoiding previousTitle: String? = nil) -> String {
         let instructions = #"Reply with only a JSON object with two string keys, in the language of the transcript: "title", \#(titleAsk(prompts)); "summary", \#(summaryAsk(prompts)). No other text."#
-        return instructions + avoidingSentence(previousTitle)
+        return instructions + languageSentence(language) + avoidingSentence(previousTitle)
     }
 
     private static func titleAsk(_ prompts: CardMetadataPrompts) -> String {
@@ -226,11 +237,12 @@ public enum CardMetadataService {
     private static func generateStructured(
         excerpt: String,
         prompts: CardMetadataPrompts,
+        language: String?,
         freshWording: Bool,
         avoiding previousTitle: String?
     ) async throws -> CardMetadata {
         try LanguageModelFactory.requireOnDevice()
-        let session = LanguageModelSession(instructions: textInstructions(prompts, avoiding: previousTitle))
+        let session = LanguageModelSession(instructions: textInstructions(prompts, language: language, avoiding: previousTitle))
         let response = try await session.respond(to: excerpt, generating: GenerableCardMetadata.self, options: options(freshWording: freshWording))
         return CardMetadata(
             title: CardMetadata.sanitizedTitle(response.content.title),
@@ -242,10 +254,11 @@ public enum CardMetadataService {
     private static func respondAsJSON(
         excerpt: String,
         prompts: CardMetadataPrompts,
+        language: String?,
         freshWording: Bool,
         avoiding previousTitle: String?
     ) async throws -> String {
-        let session = LanguageModelSession(instructions: jsonInstructions(prompts, avoiding: previousTitle))
+        let session = LanguageModelSession(instructions: jsonInstructions(prompts, language: language, avoiding: previousTitle))
         return try await session.respond(to: excerpt, options: options(freshWording: freshWording)).content
     }
 
