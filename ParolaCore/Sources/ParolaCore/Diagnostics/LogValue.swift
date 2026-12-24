@@ -95,6 +95,7 @@ public enum LogField: String, Sendable, CaseIterable, Comparable {
     case rotations
     case running
     case stage
+    case stated
 
     public static func < (lhs: LogField, rhs: LogField) -> Bool {
         lhs.rawValue < rhs.rawValue

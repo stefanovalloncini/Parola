@@ -147,6 +147,11 @@ final class FakeMicHardware: @unchecked Sendable {
         }
     }
 
+    private var linkAnswer: (link: MicLink, gate: DispatchSemaphore?) = (MicLink(), nil)
+
+    /// What each input's device says of itself, once `gate` opens when there is one.
+    func setLink(_ link: MicLink, after gate: DispatchSemaphore? = nil) { lock.withLock { linkAnswer = (link, gate) } }
+
     private var arrivalOffset = Duration.zero
     private var manualNow: ContinuousClock.Instant?
     private var devices: [String: (format: AVAudioFormat, name: String, fails: Bool)] = [:]
@@ -205,7 +210,12 @@ final class FakeMicHardware: @unchecked Sendable {
             openInput: { [self] uid, exact in try open(uid, exact: exact) },
             hasInput: { [self] _ in lock.withLock { input } },
             inputName: { [self] uid in lock.withLock { uid.flatMap { devices[$0]?.name } ?? names.first } },
-            hostNow: { [self] in hostTime(before: .zero) }
+            hostNow: { [self] in hostTime(before: .zero) },
+            link: { [self] _, _ in
+                let answer = lock.withLock { linkAnswer }
+                answer.gate?.wait()
+                return answer.link
+            }
         )
     }
 
@@ -402,6 +412,38 @@ struct MicCaptureTests {
         let mutedStretch = written.prefix(mutedCount)
         #expect((mutedStretch.map(abs).max() ?? 1) == 0, "the muted stretch is silence in the file")
         #expect((written.dropFirst(mutedCount + 400).map(abs).max() ?? 0) > 0.2)
+    }
+
+    @Test("a device that never says how late it is costs the log its line, and the take nothing", .timeLimit(.minutes(1)), arguments: [true, false])
+    func silentDeviceCostsNoSound(answers: Bool) async throws {
+        let sink = CapturingDiagnosticsSink()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.useManualTime()
+        let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
+        hardware.setLink(MicLink(kind: .bluetooth, statedDelay: 35), after: answers ? nil : gate)
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        try await ParolaLog.withSink(sink) {
+            let mic = MicAudioSource(
+                deviceUID: nil, filePrefix: "", fileURL: file, sink: nil, captureMute: nil, hardware: hardware.hardware, watch: nil
+            )
+            try await mic.start()
+            let input = try #require(hardware.latest)
+            if answers { await pollUntil("the device to answer") { await mic.knowsItsLink() } }
+            hardware.advance(.milliseconds(200))
+            for _ in 0..<30 {
+                hardware.advance(.milliseconds(100))
+                input.deliver(input.tone(), hostTime: hardware.hostTime(before: .milliseconds(220)))
+            }
+            _ = try await mic.prepare()
+        }
+
+        let written = Int(try frames(in: file))
+        #expect(abs(written - 48_000) <= 16, "three seconds: \(written) frames")
+        let lines = sink.records.filter { $0.message.rendered == "the microphone hands its sound over this many milliseconds late" }
+        #expect(lines.map(\.formattedFields) == (answers ? ["mode=bluetooth offset=120 stated=35"] : []))
     }
 
     @Test("a buffer with no capture time is muted by when it arrived, however late it is written", .timeLimit(.minutes(1)))

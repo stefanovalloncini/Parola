@@ -176,6 +176,19 @@ struct MicInputSignature: Equatable, Sendable {
     var channels: UInt32
 }
 
+/// How a microphone is connected and how late its device says it hands sound over, for the log. Never the device's name.
+struct MicLink: Sendable, Equatable {
+    enum Kind: String, LogSafe {
+        case builtIn, usb, bluetooth, virtual, aggregate, other
+
+        var logToken: String { rawValue }
+    }
+
+    var kind = Kind.other
+    /// The device's safety offset and its buffer, in milliseconds; nil when it doesn't say.
+    var statedDelay: Int?
+}
+
 /// The input side of an audio engine, as a microphone capture drives it; tests stand in for the hardware.
 protocol MicInputEngine: AnyObject {
     /// The input's format on the hardware side, read after the device is set. Every start builds its tap, mix and converter
@@ -202,6 +215,8 @@ struct MicHardware: Sendable {
     var inputName: @Sendable (_ deviceUID: String?) -> String?
     /// The host time now, which the capture counts pauses and arrivals on; it stands still while the Mac sleeps, as a take does.
     var hostNow: @Sendable () -> UInt64 = { mach_absolute_time() }
+    /// What the input `deviceUID` names says of itself, and the device its engine runs on. It may never answer.
+    var link: @Sendable (_ deviceUID: String?, _ engineDevice: UInt32?) -> MicLink = { _, _ in MicLink() }
 
     static let live = MicHardware(
         openInput: { try AudioEngineInput(deviceUID: $0, exact: $1) },
@@ -217,7 +232,8 @@ struct MicHardware: Sendable {
         inputName: { uid in
             let devices = AudioDevices.inputDevices()
             return AudioDevices.name(forUID: uid, in: devices) ?? AudioDevices.name(forUID: nil, in: devices)
-        }
+        },
+        link: { AudioDevices.link(ofInput: $0, engineDevice: $1) }
     )
 }
 

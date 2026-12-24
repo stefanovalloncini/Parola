@@ -63,6 +63,8 @@ public actor MicAudioSource: LiveAudioSource {
     private var timeline = HostTimeline()
     /// The engine the last written buffer came from.
     private var writtenEngine: Int?
+    /// What the owned engine's device says of itself, once it has, and the engine whose delay is in the log.
+    private var link: (engine: Int, link: MicLink)?
     private var notedEngine: Int?
     private var engineCount = 0
     /// Each engine's converter, by engine, so a buffer still queued from an engine that gave way converts as its own.
@@ -387,6 +389,7 @@ public actor MicAudioSource: LiveAudioSource {
         converters[opened.engineID] = opened.converter
         inputName = opened.name
         observe(opened.engine)
+        readLink(of: opened)
         awaitingFirstBuffer = true
         quietTicks = 0
         waitingTicks = 0
@@ -395,6 +398,19 @@ public actor MicAudioSource: LiveAudioSource {
             .audioCapture, "the microphone is open",
             [.device: .int(Int(opened.signature.deviceID ?? 0)), .count: .int(opened.channels), .format: .int(opened.rate)]
         )
+    }
+
+    /// Away from the actor and the engine queue: a device that never answers costs the log its line, not the take its sound.
+    private func readLink(of opened: OpenedInput) {
+        let read = hardware.link, uid = opened.deviceUID, device = opened.signature.deviceID, engine = opened.engineID
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let link = read(uid, device)
+            Task { await self?.learned(link, of: engine) }
+        }
+    }
+
+    private func learned(_ link: MicLink, of engine: Int) {
+        self.link = (engine, link)
     }
 
     /// Runs `openInput` on the engine queue after tearing `old` down there, and gives up after `limit`. A build that answers
@@ -498,7 +514,7 @@ public actor MicAudioSource: LiveAudioSource {
             throw MicrophoneUnavailable(.didNotStart)
         }
         let signature = fresh.signature
-        return OpenedInput(signature: signature,
+        return OpenedInput(signature: signature, deviceUID: deviceUID,
             engine: fresh, converter: converter, name: namesInput ? hardware.inputName(deviceUID) : nil, gate: gate,
             channels: Int(tapFormat.channelCount), rate: Int(tapFormat.sampleRate), engineID: engineID
         )
@@ -525,6 +541,11 @@ public actor MicAudioSource: LiveAudioSource {
     /// Whether the capture has taken `input` as its own, so a test feeds it only once its buffers count.
     func owns(_ input: AnyObject) -> Bool {
         engine.map { $0 === input } ?? false
+    }
+
+    /// Whether the owned engine's device has said what the log wants to know of it, so a test feeds it only then.
+    func knowsItsLink() -> Bool {
+        link != nil
     }
 
     /// Whether a switch waits for a restart in flight, so a test lets that restart finish only then.
@@ -813,12 +834,16 @@ public actor MicAudioSource: LiveAudioSource {
         current.writer.write(outBuffer)
     }
 
-    /// Says once per engine how long after its stamped end a buffer arrives at best, once enough of them have come.
+    /// Says once per engine how long after its stamped end a buffer arrives at best, once enough of them have come, and how long
+    /// the device says it takes.
     private func noteDelay(of box: BufferBox) {
-        guard box.engine != notedEngine, box.handover.stamp != nil, box.handover.earlier >= 20 else { return }
+        guard box.engine != notedEngine, let link, link.engine == box.engine, box.handover.stamp != nil, box.handover.earlier >= 20 else { return }
         notedEngine = box.engine
-        let delay = HostTimeline.milliseconds(box.handover.smallestDelay)
-        ParolaLog.notice(.audioCapture, "the microphone hands its sound over this many milliseconds late", [.offset: .int(delay)])
+        var fields: [LogField: LogValue] = [
+            .offset: .int(HostTimeline.milliseconds(box.handover.smallestDelay)), .mode: .safe(link.link.kind),
+        ]
+        if let stated = link.link.statedDelay { fields[.stated] = .int(stated) }
+        ParolaLog.notice(.audioCapture, "the microphone hands its sound over this many milliseconds late", fields)
     }
 
     /// A converter holds back the end of what it was given until more comes. Before a gap or a pause, and from an engine that gave
@@ -971,13 +996,16 @@ private final class OpenedInput: @unchecked Sendable {
     let channels: Int
     let rate: Int
     let signature: MicInputSignature
+    /// The input that was asked for, nil for the default one.
+    let deviceUID: String?
     let engineID: Int
 
     init(
-        signature: MicInputSignature, engine: any MicInputEngine, converter: AVAudioConverter, name: String?, gate: TapGate,
+        signature: MicInputSignature, deviceUID: String?, engine: any MicInputEngine, converter: AVAudioConverter, name: String?, gate: TapGate,
         channels: Int, rate: Int, engineID: Int
     ) {
         self.engineID = engineID
+        self.deviceUID = deviceUID
         self.signature = signature
         self.engine = engine
         self.converter = converter

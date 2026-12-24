@@ -42,6 +42,25 @@ public enum AudioDevices {
         #endif
     }
 
+    /// How the input `uid` names is connected, the default one when it is nil or gone, and how late the device its engine runs on
+    /// says it hands sound over. An engine can run on an aggregate that macOS puts around the input.
+    static func link(ofInput uid: String?, engineDevice: UInt32?) -> MicLink {
+        #if canImport(CoreAudio) && os(macOS)
+        let input = uid.flatMap { $0.isEmpty ? nil : deviceID(forUID: $0) } ?? defaultInputDeviceID()
+        guard let device = engineDevice ?? input else { return MicLink() }
+        var link = MicLink(kind: linkKind(of: input ?? device))
+        let scope = kAudioDevicePropertyScopeInput
+        if let offset: UInt32 = property(kAudioDevicePropertySafetyOffset, of: device, scope: scope, initial: 0),
+           let buffer: UInt32 = property(kAudioDevicePropertyBufferFrameSize, of: device, scope: scope, initial: 0),
+           let rate: Float64 = property(kAudioDevicePropertyNominalSampleRate, of: device, scope: scope, initial: 0), rate > 0 {
+            link.statedDelay = Int((Double(offset) + Double(buffer)) / rate * 1_000)
+        }
+        return link
+        #else
+        return MicLink()
+        #endif
+    }
+
     /// The name of the device with `uid`, or the default device's name when `uid` is nil or empty.
     public static func name(forUID uid: String?, in devices: [AudioInputDevice]) -> String? {
         guard let uid, !uid.isEmpty else { return devices.first { $0.isDefault }?.name }
@@ -93,15 +112,28 @@ public enum AudioDevices {
     }
 
     private static func transportType(_ deviceID: AudioDeviceID) -> UInt32? {
-        var transport: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyTransportType,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &transport) == noErr else { return nil }
-        return transport
+        property(kAudioDevicePropertyTransportType, of: deviceID, scope: kAudioObjectPropertyScopeGlobal, initial: 0)
+    }
+
+    private static func linkKind(of deviceID: AudioDeviceID) -> MicLink.Kind {
+        switch transportType(deviceID) {
+        case kAudioDeviceTransportTypeBuiltIn: .builtIn
+        case kAudioDeviceTransportTypeUSB: .usb
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: .bluetooth
+        case kAudioDeviceTransportTypeVirtual: .virtual
+        case kAudioDeviceTransportTypeAggregate: .aggregate
+        default: .other
+        }
+    }
+
+    private static func property<Value: BitwiseCopyable>(
+        _ selector: AudioObjectPropertySelector, of deviceID: AudioDeviceID, scope: AudioObjectPropertyScope, initial: Value
+    ) -> Value? {
+        var value = initial
+        var size = UInt32(MemoryLayout<Value>.size)
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &value) == noErr else { return nil }
+        return value
     }
 
     static func systemDeviceIDs() -> [AudioDeviceID] {

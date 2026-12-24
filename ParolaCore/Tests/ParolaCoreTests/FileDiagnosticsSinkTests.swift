@@ -189,7 +189,7 @@ struct FileDiagnosticsSinkTests {
         #expect(keys.sorted() == [
             "analyzed", "attempt", "audioSeconds", "bytes", "cancelled", "completed", "count", "device", "elapsed",
             "energy", "engine", "entry", "error", "failed", "floor", "format", "job",
-            "language", "mode", "model", "offset", "rotations", "running", "stage",
+            "language", "mode", "model", "offset", "rotations", "running", "stage", "stated",
         ])
     }
 
