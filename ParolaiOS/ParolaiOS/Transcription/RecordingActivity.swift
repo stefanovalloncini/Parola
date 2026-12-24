@@ -113,6 +113,8 @@ final class RecordingActivityOwner {
         self.backend = backend
     }
 
+    var isEnabled: Bool { backend.isEnabled }
+
     func handle(_ event: RecordingActivityEvent) {
         switch event {
         case .state(let take, let state):

@@ -24,11 +24,17 @@ extension AppModel {
         coordinator.setPauseNotice = { [runNotifier] in runNotifier.setPauseNotice($0) }
     }
 
-    /// A recording started from a control would wait, microphone off, for a download question nobody can see.
-    func refuseUnseenDownloadQuestion() async throws {
-        guard !coordinator.hasTake, UIApplication.shared.applicationState == .background,
-              await downloadGate.asksFirst(for: settings.takeModel()) else { return }
-        let refusal = RecordingIntentError.downloadNeedsApp
+    /// iOS stops a recording started outside the app that shows no Live Activity, and a download question would wait where nobody sees it.
+    func refuseUnseenStart() async throws {
+        guard !coordinator.hasTake, UIApplication.shared.applicationState == .background else { return }
+        let refusal: RecordingIntentError
+        if !recordingActivity.isEnabled {
+            refusal = .liveActivitiesOff
+        } else if await downloadGate.asksFirst(for: settings.takeModel()) {
+            refusal = .downloadNeedsApp
+        } else {
+            return
+        }
         coordinator.postTakeNotice?(String(localized: refusal.localizedStringResource))
         throw refusal
     }

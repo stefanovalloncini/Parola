@@ -1,6 +1,35 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Not recording. Turn on Live Activities for Parola in the Settings app, or start the recording in Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Aufnahme. Schalte Live-Aktivitäten für Parola in den Einstellungen ein oder starte die Aufnahme in Parola."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se está grabando. Activa Actividades en directo para Parola en Ajustes o empieza la grabación en Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas d'enregistrement. Activez les activités en direct pour Parola dans Réglages, ou lancez l'enregistrement dans Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non sta registrando. Attiva Attività in tempo reale per Parola in Impostazioni, oppure avvia la registrazione in Parola."
+          }
+        }
+      }
+    },
     "Saved": {
       "extractionState": "manual",
       "localizations": {

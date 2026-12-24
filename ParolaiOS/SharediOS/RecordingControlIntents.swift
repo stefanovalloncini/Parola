@@ -25,6 +25,7 @@ enum RecordingIntentError: Error, CustomLocalizedStringResourceConvertible {
     case captionsDuringTake
     case captionsDuringDictation
     case downloadNeedsApp
+    case liveActivitiesOff
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -38,6 +39,8 @@ enum RecordingIntentError: Error, CustomLocalizedStringResourceConvertible {
             LocalizedStringResource("Live captions can't run while you're dictating.", table: "RecordingActivity")
         case .downloadNeedsApp:
             LocalizedStringResource("Not recording. Open Parola to download the model first.", table: "RecordingActivity")
+        case .liveActivitiesOff:
+            LocalizedStringResource("Not recording. Turn on Live Activities for Parola in the Settings app, or start the recording in Parola.", table: "RecordingActivity")
         }
     }
 }

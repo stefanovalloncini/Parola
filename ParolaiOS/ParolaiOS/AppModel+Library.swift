@@ -40,7 +40,7 @@ extension AppModel {
     private func registerRecordingPerformers() {
         let start: @MainActor () async throws -> Void = { [weak self] in
             guard let self else { return }
-            try await refuseUnseenDownloadQuestion()
+            try await refuseUnseenStart()
             // iOS refuses the microphone to an intent that has returned, so the wait happens here.
             guard await coordinator.finishingTakeEnded(within: .seconds(20)) else { throw RecordingIntentError.stillSaving }
             coordinator.startRecording()
