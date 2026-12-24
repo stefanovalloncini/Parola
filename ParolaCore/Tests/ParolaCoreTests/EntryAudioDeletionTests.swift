@@ -241,6 +241,29 @@ struct EntryAudioDeletionTests {
         #expect(unlisted)
     }
 
+    @Test("media in use shows as open while other files open and close")
+    func openMediaShowsInABusyProcess() async throws {
+        let (store, _) = try makeLibrary()
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await store.add(transcript: transcribed(), audioSource: audio)
+        let reader = try FileHandle(forReadingFrom: entry.bundleURL.appendingPathComponent("audio.m4a"))
+        defer { try? reader.close() }
+        let others = (0..<3).map { _ in
+            Task.detached {
+                while !Task.isCancelled {
+                    close(open("/dev/null", O_RDONLY))
+                    await Task.yield()
+                }
+            }
+        }
+        defer { others.forEach { $0.cancel() } }
+
+        let missed = (0..<40).filter { _ in !LibraryStore.mediaIsOpen(in: entry.bundleURL) }
+
+        #expect(missed.isEmpty)
+    }
+
     @Test("a copy to play that finishes after its entry's audio was deleted is not kept in the entry")
     func lateCopyIsNotKept() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-late-copy-\(UUID().uuidString)", isDirectory: true)
