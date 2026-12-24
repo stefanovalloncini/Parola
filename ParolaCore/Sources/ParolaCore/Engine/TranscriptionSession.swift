@@ -269,6 +269,13 @@ public actor TranscriptionSession {
         defer { if let tracksCopy, tracksCopy.url != handedOver { Self.discardConverted(tracksCopy.url) } }
         let audioURL = tracksCopy?.url ?? opened
         let readDuration = tracksCopy?.seconds ?? probedDuration
+        let checked = try await withTaskCancellationHandler {
+            try await checkedSound(of: audioURL, engineID: engineID, duration: readDuration)
+        } onCancel: {
+            Task { await self.abandonIfCancelledRunStalls(runID) }
+        }
+        let mono = checked.copy
+        defer { if let mono { Self.discardConverted(mono.url) } }
         let fileName = tracksCopy == nil ? original(audioURL).lastPathComponent : prepared.lastPathComponent
         // Abort engine work when the caller cancels: a hung engine (e.g. a stalled finalize)
         // would otherwise hold the transcribe slot and block every queued run until relaunch.
@@ -290,15 +297,17 @@ public actor TranscriptionSession {
             }
         }
         let decodedFile: URL?
-        var skippedAudio: SkippedAudio?
+        var rescued: RescuedCopy?
+        var skippedAudio = mono?.skipped
         do {
-            transcript = try await runEngine(on: audioURL)
+            transcript = try await runEngine(on: mono?.url ?? audioURL)
             decodedFile = nil
         } catch {
             if isCancellation(error) { throw error }
+            if readDuration == nil, converted == nil { rescued = try await rescuedCopy(of: audioURL) }
             // Every engine hits this differently (a raw AVAudioFile throw, a wrapped CoreAudio
             // OSStatus, …); the file itself not decoding is the one thing they have in common.
-            guard let readDuration else {
+            guard let readDuration = readDuration ?? rescued?.seconds else {
                 ParolaLog.error(
                     .models, "transcribe failed on an unreadable file",
                     [.model: .safe(ModelToken(modelName)), .error: .error(error)]
@@ -309,7 +318,12 @@ public actor TranscriptionSession {
                     reason: await Self.unreadableFileReason(at: audioURL, deadline: fileReadDeadline, clock: fileReadClock)
                 )
             }
-            guard let decoded = try await decodedCopy(of: audioURL, after: error, duration: readDuration) else {
+            let decoded: DecodedCopy
+            if let rescued {
+                decoded = rescued.copy
+            } else if mono == nil, let copy = try await decodedCopy(of: audioURL, after: error, duration: readDuration) {
+                decoded = copy
+            } else {
                 throw EngineFailure.wrapping(error, engine: engineID.displayName, step: .transcribing)
             }
             do {
@@ -322,7 +336,8 @@ public actor TranscriptionSession {
             skippedAudio = decoded.skipped
         }
         defer { if let decodedFile, decodedFile != handedOver { Self.discardConverted(decodedFile) } }
-        let readURL = decodedFile ?? audioURL
+        let readURL = decodedFile ?? mono?.url ?? audioURL
+        let keptURL = decodedFile ?? audioURL
         // An engine can answer a cancel with the chunks that finished, as if the run were complete.
         try Task.checkCancellation()
         // The source asset's own duration, not whatever the engine decoded: engines disagree with
@@ -330,13 +345,14 @@ public actor TranscriptionSession {
         // FluidAudio decodes, so fall back to the AVURLAsset probe (on the same deadline as the
         // readability gate — AVFoundation's own asset queue can wedge exactly like AVAudioFile),
         // then the transcript itself.
-        let estimatedDuration: Double? = readDuration == nil
+        let estimatedDuration: Double? = readDuration == nil && rescued == nil
             ? await AsyncTimeout.run(fileReadDeadline, clock: fileReadClock) {
                 await FileAudioSource(url: audioURL).estimatedDuration()
             } ?? nil
             : nil
         let lostByEngine = transcript.skippedAudio
         transcript.durationSeconds = readDuration
+            ?? rescued?.seconds
             ?? estimatedDuration
             ?? transcript.segments.map(\.end).max()
         transcript = try await TranscriptFinisher.finish(
@@ -367,6 +383,9 @@ public actor TranscriptionSession {
             Double(engineElapsed.components.seconds)
             + Double(engineElapsed.components.attoseconds) / 1e18
         transcript.skippedAudio = SkippedAudio.joined(skippedAudio, lostByEngine)
+        if transcript.skippedAudio == nil, checked.missingSeconds > 0 {
+            transcript.skippedAudio = SkippedAudio(seconds: checked.missingSeconds, places: 1)
+        }
         transcript.audioTrack = played?.readsChosen == true ? options.audioTrack : nil
         if readURL != prepared { transcript.sourceURL = prepared }
         if MediaTimecode.mayCarryTimecode(prepared) {
@@ -374,13 +393,16 @@ public actor TranscriptionSession {
                 await MediaTimecode.start(of: prepared)
             } ?? nil
         }
-        if let keepsReadCopy, readURL != prepared {
-            handedOver = readURL
-            keepsReadCopy(readURL)
+        if let keepsReadCopy, keptURL != prepared {
+            handedOver = keptURL
+            keepsReadCopy(keptURL)
         } else if keepsTracksToPlay, converted == nil {
-            if let tracksCopy, !tracksCopy.heardByPlayer, readURL == tracksCopy.url {
-                handedOver = readURL
-                await keepAsPlaybackCopy(readURL, for: prepared)
+            if let tracksCopy, !tracksCopy.heardByPlayer, keptURL == tracksCopy.url {
+                handedOver = keptURL
+                await keepAsPlaybackCopy(keptURL, for: prepared)
+            } else if let rescued, !rescued.heardByPlayer {
+                handedOver = keptURL
+                await keepAsPlaybackCopy(keptURL, for: prepared)
             } else {
                 await dropKeptCopy(for: prepared)
             }
@@ -569,7 +591,15 @@ public actor TranscriptionSession {
         ParolaLog.notice(.models, "macOS stopped decoding a file partway", [.error: .error(error)])
         #if os(macOS)
         do {
-            return DecodedCopy(url: try await MediaConversion.decodedCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock), skipped: nil)
+            let whole = try await MediaConversion.decodedCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock)
+            let missing = duration - (await copyDuration(whole) ?? duration)
+            guard missing > LostAudio.lengthSlack else { return DecodedCopy(url: whole, skipped: nil) }
+            // ffmpeg leaves out what it can't decode, and every line after it would come too early.
+            guard let read = try await copyReadingPastDamage(of: url, duration: duration) else {
+                return DecodedCopy(url: whole, skipped: SkippedAudio(seconds: missing, places: 1))
+            }
+            Self.discardConverted(whole)
+            return read
         } catch let failure as ParolaError {
             guard case .unreadableFile = failure else { throw failure }
             if let read = try await copyReadingPastDamage(of: url, duration: duration) { return read }
@@ -581,18 +611,98 @@ public actor TranscriptionSession {
         #endif
     }
 
+    /// A mono copy for an engine that would drop a channel or hear a distorted file, and how much sound the file's length promises that isn't in it.
+    private func checkedSound(of url: URL, engineID: EngineID, duration: Double?) async throws -> (copy: DecodedCopy?, missingSeconds: Double) {
+        guard let duration, engineID != .cloud else { return (nil, 0) }
+        let hearsOneChannel = engineID == .appleSpeech
+        let looked = await BoundedFileRead.run(
+            deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration), clock: fileReadClock
+        ) { SoundCheck.look(at: url, hearsOneChannel: hearsOneChannel) }
+        try Task.checkCancellation()
+        guard case .done(let found) = looked else { return (nil, 0) }
+        guard let mix = found.mix else { return (nil, found.missingSeconds) }
+        let bytes = Int64(duration * DamagedAudioCopy.rate) * Int64(MemoryLayout<Int16>.size) + Int64(HelperAudio.spareDiskBytes)
+        if let space = DiskSpace.reading(FileManager.default.temporaryDirectory), space.freeBytes < bytes {
+            throw ParolaError.ioError(FixedFailureText.audioCopyNotWritten)
+        }
+        guard let copy = try await copyReadingPastDamage(of: url, duration: duration, mix: mix) else { return (nil, found.missingSeconds) }
+        #if os(macOS)
+        // A packet Apple's decoder refuses may be one ffmpeg reads.
+        if copy.skipped != nil, found.missingSeconds == 0,
+           let whole = try? await MediaConversion.decodedCopy(of: url, ffmpeg: ffmpegPath(), clock: fileReadClock) {
+            if let seconds = await copyDuration(whole), duration - seconds <= LostAudio.lengthSlack {
+                Self.discardConverted(copy.url)
+                return (DecodedCopy(url: whole, skipped: nil), 0)
+            }
+            Self.discardConverted(whole)
+        }
+        try Task.checkCancellation()
+        #endif
+        return (copy, found.missingSeconds)
+    }
+
+    struct RescuedCopy: Sendable {
+        let copy: DecodedCopy
+        let seconds: Double
+        /// False when the player can't open the file either and has to play this copy.
+        let heardByPlayer: Bool
+    }
+
+    /// A copy of a file no engine opens: a recording whose length was never written, sound that only AVFoundation's asset reader
+    /// takes, as in a transport stream, or on the Mac anything ffmpeg reads. nil for a file that isn't media.
+    private func rescuedCopy(of url: URL) async throws -> RescuedCopy? {
+        let kind = await BoundedFileRead.run(deadline: fileReadDeadline, clock: fileReadClock) { MediaSniff.fileExtension(ofContentsOf: url) }
+        try Task.checkCancellation()
+        guard case .done(let kind?) = kind else { return nil }
+        let folder = try ConvertScratch.make()
+        let base = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent)
+        var openable = url
+        if kind == "wav" {
+            let repaired = base.appendingPathExtension("wav")
+            let made = await BoundedFileRead.run(deadline: FileReadDeadline.forReading(url), clock: fileReadClock) {
+                (try? FileManager.default.copyItem(at: url, to: repaired)) != nil && WAVHeaderRepair.makeReadable(repaired)
+            }
+            if case .done(true) = made { openable = repaired }
+        }
+        let promised = await AsyncTimeout.run(fileReadDeadline, clock: fileReadClock) { [openable] in
+            await FileAudioSource(url: openable).estimatedDuration()
+        } ?? nil
+        func rescued(_ copy: URL, heardByPlayer: Bool) async -> RescuedCopy? {
+            guard let seconds = await copyDuration(copy) else { return nil }
+            let missing = (promised ?? seconds) - seconds
+            let skipped = missing > LostAudio.lengthSlack ? SkippedAudio(seconds: missing, places: 1) : nil
+            ParolaLog.notice(.models, "a file no engine opens was read from a copy", [.audioSeconds: .seconds(seconds)])
+            return RescuedCopy(copy: DecodedCopy(url: copy, skipped: skipped), seconds: seconds, heardByPlayer: heardByPlayer)
+        }
+        let tracks = await AudioTrackList.load(from: openable, deadline: fileReadDeadline, clock: fileReadClock).map(\.id)
+        if let first = tracks.first,
+           let made = try? await AudioTrackCopy.make(of: openable, tracks: [first], to: base, passthrough: false, clock: fileReadClock),
+           let copy = await rescued(made.url, heardByPlayer: openable == url) { return copy }
+        try Task.checkCancellation()
+        ConvertScratch.discard(holding: base)
+        #if os(macOS)
+        if let ffmpeg = ffmpegPath(), let made = try? await MediaConversion.openableCopy(of: url, ffmpeg: ffmpeg, clock: fileReadClock) {
+            if let copy = await rescued(made, heardByPlayer: false) { return copy }
+            Self.discardConverted(made)
+        }
+        try Task.checkCancellation()
+        #endif
+        return nil
+    }
+
     /// nil when no part of the file decodes, or the read ran out of time.
-    private func copyReadingPastDamage(of url: URL, duration: Double) async throws -> DecodedCopy? {
+    private func copyReadingPastDamage(of url: URL, duration: Double, mix: SoundCheck.Mix? = nil) async throws -> DecodedCopy? {
         let folder = try ConvertScratch.make()
         let output = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".wav")
         do {
             let made = try await LoudnessPeaks.bounded(
                 deadline: FileReadDeadline.forDecoding(url, durationSeconds: duration), clock: fileReadClock
-            ) { stop in try DamagedAudioCopy.make(of: url, to: output, stop: stop) }
+            ) { stop in try DamagedAudioCopy.make(of: url, to: output, mix: mix, stop: stop) }
             guard let made else {
                 ConvertScratch.discard(holding: output)
                 return nil
             }
+            guard made.skipped.seconds > 0 else { return DecodedCopy(url: made.url, skipped: nil) }
             ParolaLog.notice(.models, "read a file past the audio macOS would not decode", [
                 .audioSeconds: .seconds(made.skipped.seconds), .count: .int(made.skipped.places),
             ])
@@ -601,6 +711,8 @@ public actor TranscriptionSession {
             ConvertScratch.discard(holding: output)
             try Task.checkCancellation()
             ParolaLog.notice(.models, "a file could not be read past its damaged audio", [.error: .error(error)])
+            // Read as it is, the file would lose a channel without a word.
+            if mix != nil { throw ParolaError.ioError(FixedFailureText.audioCopyNotWritten) }
             return nil
         }
     }
@@ -995,12 +1107,17 @@ public actor TranscriptionSession {
         if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? UInt64, size == 0 {
             return FixedFailureText.fileIsEmpty
         }
+        #if os(macOS)
+        if FileManager.default.fileExists(atPath: url.path), !FileManager.default.isReadableFile(atPath: url.path) {
+            return FixedFailureText.fileNotPermitted
+        }
+        #endif
         let isProtected = await AsyncTimeout.run(deadline, clock: clock) {
             (try? await AVURLAsset(url: url).load(.hasProtectedContent)) == true
         }
         if isProtected == true { return FixedFailureText.fileIsCopyProtected }
         if !MediaFileKind.isOpenableByMacOS(name: url.lastPathComponent) { return FixedFailureText.fileTypeNotReadable }
-        return nil
+        return FixedFailureText.audioNotReadable
     }
 
     /// Names the model rather than the engine: the usual cause is an English-only variant on an

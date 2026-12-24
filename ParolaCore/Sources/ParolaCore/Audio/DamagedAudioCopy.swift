@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// A 16 kHz mono copy of a file macOS stops decoding partway, read around the places it refuses: each is left silent, and the copy says how much.
+/// A 16 kHz mono copy of a file macOS stops decoding partway or an engine would mishear. It reads around the places macOS refuses: each is left silent, and the copy says how much.
 enum DamagedAudioCopy {
     struct Made: Sendable, Equatable {
         let url: URL
@@ -14,14 +14,16 @@ enum DamagedAudioCopy {
     /// A stretch this long that won't decode is the end of what can be read, as in a file cut short, not a bad packet.
     static let longestUnreadable = 30.0
 
-    /// nil when nothing at all could be read.
-    static func make(of url: URL, to output: URL, stop: LoudnessPeaks.StopFlag) throws -> Made? {
+    /// Mixed as `mix` says, else as macOS mixes the file's channels; nil when nothing at all could be read.
+    static func make(of url: URL, to output: URL, mix: SoundCheck.Mix? = nil, stop: LoudnessPeaks.StopFlag) throws -> Made? {
         var file = try AVAudioFile(forReading: url)
         let source = file.processingFormat
         let length = file.length
         guard length > 0, source.sampleRate > 0,
               let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: rate, channels: 1, interleaved: true),
-              let converter = AVAudioConverter(from: source, to: target),
+              let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: source.sampleRate, channels: 1, interleaved: false),
+              let mixed = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: step),
+              let converter = AVAudioConverter(from: mix == nil ? source : mono, to: target),
               let chunk = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: step),
               let silence = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: step)
         else { return nil }
@@ -33,7 +35,8 @@ enum DamagedAudioCopy {
         let writer = try AVAudioFile(forWriting: output, settings: target.settings, commonFormat: .pcmFormatInt16, interleaved: true)
         var scratch: AVAudioPCMBuffer?
         func write(_ buffer: AVAudioPCMBuffer) throws {
-            guard let converted = StreamChunkConverter.convert(chunk: buffer, with: converter, to: target, reusing: &scratch) else { return }
+            mix?.apply(to: buffer, into: mixed)
+            guard let converted = StreamChunkConverter.convert(chunk: mix == nil ? buffer : mixed, with: converter, to: target, reusing: &scratch) else { return }
             try writer.write(from: converted)
         }
         let giveUpAfter = AVAudioFramePosition(longestUnreadable * source.sampleRate)

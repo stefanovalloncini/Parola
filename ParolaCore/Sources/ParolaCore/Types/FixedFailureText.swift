@@ -7,6 +7,7 @@ public enum FixedFailureText {
     public static let cloudTranscriptionDisabled = "Sending audio to an online service is turned off by a managed policy."
     public static let fileIsEmpty = "The file is empty."
     public static let fileStillOnline = "It's in iCloud or another online service and hasn't arrived yet. Try again when it has."
+    public static let fileNotPermitted = "You don't have permission to open it. To change that, select the file in Finder and choose File › Get Info."
     public static let fileIsCopyProtected = "The file is copy-protected."
     public static let fileTypeNotReadable = "macOS can't read this kind of file."
     public static let fileHasNoAudioTrack = "This file has no audio track."

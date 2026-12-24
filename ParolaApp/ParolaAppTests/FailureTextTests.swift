@@ -250,7 +250,7 @@ struct FailureTextTests {
             FixedFailureText.appleIntelligenceUnavailable, FixedFailureText.appleIntelligenceNeedsNewerOS,
             FixedFailureText.engineDisabled("Parakeet"), FixedFailureText.cannotTranslate("Parakeet"),
             FixedFailureText.cannotLabelSpeakers("Parakeet"), FixedFailureText.documentTooNew(version: 9),
-            FixedFailureText.dictationHeldForLock,
+            FixedFailureText.dictationHeldForLock, FixedFailureText.fileNotPermitted,
         ]
         for text in constants { #expect(FailureText.reason(text, bundle: it) != text, "\(text)") }
     }

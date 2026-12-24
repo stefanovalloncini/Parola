@@ -622,6 +622,8 @@ enum FailureText {
         case FixedFailureText.audioNotReadable:
             return String(localized: "The file is damaged or isn't in a format Parola can read.", bundle: bundle)
         #if os(macOS)
+        case FixedFailureText.fileNotPermitted:
+            return String(localized: "You don't have permission to open it. To change that, select the file in Finder and choose File › Get Info.", bundle: bundle)
         case FixedFailureText.speakersOutOfMemory:
             return String(localized: "Parola ran out of memory while detecting speakers. Close some apps and try again.", bundle: bundle)
         case FixedFailureText.speakerModelsDamaged:

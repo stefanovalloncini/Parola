@@ -176,6 +176,10 @@ Recordings:
 
 Transcripts and lists:
 
+- Apple Speech heard only the first channel of a file, so an interview with a microphone on each side came out with one of the two people. Transcribe such a file again to get both.
+- A file that is cut short or damaged says how much of its sound is missing, and the lines after the damage keep their time.
+- A stereo file whose two sides cancel each other out, or a 32-bit recording that is far too loud, no longer gives an empty transcript.
+- Parola reads a recording whose recorder switched off before it was finished, and TV recordings (.ts). With ffmpeg it also reads old .avi files and half a download. A file it can't read says why.
 - When a video's sound starts late, its lines and subtitles are in time with the picture.
 - Parola asks before a quit that would end a transcription, a translation, an export or the burning of subtitles. Files and links that waited are there again at the next launch, and a transcript finished just before the quit is no longer lost.
 - An edit, a summary or a chat that couldn't be saved looked saved. Parola now says so.

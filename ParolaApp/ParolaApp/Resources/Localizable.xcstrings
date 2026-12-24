@@ -90512,6 +90512,35 @@
         }
       }
     },
+    "You don't have permission to open it. To change that, select the file in Finder and choose File › Get Info.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du darfst die Datei nicht öffnen. Um das zu ändern, wähle sie im Finder aus und dann Ablage › Informationen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes permiso para abrirlo. Para cambiarlo, selecciona el archivo en el Finder y elige Archivo › Obtener información."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous n'avez pas l'autorisation de l'ouvrir. Pour changer cela, sélectionnez le fichier dans le Finder et choisissez Fichier › Lire les informations."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non hai il permesso di aprirlo. Per cambiarlo, seleziona il file nel Finder e scegli File › Ottieni informazioni."
+          }
+        }
+      }
+    },
     "You transcribed this link on %@.": {
       "extractionState": "manual",
       "localizations": {
