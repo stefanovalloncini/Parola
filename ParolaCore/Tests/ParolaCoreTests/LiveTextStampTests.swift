@@ -48,6 +48,11 @@ struct LiveTextStampTests {
         #expect(try await library.untouchedLiveText(of: id) == nil, "a note")
         try await library.setSegmentNote(nil, segmentID: 0, for: id)
         #expect(try await library.untouchedLiveText(of: id) != nil, "taken back")
+        let translation = TranscriptTranslation(targetLanguage: "en", segments: [0: "why not"], createdAt: Date(), provider: "test")
+        try await library.mutateTranscript(for: id) { $0.translation = translation }
+        #expect(try await library.untouchedLiveText(of: id) == nil, "a translation")
+        #expect(try await library.replaceTranscript(of: id, with: transcript(["full"]), ifStill: held, carryingWork: true) == false)
+        try await library.mutateTranscript(for: id) { $0.translation = nil }
         try await library.mutateTranscript(for: id) { $0.segments[0].text = "perché sì" }
         #expect(try await library.untouchedLiveText(of: id) == nil, "an edit")
         #expect(try await library.load(id).entry.holdsLiveText, "edited live text is still live text")

@@ -98426,6 +98426,35 @@
         }
       }
     },
+    "Kept the live text with its translation. Transcribe Again runs the full transcription.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Live-Text bleibt mit seiner Übersetzung erhalten. „Erneut transkribieren“ führt die vollständige Transkription aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se conserva el texto en directo con su traducción. “Transcribir otra vez” hace la transcripción completa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte en direct est conservé avec sa traduction. « Transcrire à nouveau » lance la transcription complète."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il testo in tempo reale resta con la sua traduzione. Con “Trascrivi di nuovo” parte la trascrizione completa."
+          }
+        }
+      }
+    },
     "Live Transcript": {
       "extractionState": "manual",
       "localizations": {
