@@ -76,6 +76,7 @@ struct TrackReconnectTests {
         var tap = try makeTap()
         let take = quiet.reduce(0) { $0 + $1 + 1 }
         let start = AudioGetCurrentHostTime() - Self.host(take + 60)
+        ProcessTapAudioSource.begin(time, meter: LevelMeter(), writer: writer, format: Self.output, at: start)
         let margin = ProcessTapAudioSource.quietMargin / .seconds(1)
         var tenths = 0, longestWait = 0
         /// Tenths of a second in which your side always sends, a level of its own, and the app only while it plays.
@@ -85,9 +86,6 @@ struct TrackReconnectTests {
                 if plays {
                     try Self.feed(tap, tenth: now, in: format)
                 } else {
-                    if quiet[0] > 0, tenths == 15 {
-                        ProcessTapAudioSource.startInSilence(time, openedAt: start, now: now, writer: writer, format: Self.output)
-                    }
                     ProcessTapAudioSource.writeQuiet(in: time, upTo: now - Self.host(margin), to: writer, format: Self.output)
                 }
                 feed.mic([Float](repeating: 0.2, count: 1_600))
@@ -122,6 +120,7 @@ struct TrackReconnectTests {
         let time = HostTimeline(oneApp: true)
         let tap = try Self.handler(on: format, writer: writer, pulse: TapPulse(), timeline: nil, hostTimeline: time)
         let start = AudioGetCurrentHostTime() - Self.host(120)
+        ProcessTapAudioSource.begin(time, meter: LevelMeter(), writer: writer, format: Self.output, at: start)
         /// Buffers of 512 frames, as a tap sends them, which never convert to a round number.
         func hear(from: Double, to: Double) throws {
             let length = 512 / format.sampleRate
@@ -163,6 +162,40 @@ struct TrackReconnectTests {
         #expect(abs(filled - holes) <= 0.11, "\(filled) s of silence for \(holes) s of holes")
     }
 
+    @Test("a take stopped before its app played anything holds nothing; one whose app speaks at once starts when the tap opened",
+          .timeLimit(.minutes(1)), arguments: [false, true])
+    @available(macOS 14.2, *)
+    func shortTakes(speaks: Bool) async throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 2, interleaved: true))
+        let source = ProcessTapAudioSource(processObjects: [1])
+        let url = try #require(await source.inFlightURL())
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try ProcessTapAudioSource.makeWriter(outputFormat: Self.output, outputURL: url, sink: nil, tee: CaptureTee())
+        let meter = source.levelMeter
+        let tap = try Self.handler(on: format, writer: writer, pulse: TapPulse(), timeline: nil, hostTimeline: source.takeTime) { meter.record($0) }
+        let opened = AudioGetCurrentHostTime()
+        await source.adoptRunningTap(tap)
+        try await Task.sleep(for: .milliseconds(400))
+        let spokenAt = AudioGetCurrentHostTime() - Self.host(0.1)
+        if speaks {
+            try Self.feed(tap, tenth: spokenAt, in: format)
+            let heardFrom = try #require(meter.firstReadingAt)
+            #expect(abs(MicAudioSource.instant(ofHostTime: opened).duration(to: heardFrom) / .seconds(1)) < 0.1, "the take's clock starts with the tap")
+        }
+        _ = try await source.prepare()
+
+        let file = try AVAudioFile(forReading: url)
+        if speaks {
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
+            try file.read(into: buffer)
+            let samples = UnsafeBufferPointer(start: try #require(buffer.floatChannelData)[0], count: Int(buffer.frameLength))
+            let first = Double(try #require(samples.firstIndex { abs($0) > 0.01 })) / 16_000
+            #expect(abs(first - Double(AudioConvertHostTimeToNanos(spokenAt - opened)) / 1e9) < 0.1, "and the sound sits where it was heard")
+        } else {
+            #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? .max <= RecordingScratch.emptyTakeBytes)
+        }
+    }
+
     @Test("a take whose app is quiet at first, across a pause and up to Stop has a file from its start to its Stop, less the pause",
           .timeLimit(.minutes(1)), arguments: [true, false])
     @available(macOS 14.2, *)
@@ -176,10 +209,9 @@ struct TrackReconnectTests {
         let opened = AudioGetCurrentHostTime()
         await source.adoptRunningTap(tap)
 
-        await pollUntil("the quiet start to count") { source.levelMeter.firstReadingAt != nil }
-        let heardFrom = try #require(source.levelMeter.firstReadingAt)
-        #expect(abs(MicAudioSource.instant(ofHostTime: opened).duration(to: heardFrom) / .seconds(1)) < 0.05, "the take's clock starts where the tap opened")
-        try await Task.sleep(for: .milliseconds(300))
+        let startsAt = try #require(source.levelMeter.keepsTimeFrom)
+        #expect(abs(MicAudioSource.instant(ofHostTime: opened).duration(to: startsAt) / .seconds(1)) < 0.1, "the take's clock starts where the tap opened")
+        try await Task.sleep(for: .milliseconds(1_800))
         await source.setPaused(true)
         let pausedAt = AudioGetCurrentHostTime()
         try await Task.sleep(for: .milliseconds(400))
@@ -192,7 +224,8 @@ struct TrackReconnectTests {
         let elapsed = Double(AudioConvertHostTimeToNanos(stoppedAt - opened - skipped)) / 1e9
         let file = Double(try AVAudioFile(forReading: url).length) / 16_000
         #expect(file > 1.7 && file <= elapsed + 0.01 && elapsed - file < 0.25, "\(file) s of file for \(elapsed) s of take")
-        #expect(source.levelMeter.endedAt == nil, "its last reading isn't where it ends")
+        let end = try #require(source.levelMeter.endedAt)
+        #expect(!resumes || abs(end.duration(to: MicAudioSource.instant(ofHostTime: stoppedAt)) / .seconds(1)) < 0.1, "it ends at the Stop, not at its last reading")
     }
 
     @Test("a stop while a reconnect is under way returns at once, and nothing reconnects after it", .timeLimit(.minutes(1)))
@@ -262,7 +295,8 @@ struct TrackReconnectTests {
 
     @available(macOS 14.2, *)
     private static func handler(
-        on format: AVAudioFormat, writer: CaptureFileWriter, pulse: TapPulse, timeline: TapTimeline?, hostTimeline: HostTimeline? = nil
+        on format: AVAudioFormat, writer: CaptureFileWriter, pulse: TapPulse, timeline: TapTimeline?, hostTimeline: HostTimeline? = nil,
+        onLevel: @escaping @Sendable (Float) -> Void = { _ in }
     ) throws -> TapHandler {
         let description = format.streamDescription.pointee
         return TapHandler(
@@ -272,7 +306,7 @@ struct TrackReconnectTests {
             srcFormat: format,
             currentFormat: { description },
             onFormatChange: {},
-            onLevel: { _ in },
+            onLevel: onLevel,
             pulse: pulse,
             timeline: timeline,
             hostTimeline: hostTimeline

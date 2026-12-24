@@ -19,6 +19,19 @@ struct LevelMeterTests {
         #expect(meter.level == 0)
     }
 
+    @Test("a capture that keeps time starts its first reading where its file starts, and ends where the file was filled to")
+    func keepsTime() {
+        let meter = LevelMeter()
+        let opened = ContinuousClock.now - .seconds(3), stopped = ContinuousClock.now + .seconds(2)
+        meter.keepTime(from: opened)
+        #expect(meter.firstReadingAt == nil, "nothing was heard yet")
+        meter.record(0.4, capturedAt: .now)
+        #expect(meter.firstReadingAt == opened)
+        meter.reset(endingAt: stopped)
+        #expect(meter.endedAt == stopped)
+        #expect(meter.keepsTimeFrom == nil)
+    }
+
     @Test("it holds the latest level, the peak since the last read, and when sound was last heard")
     func latestPeakAndLastSound() {
         let meter = LevelMeter()

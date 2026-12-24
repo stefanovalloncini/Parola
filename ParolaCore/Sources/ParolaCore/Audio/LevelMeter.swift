@@ -16,6 +16,7 @@ public final class LevelMeter: Sendable {
         var lastSignalAt: ContinuousClock.Instant?
         var missesSound = false
         var endedAt: ContinuousClock.Instant?
+        var keepsTimeFrom: ContinuousClock.Instant?
     }
 
     private let reading = OSAllocatedUnfairLock(initialState: Reading())
@@ -35,7 +36,7 @@ public final class LevelMeter: Sendable {
             reading.peak = max(reading.peak, clamped)
             if let soundNow { reading.lastSound = soundNow }
             let first = reading.firstReadingAt == nil
-            if first { reading.firstReadingAt = capturedAt ?? now }
+            if first { reading.firstReadingAt = reading.keepsTimeFrom ?? capturedAt ?? now }
             reading.lastReadingAt = now
             if !allZeros { reading.lastSignalAt = now }
             return first
@@ -86,14 +87,25 @@ public final class LevelMeter: Sendable {
         reading.withLock { $0.missesSound = misses }
     }
 
-    /// When the last reading before the capture stopped came in, which a reset keeps: where a finished take's track ends.
+    /// Set by a capture whose file starts at this moment, heard or not, and gets what it misses later as silence. A first
+    /// reading keeps it, so the take's clock starts where the file does.
+    public var keepsTimeFrom: ContinuousClock.Instant? {
+        reading.withLock(\.keepsTimeFrom)
+    }
+
+    func keepTime(from moment: ContinuousClock.Instant) {
+        reading.withLock { $0.keepsTimeFrom = moment }
+    }
+
+    /// Where a finished take's track ends, which a reset keeps: when the last reading before the capture stopped came in, or
+    /// the Stop for a file filled up to it.
     public var endedAt: ContinuousClock.Instant? {
         reading.withLock(\.endedAt)
     }
 
-    /// `keepingEnd` is false for a track that ran on past its last reading, as an app that went quiet before Stop leaves it.
-    public func reset(keepingEnd: Bool = true) {
-        reading.withLock { $0 = Reading(endedAt: keepingEnd ? $0.lastReadingAt ?? $0.endedAt : nil) }
+    /// `end` is where a file filled with silence past its last reading ends.
+    public func reset(endingAt end: ContinuousClock.Instant? = nil) {
+        reading.withLock { $0 = Reading(endedAt: end ?? $0.lastReadingAt ?? $0.endedAt) }
     }
 
     /// Returns `seconds` after the first reading, which a live take can get long before its model is ready, or once
