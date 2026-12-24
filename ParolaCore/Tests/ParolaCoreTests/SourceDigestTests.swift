@@ -48,6 +48,36 @@ struct SourceDigestTests {
         #expect(try SourceDigest.compute(contentsOf: head) != SourceDigest.compute(contentsOf: full))
     }
 
+    @Test("hashing a big file never holds much of it in memory")
+    func memoryStaysFlat() throws {
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("film.mov")
+        try Data().write(to: url)
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: 1 << 30)
+        try handle.close()
+
+        let before = Self.memoryInUse()
+        var highest = before
+        _ = try SourceDigest.compute(contentsOf: url) {
+            highest = max(highest, Self.memoryInUse())
+            return false
+        }
+        #expect(highest - before < 512 << 20)
+    }
+
+    private static func memoryInUse() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint) : 0
+    }
+
     @Test("a cancelled hash returns nothing")
     func cancellation() throws {
         let dir = try scratch()

@@ -15,6 +15,7 @@ final class ShareInboxImporter {
     private var importAgain = false
     var onExistingEntry: (@MainActor (LibraryEntry.ID) -> Void)?
     var onGaveUp: (@MainActor (String) -> Void)?
+    var digest: @Sendable (URL) async -> String? = { await SourceDigest.digest(of: $0) }
 
     init(library: LibraryStore, coordinator: TranscriptionCoordinator, background: BackgroundRunController? = nil) {
         self.library = library
@@ -46,28 +47,28 @@ final class ShareInboxImporter {
         for (index, queued) in items.enumerated() {
             coordinator.sharedFilesInLine = items.count - index
             if background?.batchHasStopped == true { return }
-            var item = queued
-            if item.info.attempts >= Self.maxAttempts {
-                await giveUp(item)
+            guard queued.info.attempts < Self.maxAttempts else {
+                await giveUp(queued, digest: "")
                 background?.skipItem()
                 continue
             }
-            if await dropIfImported(item) {
+            // Hashing a huge file can end the app as well, so it counts as a try until it is over.
+            guard let hashing = ShareInbox.beginAttempt(queued) else { return couldNotCount() }
+            let digest = await digest(queued.audio)
+            var item = ShareInbox.giveBackAttempt(hashing) ?? hashing
+            if await dropIfImported(item, digest: digest) {
                 background?.skipItem()
                 continue
             }
             await coordinator.waitUntilIdle()
-            let digest = await SourceDigest.digest(of: item.audio)
+            // What ran meanwhile may have been the same file.
             if await dropIfImported(item, digest: digest) {
                 background?.skipItem()
                 continue
             }
             await coordinator.waitUntilIdle()
             if background?.batchHasStopped == true { return }
-            guard let started = ShareInbox.beginAttempt(item) else {
-                logger.error("Could not record an attempt for a shared file; leaving it in the Inbox")
-                return
-            }
+            guard let started = ShareInbox.beginAttempt(item) else { return couldNotCount() }
             item = started
             coordinator.sharedFilesInLine = items.count - index - 1
             switch await coordinator.transcribeImportedFile(at: item.audio, digest: digest) {
@@ -80,7 +81,7 @@ final class ShareInboxImporter {
                     _ = ShareInbox.giveBackAttempt(item)
                     return
                 }
-                if item.info.attempts >= Self.maxAttempts { await giveUp(item) }
+                if item.info.attempts >= Self.maxAttempts { await giveUp(item, digest: digest ?? "") }
             case .stopped, .cancelled, .blocked:
                 _ = ShareInbox.giveBackAttempt(item)
                 return
@@ -88,18 +89,21 @@ final class ShareInboxImporter {
         }
     }
 
-    private func dropIfImported(_ item: ShareInboxItem, digest known: String? = nil) async -> Bool {
-        let digest: String?
-        if let known { digest = known } else { digest = await SourceDigest.digest(of: item.audio) }
+    private func couldNotCount() {
+        logger.error("Could not record an attempt for a shared file; leaving it in the Inbox")
+    }
+
+    private func dropIfImported(_ item: ShareInboxItem, digest: String?) async -> Bool {
         guard let digest, let existing = await library.findEntry(digest: digest) else { return false }
         ShareInbox.remove(item)
         onExistingEntry?(existing.id)
         return true
     }
 
-    private func giveUp(_ item: ShareInboxItem) async {
+    /// With an empty digest the library takes the file without reading it, which may be what ended the app.
+    private func giveUp(_ item: ShareInboxItem, digest: String) async {
         let name = item.audio.deletingPathExtension().lastPathComponent
-        guard await coordinator.landUntranscribed(audio: item.audio) != nil else { return }
+        guard await coordinator.landUntranscribed(audio: item.audio, digest: digest) != nil else { return }
         ShareInbox.remove(item)
         onGaveUp?(name)
     }

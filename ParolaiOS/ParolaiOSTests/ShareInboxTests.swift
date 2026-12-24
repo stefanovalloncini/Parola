@@ -121,6 +121,32 @@ struct ShareInboxTests {
         #expect(await rig.library.list().count == 1)
     }
 
+    @Test("A file that ends the app while it is hashed is given up without being read again", .timeLimit(.minutes(1)))
+    func hashingCountsAsAnAttempt() async throws {
+        let rig = try makeRig()
+        _ = try share(rig, samples: 20_000, name: "Film.wav")
+        let inbox = rig.inbox
+        let hashed = Counter()
+        let counted = Counter()
+        rig.importer.digest = { _ in
+            hashed.bump()
+            if ShareInbox.pending(root: inbox).first?.info.attempts == 1 { counted.bump() }
+            return nil
+        }
+        await rig.importer.importPending(from: inbox)
+        #expect(hashed.count == 1 && counted.count == 1)
+
+        var crashed = try share(rig, samples: 24_000, name: "Longer film.wav")
+        crashed = try #require(ShareInbox.beginAttempt(crashed))
+        _ = try #require(ShareInbox.beginAttempt(crashed))
+        await rig.importer.importPending(from: inbox)
+
+        #expect(hashed.count == 1)
+        #expect(ShareInbox.pending(root: inbox).isEmpty)
+        let entry = try #require(await rig.library.list().first { $0.title == "Longer film" })
+        #expect(entry.sourceDigest == "")
+    }
+
     @Test("A download that fails does not count against the item", .timeLimit(.minutes(1)))
     func transientFailureKeepsAttempts() async throws {
         let rig = try makeRig(transcribe: { _, _, _ in throw URLError(.notConnectedToInternet) })

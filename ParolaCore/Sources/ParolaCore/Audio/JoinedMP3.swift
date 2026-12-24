@@ -30,9 +30,14 @@ enum JoinedMP3 {
         defer { try? copy.close() }
         if let tags = try input.read(upToCount: Int(header.lowerBound)) { try copy.write(contentsOf: tags) }
         try input.seek(toOffset: header.upperBound)
-        while let data = try input.read(upToCount: 1 << 20), !data.isEmpty {
+        var more = true
+        while more {
             if stop.isStopped { throw CancellationError() }
-            try copy.write(contentsOf: data)
+            more = try autoreleasepool {
+                guard let data = try input.read(upToCount: 1 << 20), !data.isEmpty else { return false }
+                try copy.write(contentsOf: data)
+                return true
+            }
         }
     }
 

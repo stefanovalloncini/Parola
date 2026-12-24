@@ -16,10 +16,15 @@ public enum SourceDigest {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hasher = SHA256()
-        while true {
+        var more = true
+        while more {
             if isCancelled() { return nil }
-            guard let chunk = try handle.read(upToCount: chunkBytes), !chunk.isEmpty else { break }
-            hasher.update(data: chunk)
+            // Without a pool of its own every chunk stays in memory until the caller's drains, which on GCD is after the whole file.
+            more = try autoreleasepool {
+                guard let chunk = try handle.read(upToCount: chunkBytes), !chunk.isEmpty else { return false }
+                hasher.update(data: chunk)
+                return true
+            }
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
