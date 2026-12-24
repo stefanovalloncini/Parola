@@ -31,6 +31,13 @@ struct WordsSettings: View {
         let visible = visibleRuleIDs
         return List {
             Section {
+                Button {
+                    added = FindReplaceRule(find: "", replace: "", wholeWord: true)
+                    isAdding = true
+                } label: {
+                    Label("Add Word", systemImage: "plus.circle.fill")
+                        .foregroundStyle(DS.Color.accentInk)
+                }
                 if visible.isEmpty && !model.listedWordRules.isEmpty {
                     ContentUnavailableView.search(text: query)
                         .listRowBackground(Color.clear)
@@ -55,16 +62,11 @@ struct WordsSettings: View {
                         model.wordRules.move(fromOffsets: source, toOffset: destination)
                     }
                 }
-                Button {
-                    added = FindReplaceRule(find: "", replace: "", wholeWord: true)
-                    isAdding = true
-                } label: {
-                    Label("Add Word", systemImage: "plus.circle.fill")
-                        .foregroundStyle(DS.Color.accentInk)
-                }
             } footer: {
                 if KeyboardSupport.isIncluded {
                     Text("Entries run top to bottom, on dictated text, on transcripts or on both. Dictation entries and starred ones also go to the speech model as vocabulary, so it hears those words right more often. Used counts how many times an entry changed text.")
+                } else if model.listedWordRules.isEmpty {
+                    Text("Add a word the model gets wrong and how to write it. Parola corrects it in new transcripts.")
                 } else {
                     Text("Entries run top to bottom on your transcripts. Used counts how many times an entry changed text.")
                 }
@@ -78,7 +80,9 @@ struct WordsSettings: View {
         }
         .searchable(when: showsControls, text: $query, prompt: "Search words…")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            if !model.listedWordRules.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            }
             if showsControls {
                 ToolbarItem(placement: .topBarTrailing) { RuleFilterMenu(filter: $filter, includesRegex: true) }
             }

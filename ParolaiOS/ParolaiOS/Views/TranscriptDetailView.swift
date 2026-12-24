@@ -312,15 +312,14 @@ struct TranscriptDetailView: View {
         Menu {
             Button("Summarize") { summarize(loaded) }
             Divider()
-            ForEach(Prompt.builtIns) { prompt in
-                Button(prompt.displayName()) {
-                    model.runPrompt(prompt, on: loaded.document.transcript, of: entryID)
-                }
-            }
-            Divider()
+            prompts(.often, on: loaded)
             Button("YouTube Chapters") {
                 model.generateYouTubeChapters(for: loaded.document.transcript, of: entryID)
             }
+            Divider()
+            Menu("Rewrite") { prompts(.rewrite, on: loaded) }
+            Menu("Translate") { prompts(.translate, on: loaded) }
+            Menu("More") { prompts(.more, on: loaded) }
         } label: {
             if let running = model.runningPrompt, running.entryID != entryID {
                 ProgressView().controlSize(.small)
@@ -332,22 +331,25 @@ struct TranscriptDetailView: View {
         .accessibilityLabel(Text("Prompts"))
     }
 
+    private func prompts(_ group: PromptGroup, on loaded: LoadedEntry) -> some View {
+        ForEach(group.prompts) { prompt in
+            Button(prompt.displayName()) {
+                model.runPrompt(prompt, on: loaded.document.transcript, of: entryID)
+            }
+        }
+    }
+
     private func moreMenu(_ loaded: LoadedEntry) -> some View {
         Menu {
-            Button {
-                part = .transcript
-                isFinding = true
-            } label: { Label("Find in Transcript", systemImage: "magnifyingglass") }
-                .disabled(transcriptIsEmpty)
-            Button {
-                part = .notes
-                writeRequest += 1
-            } label: { Label("Add Note", systemImage: "note.text.badge.plus") }
-            Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
-            Button { showingLabels = true } label: { Label("Labels…", systemImage: "tag") }
-            if loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
-                Button { confirmingTranscribeAgain = true } label: { Label("Transcribe Again", systemImage: "waveform") }
-                    .disabled(model.coordinator.isOccupied)
+            if !transcriptIsEmpty {
+                Button {
+                    part = .transcript
+                    isFinding = true
+                } label: { Label("Find in Transcript", systemImage: "magnifyingglass") }
+                Button { UIPasteboard.general.string = shareText } label: {
+                    Label("Copy Transcript", systemImage: "doc.on.doc")
+                }
+                .disabled(shareText.isEmpty)
             }
             if playback.hasAudio {
                 Menu {
@@ -360,14 +362,24 @@ struct TranscriptDetailView: View {
                     Label("Playback Speed", systemImage: "gauge.with.dots.needle.33percent")
                 }
             }
-            Button { UIPasteboard.general.string = shareText } label: {
-                Label("Copy Transcript", systemImage: "doc.on.doc")
-            }
-            .disabled(shareText.isEmpty)
+            Divider()
+            Button {
+                part = .notes
+                writeRequest += 1
+            } label: { Label("Add Note", systemImage: "note.text.badge.plus") }
             Button {
                 renameText = title
                 renaming = true
             } label: { Label("Rename…", systemImage: "pencil") }
+            Button { showingLabels = true } label: { Label("Labels…", systemImage: "tag") }
+            if !speakers.isEmpty {
+                Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
+            }
+            if loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
+                Divider()
+                Button { confirmingTranscribeAgain = true } label: { Label("Transcribe Again", systemImage: "waveform") }
+                    .disabled(model.coordinator.isOccupied)
+            }
             Divider()
             if model.canDeleteAudio(of: listedEntry ?? loaded.entry) {
                 Button(role: .destructive) { confirmingAudioDelete = true } label: {
@@ -580,6 +592,26 @@ struct TranscriptDetailView: View {
 
     static func speakerLabel(for speaker: String?) -> String? {
         TranscriptParagraphRule.speakerLabel(for: speaker)
+    }
+}
+
+/// The built-in prompts by what they do to a transcript. The two made for dictating code and requests are of no use on one.
+private enum PromptGroup: CaseIterable {
+    case often, rewrite, translate, more
+
+    private var names: [String] {
+        switch self {
+        case .often: ["Action items", "Follow-up email", "Highlight key points", "Bullet points"]
+        case .rewrite: ["Cleanup", "Split into paragraphs", "Concise", "Paraphrase", "Professional tone", "Casual", "Note"]
+        case .translate: ["Translate to English", "Translate to Italian"]
+        case .more: []
+        }
+    }
+
+    var prompts: [Prompt] {
+        guard self == .more else { return names.compactMap { name in Prompt.builtIns.first { $0.name == name } } }
+        let placed = Set(Self.allCases.flatMap(\.names) + ["Code comment", "Assistant"])
+        return Prompt.builtIns.filter { !placed.contains($0.name) }
     }
 }
 

@@ -52,6 +52,12 @@ struct ParolaiOSApp: App {
 struct ParolaShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
+            intent: StartRecordingIntent(),
+            phrases: ["Start recording in \(.applicationName)"],
+            shortTitle: "Start Recording",
+            systemImageName: "record.circle"
+        )
+        AppShortcut(
             intent: OpenLastTranscriptIntent(),
             phrases: [
                 "Open my last \(.applicationName) transcript",
@@ -61,28 +67,22 @@ struct ParolaShortcuts: AppShortcutsProvider {
             systemImageName: "doc.text"
         )
         AppShortcut(
-            intent: StartRecordingIntent(),
-            phrases: ["Start recording in \(.applicationName)"],
-            shortTitle: "Start Recording",
-            systemImageName: "record.circle"
-        )
-        AppShortcut(
             intent: SearchTranscriptsIntent(),
             phrases: ["Search \(.applicationName) transcripts"],
             shortTitle: "Search Transcripts",
             systemImageName: "magnifyingglass"
         )
         AppShortcut(
-            intent: GetTranscriptSummaryIntent(),
-            phrases: ["Get a \(.applicationName) summary"],
-            shortTitle: "Get Summary",
-            systemImageName: "text.quote"
-        )
-        AppShortcut(
             intent: AddToNoteIntent(),
             phrases: ["Add to a note in \(.applicationName)"],
             shortTitle: "Add to Note",
             systemImageName: "note.text.badge.plus"
+        )
+        AppShortcut(
+            intent: GetTranscriptSummaryIntent(),
+            phrases: ["Get a \(.applicationName) summary"],
+            shortTitle: "Get Summary",
+            systemImageName: "text.quote"
         )
     }
 }

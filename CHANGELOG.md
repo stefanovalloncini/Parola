@@ -52,6 +52,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - Live Captions work with Parakeet and Apple Speech too, and go on after a call.
 - Without Apple Intelligence, as on an iPhone 12, summaries, prompts and chat aren't shown, and Settings says why. A summary or chat that came with a transcript can still be read.
 - Only models your iPhone has the memory for are offered. With 6 GB, Whisper Small is the recommended one.
+- Settings, menus and lists are in a clearer order, with your own ignored phrases before the suggested ones.
 - The app is in Spanish, French and German too.
 - Siri and Shortcuts ask for the unlock before they read or change transcripts. Actions that couldn't run there are gone, and the dictation keyboard is left out for now.
 - A recording stops and says why when the iPhone is full, and waits when the microphone goes away. One with words missing is transcribed again from its audio.

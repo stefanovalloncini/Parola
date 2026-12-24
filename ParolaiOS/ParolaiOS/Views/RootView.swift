@@ -264,12 +264,14 @@ struct RootView: View {
 
     private var moreMenu: some View {
         Menu {
-            Picker("Sort", selection: $sort) {
+            Picker(selection: $sort) {
                 ForEach(LibrarySort.allCases) { order in
                     Text(order.label).tag(order)
                 }
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
             }
-            .pickerStyle(.inline)
+            .pickerStyle(.menu)
             if !model.labels.known.isEmpty {
                 Picker(selection: Bindable(model.labels).filter) {
                     Text("All Labels").tag(String?.none)

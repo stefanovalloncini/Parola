@@ -32,6 +32,16 @@ enum LanguageCatalog {
         LanguageOption(code: "hi", labelKey: "language.hi")
     ]
 
+    /// By name, with the languages this device is set to on top.
+    static func listed(_ options: [LanguageOption], preferred: [String] = Locale.preferredLanguages) -> [LanguageOption] {
+        let own = preferred.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
+        func place(_ option: LanguageOption) -> Int { option.code.flatMap(own.firstIndex) ?? own.count }
+        return options.sorted {
+            let (left, right) = (place($0), place($1))
+            return left == right ? displayName(for: $0).localizedStandardCompare(displayName(for: $1)) == .orderedAscending : left < right
+        }
+    }
+
     static func label(for code: String?) -> LocalizedStringKey {
         if code == nil { return auto.label }
         return extended.first(where: { $0.code == code })?.label ?? LocalizedStringKey("language.unknown")
@@ -66,12 +76,12 @@ struct LanguagePicker: View {
     }
 
     private var filteredCommon: [LanguageOption] {
-        LanguageCatalog.common.filter { LanguageCatalog.matches($0, query: query) }
+        LanguageCatalog.listed(LanguageCatalog.common).filter { LanguageCatalog.matches($0, query: query) }
     }
 
     private var filteredOther: [LanguageOption] {
         let commonCodes = Set(LanguageCatalog.common.compactMap(\.code))
-        return LanguageCatalog.extended
+        return LanguageCatalog.listed(LanguageCatalog.extended)
             .filter { option in
                 guard let code = option.code else { return false }
                 return !commonCodes.contains(code)
@@ -86,7 +96,7 @@ struct LanguagePicker: View {
     private var compactPicker: some View {
         VStack(alignment: .leading, spacing: 12) {
             optionRow(LanguageCatalog.auto)
-            ForEach(LanguageCatalog.common) { option in
+            ForEach(LanguageCatalog.listed(LanguageCatalog.common)) { option in
                 optionRow(option)
             }
             Button {

@@ -9,31 +9,18 @@ struct IgnoredSegmentsSettings: View {
     @State private var pastingList = false
     /// The phrase being typed, kept out of the list until it says something.
     @State private var draft: IgnoredSegmentRule?
+    /// The phrases Parola came with, listed after the person's own. Settled as the page opens and when one is added or deleted, so a row stays put while its text is edited.
+    @State private var suggestedIDs: Set<IgnoredSegmentRule.ID> = []
     @FocusState private var focusedPhrase: IgnoredSegmentRule.ID?
 
     private var showsControls: Bool { model.ignoredSegmentRules.count >= RuleList.controlsThreshold }
 
     var body: some View {
-        @Bindable var model = model
+        let visible = visibleRules
+        let own = visible.filter { !suggestedIDs.contains($0.id) }
+        let suggested = visible.filter { suggestedIDs.contains($0.id) }
         return List {
             Section {
-                if filteredRuleIDs.isEmpty, !model.ignoredSegmentRules.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                        .listRowBackground(Color.clear)
-                } else {
-                    ForEach($model.ignoredSegmentRules) { $rule in
-                        if filteredRuleIDs.contains(rule.id) { PhraseRow(rule: $rule, focused: $focusedPhrase) }
-                    }
-                    .onDelete { offsets in
-                        let ids = offsets.map { model.ignoredSegmentRules[$0].id }
-                        model.ignoredSegmentRules.removeAll { ids.contains($0.id) }
-                    }
-                }
-                if let draft {
-                    PhraseRow(rule: Binding(get: { self.draft ?? draft }, set: { self.draft = $0 }), focused: $focusedPhrase)
-                        .onAppear { focusedPhrase = draft.id }
-                        .id(draft.id)
-                }
                 Button {
                     keepDraft()
                     draft = IgnoredSegmentRule(pattern: "")
@@ -41,30 +28,42 @@ struct IgnoredSegmentsSettings: View {
                     Label("Add Phrase", systemImage: "plus.circle.fill")
                         .foregroundStyle(DS.Color.accentInk)
                 }
-                Button {
-                    let count = model.addSuggestedIgnoredPhrases()
-                    added = (count, model.ignoredSegmentRules.count)
-                } label: {
-                    Label("Add Suggested Phrases", systemImage: "plus.circle.fill")
-                        .foregroundStyle(DS.Color.accentInk)
+                if let draft {
+                    PhraseRow(rule: Binding(get: { self.draft ?? draft }, set: { self.draft = $0 }), focused: $focusedPhrase)
+                        .onAppear { focusedPhrase = draft.id }
+                        .id(draft.id)
                 }
-                .disabled(SuggestedIgnoredPhrases.missing(from: model.ignoredSegmentRules).isEmpty)
                 Button {
                     pastingList = true
                 } label: {
                     Label("Paste a List…", systemImage: "list.clipboard")
                         .foregroundStyle(DS.Color.accentInk)
                 }
-            } header: {
-                Text("Phrases")
+                if !SuggestedIgnoredPhrases.missing(from: model.ignoredSegmentRules).isEmpty {
+                    Button {
+                        let count = model.addSuggestedIgnoredPhrases()
+                        added = (count, model.ignoredSegmentRules.count)
+                    } label: {
+                        Label("Add Suggested Phrases", systemImage: "plus.circle.fill")
+                            .foregroundStyle(DS.Color.accentInk)
+                    }
+                }
             } footer: {
                 Text(footer)
             }
+            if visible.isEmpty, !model.ignoredSegmentRules.isEmpty {
+                ContentUnavailableView.search(text: query)
+                    .listRowBackground(Color.clear)
+            }
+            if !own.isEmpty { phrases(own, title: "Phrases") }
+            if !suggested.isEmpty { phrases(suggested, title: "Suggested") }
         }
         .tint(DS.Color.accentFill)
         .onChange(of: focusedPhrase) { old, _ in
             if old != nil, old == draft?.id { keepDraft() }
         }
+        .onAppear { sortOutSuggested() }
+        .onChange(of: model.ignoredSegmentRules.count) { _, _ in sortOutSuggested() }
         .onDisappear { keepDraft() }
         .sheet(isPresented: $pastingList) {
             PhraseListSheet { text in
@@ -74,11 +73,29 @@ struct IgnoredSegmentsSettings: View {
         }
         .searchable(when: showsControls, text: $query, prompt: "Search phrases")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            if !model.ignoredSegmentRules.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+            }
             if showsControls {
                 ToolbarItem(placement: .topBarTrailing) { RuleFilterMenu(filter: $filter) }
             }
         }
+    }
+
+    private func phrases(_ rules: [IgnoredSegmentRule], title: LocalizedStringKey) -> some View {
+        @Bindable var model = model
+        return Section(title) {
+            ForEach(rules) { PhraseRow(rule: RuleList.binding(to: $0, in: $model.ignoredSegmentRules), focused: $focusedPhrase) }
+                .onDelete { offsets in
+                    let ids = offsets.map { rules[$0].id }
+                    model.ignoredSegmentRules.removeAll { ids.contains($0.id) }
+                }
+        }
+    }
+
+    private func sortOutSuggested() {
+        let known = Set(SuggestedIgnoredPhrases.defaults)
+        suggestedIDs = Set(model.ignoredSegmentRules.filter { known.contains($0.pattern) }.map(\.id))
     }
 
     private func keepDraft() {
@@ -94,17 +111,11 @@ struct IgnoredSegmentsSettings: View {
         return base + " " + String(localized: "Phrases added: \(added.count).")
     }
 
-    private var filteredRuleIDs: Set<IgnoredSegmentRule.ID> {
+    private var visibleRules: [IgnoredSegmentRule] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return Set(
-            model.ignoredSegmentRules
-                .filter { filter.matches(enabled: $0.enabled) }
-                .filter { rule in
-                    guard !trimmed.isEmpty else { return true }
-                    return rule.pattern.lowercased().contains(trimmed)
-                }
-                .map(\.id)
-        )
+        return model.ignoredSegmentRules.filter {
+            filter.matches(enabled: $0.enabled) && (trimmed.isEmpty || $0.pattern.lowercased().contains(trimmed))
+        }
     }
 }
 

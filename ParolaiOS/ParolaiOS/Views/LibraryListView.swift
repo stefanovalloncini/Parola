@@ -404,11 +404,11 @@ struct LibraryListView: View {
             renaming = entry
         } label: { Label("Rename…", systemImage: "pencil") }
         Button { labeling = entry } label: { Label("Labels…", systemImage: "tag") }
-        Menu {
-            ForEach(EntryCategory.allCases.filter { $0 != entry.category }, id: \.self) { target in
-                Button(String(localized: Self.label(for: target))) { model.setCategory(target, for: entry.id) }
+        ForEach(Self.categories.filter { $0 != entry.category }, id: \.self) { target in
+            Button { model.setCategory(target, for: entry.id) } label: {
+                Label("Move to \(String(localized: Self.label(for: target)))", systemImage: "folder")
             }
-        } label: { Label("Move to", systemImage: "folder") }
+        }
         Divider()
         if model.canDeleteAudio(of: entry) {
             Button(role: .destructive) { deletingAudio = entry } label: {

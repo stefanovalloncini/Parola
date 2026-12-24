@@ -14,6 +14,13 @@ struct AutoExportSettings: View {
         @Bindable var model = model
         return List {
             Section {
+                Button {
+                    added = AutoExportRule(sourceExtensions: [], presetIDs: [])
+                    isAdding = true
+                } label: {
+                    Label("Add Rule", systemImage: "plus.circle.fill")
+                        .foregroundStyle(DS.Color.accentInk)
+                }
                 if filteredRuleIDs.isEmpty, !model.autoExportRules.isEmpty {
                     ContentUnavailableView.search(text: query)
                         .listRowBackground(Color.clear)
@@ -40,13 +47,6 @@ struct AutoExportSettings: View {
                         let ids = offsets.map { model.autoExportRules[$0].id }
                         model.autoExportRules.removeAll { ids.contains($0.id) }
                     }
-                }
-                Button {
-                    added = AutoExportRule(sourceExtensions: [], presetIDs: [])
-                    isAdding = true
-                } label: {
-                    Label("Add Rule", systemImage: "plus.circle.fill")
-                        .foregroundStyle(DS.Color.accentInk)
                 }
             } header: {
                 Text("Rules")
@@ -133,6 +133,8 @@ private struct AutoExportRuleEditor: View {
                     }
             } header: {
                 Text("When source is")
+            } footer: {
+                Text("Leave it empty for every file and recording.")
             }
             Section {
                 FlowLayout(spacing: DS.Spacing.small) {
