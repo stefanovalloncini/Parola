@@ -2923,6 +2923,7 @@ final class AppModel {
         refreshModelSizes()
         refreshModelsDiskSpace()
         refreshSupersededCopies()
+        resumeLivePasses()
     }
 
     /// The selected model while it is on its way, for a run or on its own — a scan mid-download must not correct it away as if uninstalled.
