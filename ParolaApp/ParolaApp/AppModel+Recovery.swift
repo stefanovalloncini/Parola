@@ -329,11 +329,11 @@ extension AppModel {
     }
 
     /// A full transcription that waits or runs has a checkpoint until it lands or is given up, so the next launch finishes what a quit or a crash cut off.
-    func keepLivePass(_ pass: LivePass) async -> Int {
+    func keepLivePass(_ pass: LivePass) -> Int {
         recoveryGeneration += 1
         let generation = recoveryGeneration
         recoveryFileIDs[generation] = UUID()
-        let write = writeRecoveryFile(generation: generation, RecoveryCheckpoint(
+        writeRecoveryFile(generation: generation, RecoveryCheckpoint(
             kind: .livePass,
             startedAt: Date(),
             modelName: pass.options.model ?? settings.selectedModel,
@@ -342,7 +342,6 @@ extension AppModel {
             liveNaming: pass.naming,
             options: pass.options
         ))
-        _ = await write?.value
         return generation
     }
 
@@ -541,7 +540,8 @@ extension AppModel {
         found = collapsingShared(found)
         recoveryReferencedFiles = live.union((found + waiting).flatMap(\.referencedPaths))
         foldWaitingMicTracks(waiting)
-        resumeLivePasses(owedPasses)
+        for checkpoint in owedPasses { _ = adoptRecovery(checkpoint) }
+        resumeLivePasses()
         guard let newest = found.max(by: { $0.startedAt < $1.startedAt }) else { return }
         for older in found where older.id != newest.id {
             keepRecoveredTake(older, releasingReferencesWhenSaved: true)

@@ -93,32 +93,34 @@ extension AppModel {
             }
             pass.snapshot = edits
             _ = try? await library.stampLiveText(of: entry.id, landed: edits)
-            pass.recovery = await keepLivePass(pass)
+            pass.recovery = keepLivePass(pass)
             livePassQueue.insert(pass, at: 0)
             livePassStates[entry.id] = .waiting
             pumpLivePasses()
+            await pendingRecoveryWrite?.value
         }
     }
 
     /// Launches that may start the same pass; one that brings Parola down each time then waits for the person.
     static let livePassLaunchLimit = 5
 
-    /// The passes a quit or a crash cut off, back in line in the order their takes were made.
-    func resumeLivePasses(_ checkpoints: [RecoveryCheckpoint]) {
-        let owed = checkpoints.sorted { $0.startedAt < $1.startedAt }.map { ($0, adoptRecovery($0)) }
+    /// The passes a quit or a crash cut off, back in line in the order their takes were made. Asked for at launch, and after each scan of the models for one whose model was away or still coming.
+    func resumeLivePasses() {
+        let owed = recoveryCheckpoints.filter { $0.value.kind == .livePass }.sorted { $0.value.startedAt < $1.value.startedAt }.map(\.key)
         guard !owed.isEmpty else { return }
         Task { @MainActor [weak self] in
             guard let self else { return }
             if !libraryLoaded { await refreshLibraryAndWait() }
-            for (checkpoint, recovery) in owed { await resumeLivePass(checkpoint, recovery: recovery) }
+            await awaitModelListRefresh()
+            for recovery in owed { await resumeLivePass(recovery) }
         }
     }
 
-    /// The pass goes on only over live text nobody changed, on a model this Mac has. Otherwise the live text stays, and the take gets its steps now.
-    private func resumeLivePass(_ checkpoint: RecoveryCheckpoint, recovery: Int) async {
+    /// The pass goes on only over live text nobody changed. Where it can't, the live text stays, and the take gets its steps now.
+    private func resumeLivePass(_ recovery: Int) async {
+        guard let checkpoint = recoveryCheckpoints[recovery], let entryID = checkpoint.entryID, !entryAudioIsBusy(entryID) else { return }
         let loaded: LoadedEntry
         do {
-            guard let entryID = checkpoint.entryID else { return endRecovery(recovery) }
             loaded = try await library.load(entryID)
         } catch is LibraryStore.LibraryError {
             return endRecovery(recovery)
@@ -126,48 +128,63 @@ extension AppModel {
             return
         }
         let entry = loaded.entry
-        guard entry.holdsLiveText, entry.deletedAt == nil else { return endRecovery(recovery) }
-        let untouched = (try? await library.untouchedLiveText(of: entry.id)) ?? nil
+        // Full words Transcribe Again didn't make are the pass's own: a crash cut its landing off, and the take still gets its steps.
+        guard entry.deletedAt == nil, entry.holdsLiveText || entry.manifest.transcribedAt == nil else { return endRecovery(recovery) }
+        let untouched = (try? await library.untouchedLiveText(of: entryID)) ?? nil
+        // Nothing suspends from here on, so a quit, a run on the entry or another round of this that came first is seen.
+        guard !quitPending, recoveryCheckpoints[recovery] != nil, !entryAudioIsBusy(entryID) else { return }
         let asked = checkpoint.options ?? makeOptions(
             task: settings.translate ? .translate : .transcribe, model: checkpoint.modelName, language: checkpoint.language,
             source: entry.manifest.source
         )
-        let options = livePassOptions(asked, spoken: loaded.document.transcript.language)
-        let pass = LivePass(
-            entryID: entry.id, options: options ?? asked,
-            snapshot: untouched ?? EntryEdits(loaded.document), live: loaded.document.transcript, source: entry.manifest.source,
-            category: entry.category, title: LibraryEntryDisplay.title(for: entry), takeID: nil,
+        var pass = LivePass(
+            entryID: entryID, options: asked, snapshot: untouched ?? EntryEdits(loaded.document), live: loaded.document.transcript,
+            source: entry.manifest.source, category: entry.category, title: LibraryEntryDisplay.title(for: entry), takeID: nil,
             audioDuration: loaded.document.transcript.durationSeconds, naming: checkpoint.liveNaming ?? LiveSpeakerNaming(),
             recovery: recovery
         )
         let launches = (checkpoint.launches ?? 0) + 1
-        guard untouched != nil, options != nil, loaded.document.audioURL != nil, launches <= Self.livePassLaunchLimit else {
-            finishLiveLanding(of: pass, entry: entry, using: pass.live)
+        let mayRun = untouched != nil && loaded.document.audioURL != nil && launches <= Self.livePassLaunchLimit
+        switch mayRun ? livePassStart(asked, spoken: loaded.document.transcript.language) : .never {
+        case .later:
             return
+        case .never:
+            finishLiveLanding(of: pass, entry: entry, using: pass.live)
+        case .now(let options):
+            changeRecoveryCheckpoint(recovery) { $0.launches = launches }
+            pass.options = options
+            ParolaLog.notice(.appRecovery, "a take's full transcription goes on from the last launch")
+            livePassQueue.append(pass)
+            livePassStates[entryID] = .waiting
+            pumpLivePasses()
         }
-        await rewriteRecoveryCheckpoint(recovery) { $0.launches = launches }
-        // Transcribe pressed meanwhile, or a quit: the checkpoint stays for the next launch, which finds what became of it.
-        guard !quitPending, !entryAudioIsBusy(entry.id) else { return }
-        ParolaLog.notice(.appRecovery, "a take's full transcription goes on from the last launch")
-        livePassQueue.append(pass)
-        livePassStates[entry.id] = .waiting
-        pumpLivePasses()
     }
 
-    /// The run as the take's Stop set it up. With its model gone, the selected one steps in where it takes the language; nil when it doesn't, or isn't here either.
-    private func livePassOptions(_ asked: TranscriptionOptions, spoken: String) -> TranscriptionOptions? {
-        if let model = asked.model, isModelInstalled(model) { return asked }
+    private enum LivePassStart {
+        case now(TranscriptionOptions)
+        /// Its model is away, broken or still on its way.
+        case later
+        case never
+    }
+
+    /// The run as the take's Stop set it up. With its model gone for good, the selected one steps in where it takes the language.
+    private func livePassStart(_ asked: TranscriptionOptions, spoken: String) -> LivePassStart {
+        if let model = asked.model {
+            if isModelInstalled(model) { return .now(asked) }
+            if modelDownload.mayComeBack(model) { return .later }
+        }
         let standIn = settings.selectedModel
         let caps = ModelCatalog.staticCapabilities(forID: standIn) ?? .whisperKitDefaults
         let languages = LanguageChoices.scope(
             caps.supportedLanguages, engine: LanguageChoices.engine(of: standIn), appleSpeech: appleSpeechLanguageCodes
         )
-        guard isModelInstalled(standIn), languages.allows(asked.language ?? spoken) else { return nil }
+        guard languages.allows(asked.language ?? spoken) else { return .never }
+        guard isModelInstalled(standIn) else { return modelDownload.mayComeBack(standIn) ? .later : .never }
         var options = asked
         options.model = standIn
         if !caps.supportsTranslate { options.task = .transcribe }
         options.diarize = asked.diarize && caps.supportsDiarization
-        return options
+        return .now(options)
     }
 
     /// The landing steps and the Stop Recording intent's answer, on the transcript the entry ends up with.

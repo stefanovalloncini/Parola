@@ -88,6 +88,11 @@ final class ModelDownload {
         folderIsAway || needsRepair(id)
     }
 
+    /// A model that isn't on this Mac now but may be again without anyone picking it: its disk is away, it needs repair, or its download runs or was cut off by the last quit.
+    func mayComeBack(_ id: String) -> Bool {
+        isExpected(id) || isComing(id) || incomplete[id]?.isComing == true || lane.unfinishedAtQuit.contains(id)
+    }
+
     // MARK: - Downloads
 
     /// The models on their way or waiting, in line order.
