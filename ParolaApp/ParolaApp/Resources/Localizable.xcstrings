@@ -75183,6 +75183,93 @@
         }
       }
     },
+    "This recording hasn't been transcribed yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Aufnahme wurde noch nicht transkribiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta grabación aún no se ha transcrito."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet enregistrement n'a pas encore été transcrit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa registrazione non è ancora stata trascritta."
+          }
+        }
+      }
+    },
+    "Not Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht gesichert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin guardar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non enregistré"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non salvata"
+          }
+        }
+      }
+    },
+    "Parola couldn't save this recording to your library. It's kept, and Parola offers it again the next time it opens.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte diese Aufnahme nicht in der Mediathek sichern. Sie bleibt erhalten, und Parola bietet sie beim nächsten Start wieder an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido guardar esta grabación en tu biblioteca. Se conserva, y Parola la vuelve a ofrecer la próxima vez que se abra."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu ajouter cet enregistrement à votre bibliothèque. Il est conservé, et Parola vous le proposera à nouveau à sa prochaine ouverture."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a salvare questa registrazione nella libreria. È conservata, e Parola la ripropone alla prossima apertura."
+          }
+        }
+      }
+    },
     "This recording was deleted.": {
       "extractionState": "manual",
       "localizations": {

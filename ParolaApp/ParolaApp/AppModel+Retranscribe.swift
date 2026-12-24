@@ -67,6 +67,12 @@ extension AppModel {
         return transcript.modelName.isEmpty && transcript.segments.isEmpty
     }
 
+    /// The take on screen couldn't be saved, so no page may say the library has it.
+    var openTakeIsNotSaved: Bool {
+        guard selectedEntryID == nil, let recordedTake, recordedTake.file == sourceFileURL else { return false }
+        return recordedTake.notSaved
+    }
+
     /// Transcribes the loaded entry's audio for the first time, with the selected model and language.
     func transcribeLoadedEntry() {
         retranscribeCurrentEntry(model: settings.selectedModel, language: settings.selectedLanguage)

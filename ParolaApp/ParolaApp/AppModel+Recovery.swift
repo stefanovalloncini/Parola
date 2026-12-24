@@ -827,9 +827,11 @@ extension AppModel {
             startRestoredArrivals()
             return
         }
+        let title = Self.recoveredRecordingTitle(startedAt: checkpoint.startedAt, category: checkpoint.category ?? .transcription)
         clearDerivedArtifacts()
         selectedEntryID = nil
         if let audioURL {
+            recordedTake = RecordedTake(file: audioURL, title: checkpoint.typedTitle ?? title, takeID: nil)
             sourceFileURL = audioURL
             installPlayer(for: audioURL)
         } else {
@@ -852,7 +854,7 @@ extension AppModel {
         saveTake(
             restored,
             audio: audioURL,
-            title: Self.recoveredRecordingTitle(startedAt: checkpoint.startedAt, category: checkpoint.category ?? .transcription),
+            title: title,
             source: checkpoint.source ?? .microphone,
             category: checkpoint.category ?? .transcription,
             landingAs: .recording,
