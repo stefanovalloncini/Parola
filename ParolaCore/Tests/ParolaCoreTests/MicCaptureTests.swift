@@ -156,6 +156,14 @@ final class FakeMicHardware: @unchecked Sendable {
 
     func advance(_ duration: Duration) { lock.withLock { manualNow = (manualNow ?? .now) + duration } }
 
+    private var slept = Duration.zero
+
+    /// The Mac sleeps for `duration`: the clock runs on, the take can't.
+    func sleep(_ duration: Duration) {
+        advance(duration)
+        lock.withLock { slept += duration }
+    }
+
     /// Another input the Mac lists under `uid`; one that `fails` refuses every start.
     func addDevice(_ uid: String, format: AVAudioFormat, name: String, fails: Bool = false) {
         lock.withLock { devices[uid] = (format, name, fails) }
@@ -171,7 +179,8 @@ final class FakeMicHardware: @unchecked Sendable {
             openInput: { [self] uid, exact in try open(uid, exact: exact) },
             hasInput: { [self] _ in lock.withLock { input } },
             inputName: { [self] uid in lock.withLock { uid.flatMap { devices[$0]?.name } ?? names.first } },
-            now: { [self] in lock.withLock { manualNow ?? ContinuousClock.now + arrivalOffset } }
+            now: { [self] in lock.withLock { manualNow ?? ContinuousClock.now + arrivalOffset } },
+            asleep: { [self] in lock.withLock { slept } }
         )
     }
 
