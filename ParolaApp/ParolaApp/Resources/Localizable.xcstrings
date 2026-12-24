@@ -42969,6 +42969,35 @@
         }
       }
     },
+    "It's in iCloud or another online service and hasn't arrived yet. Try again when it has.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei liegt in iCloud oder einem anderen Onlinedienst und ist noch nicht geladen. Erneut versuchen, sobald sie da ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está en iCloud o en otro servicio en línea y todavía no se ha descargado. Vuelve a intentarlo cuando haya terminado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il se trouve dans iCloud ou un autre service en ligne et n'est pas encore téléchargé. Réessayez quand il le sera."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si trova in iCloud o in un altro servizio online e non è ancora stato scaricato. Riprova quando lo sarà."
+          }
+        }
+      }
+    },
     "Its %lld transcripts stay in your Library.": {
       "extractionState": "manual",
       "localizations": {

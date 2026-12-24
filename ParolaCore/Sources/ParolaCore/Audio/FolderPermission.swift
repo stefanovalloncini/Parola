@@ -32,21 +32,28 @@ public struct FolderPermission: Sendable {
     /// Following links and opening the file again touch the disk too, and a stalled share parks them as well.
     static let lookDeadline: Duration = .seconds(2)
 
-    /// The error for a read of `url` that ran out of time: refused access when the file is on this Mac in a guarded
-    /// folder, a read that ran out of time anywhere else.
+    private enum Look: Sendable {
+        case guarded(GuardedFolder), online, elsewhere
+    }
+
+    /// The error for a read of `url` that ran out of time: one still on its way when only a cloud service has the file, refused access
+    /// when it is on this Mac in a guarded folder, a read that ran out of time anywhere else.
     public func timedOutRead(of url: URL, clock: any Clock<Duration> = ContinuousClock()) async -> ParolaError {
         let name = url.lastPathComponent
-        let look = await BoundedFileRead.run(deadline: Self.lookDeadline, clock: clock) { [self] () -> GuardedFolder? in
+        let look = await BoundedFileRead.run(deadline: Self.lookDeadline, clock: clock) { [self] () -> Look in
             let file = url.resolvingSymlinksInPath()
-            guard let folder = folder(of: file, under: home.resolvingSymlinksInPath()), !isEvicted(file) else { return nil }
-            return folder
+            if isEvicted(file) { return .online }
+            return folder(of: file, under: home.resolvingSymlinksInPath()).map(Look.guarded) ?? .elsewhere
         }
-        let found: GuardedFolder? = switch look {
-        case .done(let folder): folder
-        case .timedOut: folder(of: url, under: home)
+        let found: Look = switch look {
+        case .done(let look): look
+        case .timedOut: folder(of: url, under: home).map(Look.guarded) ?? .elsewhere
         }
-        guard let found else { return .fileReadTimedOut(name: name) }
-        return .fileAccessNotAllowed(name: name, folder: found)
+        return switch found {
+        case .online: .unreadableFile(name: name, reason: FixedFailureText.fileStillOnline)
+        case .guarded(let folder): .fileAccessNotAllowed(name: name, folder: folder)
+        case .elsewhere: .fileReadTimedOut(name: name)
+        }
     }
 
     /// The error for a file that failed to read because macOS refused its folder, nil when access is not what stopped it.

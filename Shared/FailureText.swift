@@ -589,6 +589,8 @@ enum FailureText {
         switch text {
         case FixedFailureText.fileIsEmpty:
             return String(localized: "The file is empty.", bundle: bundle)
+        case FixedFailureText.fileStillOnline:
+            return String(localized: "It's in iCloud or another online service and hasn't arrived yet. Try again when it has.", bundle: bundle)
         case FixedFailureText.cloudTranscriptionDisabled:
             return String(localized: "Your organization doesn't allow sending audio to an online service.", bundle: bundle)
         case FixedFailureText.fileIsCopyProtected:

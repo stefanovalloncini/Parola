@@ -217,6 +217,7 @@ Everything else:
 - Parola no longer crashes in small windows on macOS 27.0.
 - The default model stays when the disk with your models isn't connected, and canceling a transcription no longer stops a model download.
 - A Whisper model works offline from its first transcription.
+- A file that is still only in iCloud says so when Parola can't read it in time.
 - When a hotel's login page or a proxy stops a download, Parola says so.
 - Watched folders take files dated in the future, as a recorder with a wrong clock writes them.
 - With Fn alone as the dictation key, Fn and a media key no longer start a dictation.

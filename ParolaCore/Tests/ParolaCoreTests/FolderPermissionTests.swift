@@ -48,7 +48,7 @@ struct FolderPermissionTests {
         }
     }
 
-    @Test("a read that ran out of time outside the guarded folders, or on a file still in the cloud, ran out of time")
+    @Test("a read that ran out of time outside the guarded folders ran out of time, and one of a file still in the cloud says where the file is")
     func timedOutReadElsewhere() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -58,8 +58,8 @@ struct FolderPermissionTests {
         let outside = await permission(home: home).timedOutRead(of: music, clock: TestClock())
         let downloading = await permission(home: home, evicted: true).timedOutRead(of: evicted, clock: TestClock())
 
-        guard case .fileReadTimedOut("memo.m4a") = outside, case .fileReadTimedOut("memo.m4a") = downloading else {
-            Issue.record("expected both reads to have run out of time, got \(outside) and \(downloading)")
+        guard case .fileReadTimedOut("memo.m4a") = outside, case .unreadableFile("memo.m4a", FixedFailureText.fileStillOnline) = downloading else {
+            Issue.record("expected one read out of time and one file still online, got \(outside) and \(downloading)")
             return
         }
     }
@@ -87,9 +87,13 @@ struct FolderPermissionTests {
             Issue.record("expected the Documents folder from the path, got \(String(describing: found))")
             return
         }
-        let elsewhere = await parked.timedOutRead(of: music, clock: TestClock())
-        guard case .fileReadTimedOut = elsewhere else {
-            Issue.record("expected a file outside the guarded folders to have run out of time, got \(elsewhere)")
+        let secondClock = TestClock()
+        let outside = GuardedTask { await parked.timedOutRead(of: music, clock: secondClock) }
+        await secondClock.waitForSleeper()
+        secondClock.advance(by: FolderPermission.lookDeadline)
+        let elsewhere = try await outside.value("the second look to give up on a parked stat")
+        guard case .fileReadTimedOut? = elsewhere else {
+            Issue.record("expected a file outside the guarded folders to have run out of time, got \(String(describing: elsewhere))")
             return
         }
     }
