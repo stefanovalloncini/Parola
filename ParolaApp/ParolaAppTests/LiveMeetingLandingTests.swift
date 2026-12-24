@@ -45,11 +45,13 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Live meeting landing", .serialized)
     struct LiveMeetingLandingTests {
-        private func makeModel(clock: any Clock<Duration> = ContinuousClock(), library: URL? = nil) -> AppModel {
+        private func makeModel(clock: any Clock<Duration> = ContinuousClock(), library: URL? = nil, comingDown: [String] = []) -> AppModel {
+            let defaults = temporaryDefaults()
+            defaults.set(comingDown, forKey: "downloadsUnderWay")
             let model = AppModel(bootstrap: AppBootstrap(
                 mode: .test,
                 library: library ?? makeTempLibraryURL("live-meeting"),
-                defaultsOverride: temporaryDefaults(),
+                defaultsOverride: defaults,
                 sideEffects: [],
                 filePicker: TestFilePicker(),
                 clock: clock
@@ -138,42 +140,82 @@ extension TranscriberMockSuites {
         }
 
         /// A take with a named speaker whose full pass a quit cuts off; nothing of that run of Parola holds its checkpoint any more.
-        private func quitDuringThePass(gate: MockTranscriberGate) async throws -> (library: URL, entry: LibraryEntry.ID) {
+        private func quitDuringThePass(
+            gate: MockTranscriberGate, setUp: (AppModel) -> Void = { _ in }
+        ) async throws -> (library: URL, entry: LibraryEntry.ID) {
             let model = makeModel()
+            model.settings.selectedLanguage = "en"
+            setUp(model)
             try await stopNamedTake(model)
             let entry = try #require(await landedEntry(model))
             let running = await waitUntil { model.runningLivePass?.entryID == entry.id }
             #expect(running)
-            model.quitPending = true
             await waitUntil { !model.hasPendingTakeWork }
+            await model.pendingRecoveryWrite?.value
+            #expect(try checkpoints(in: model.library.libraryURL).map(\.launches) == [1], "a crash from here on would count")
+            model.quitPending = true
+            await model.flushForQuit(flushDiagnostics: nil)
 
-            let files = model.recoveryCheckpointFiles
-            #expect(files.count == 1)
-            for file in files {
-                var checkpoint = try JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
+            var options = try #require(try checkpoints(in: model.library.libraryURL).first?.options)
+            options.model = Self.goneModel
+            let gone = try JSONEncoder().encode(options)
+            try rewriteCheckpoints(in: model.library.libraryURL) { checkpoint in
                 #expect(checkpoint.kind == .livePass)
+                #expect(checkpoint.launches == 0, "a quit doesn't")
+                checkpoint.runOptions = gone
                 checkpoint.owner = nil
-                try JSONEncoder().encode(checkpoint).write(to: file)
             }
             return (model.library.libraryURL, entry.id)
         }
 
-        private static let installedModel = "apple-speech-analyzer"
+        private func checkpointFiles(in library: URL) throws -> [URL] {
+            try FileManager.default.contentsOfDirectory(
+                at: library.appendingPathComponent("recovery", isDirectory: true), includingPropertiesForKeys: nil
+            ).filter { $0.pathExtension == "json" }
+        }
 
-        @Test("a full pass a quit cut off is finished by the next launch, names included")
+        private func checkpoints(in library: URL) throws -> [RecoveryCheckpoint] {
+            try checkpointFiles(in: library).map { try JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: $0)) }
+        }
+
+        private func rewriteCheckpoints(in library: URL, _ change: (inout RecoveryCheckpoint) -> Void) throws {
+            let files = try checkpointFiles(in: library)
+            #expect(files.count == 1)
+            for file in files {
+                var checkpoint = try JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
+                change(&checkpoint)
+                try JSONEncoder().encode(checkpoint).write(to: file)
+            }
+        }
+
+        private static let installedModel = "apple-speech-analyzer"
+        /// No other test can have put this one in the models folder they share.
+        private static let goneModel = "a-model-this-mac-lost"
+
+        @Test("a full pass a quit cut off is finished by the next launch as its take was set up, names included")
         func nextLaunchFinishesThePass() async throws {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
-                await installFullPass([(0, 1.9, "full one", "Speaker 1"), (2, 2.9, "full two", "Speaker 2")], gate: gate)
-                let quit = try await quitDuringThePass(gate: gate)
+                let log = MockTranscriberLog()
+                await MockTranscriberRegistry.shared.install(engineID: nil, response: MockTranscriberResponse(
+                    segments: [
+                        TranscriptSegmentSeed(start: 0, end: 1.9, text: "full one", speaker: "Speaker 1"),
+                        TranscriptSegmentSeed(start: 2, end: 2.9, text: "full two", speaker: "Speaker 2"),
+                    ], gate: gate, log: log
+                ))
+                let quit = try await quitDuringThePass(gate: gate) { $0.settings.expectedSpeakersRaw = 3 }
                 await gate.open()
 
                 let relaunched = makeModel(library: quit.library)
                 relaunched.settings.selectedModel = Self.installedModel
+                relaunched.settings.selectedLanguage = "it"
 
                 let replaced = await waitUntil { (try? await storedTexts(relaunched, quit.entry)) == ["full one", "full two"] }
                 #expect(replaced)
                 #expect(try await storedSpeakers(relaunched, quit.entry) == ["Anna", "Speaker 2"])
+                let options = try #require(await log.options.last)
+                #expect(options.expectedSpeakers == 3)
+                #expect(options.language == "en")
                 let settled = await waitUntil {
                     relaunched.livePassStates[quit.entry] == nil && relaunched.recoveryCheckpointFiles.isEmpty
                 }
@@ -184,8 +226,56 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("Keep only the transcript takes the audio of a take the next launch finished, unless it was kept by hand", arguments: [false, true])
+        func finishedTakeMayLoseItsAudio(kept: Bool) async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installFullPass([(0, 2.9, "full pass words", "Speaker 1")], gate: gate)
+                let quit = try await quitDuringThePass(gate: gate)
+                await gate.open()
+                if kept { try await LibraryStore(libraryURL: quit.library, extraIndexer: nil).setKeepsAudio(true, for: [quit.entry]) }
+
+                let relaunched = makeModel(library: quit.library)
+                relaunched.settings.selectedModel = Self.installedModel
+                relaunched.settings.removesTranscribedAudio = true
+
+                let settled = await waitUntil {
+                    let texts = try? await storedTexts(relaunched, quit.entry)
+                    return texts == ["full pass words"] && relaunched.recoveryCheckpointFiles.isEmpty
+                }
+                #expect(settled)
+                await relaunched.awaitLandingSteps()
+                #expect((relaunched.audioRemoval.pendingAudioRemovals[quit.entry] != nil) == !kept)
+            }
+        }
+
+        @Test("a pass whose model was still coming down waits for it, and a launch that never started it doesn't count")
+        func passWaitsForItsModel() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installFullPass([(0, 2.9, "full pass words", "Speaker 1")], gate: gate)
+                let quit = try await quitDuringThePass(gate: gate)
+                await gate.open()
+
+                let relaunched = makeModel(library: quit.library, comingDown: [Self.goneModel])
+                await relaunched.awaitModelListRefresh()
+                await settle()
+                #expect(relaunched.livePassStates[quit.entry] == nil)
+                #expect(relaunched.showsLiveTextLine(for: quit.entry))
+                #expect(try checkpoints(in: quit.library).map(\.launches) == [0])
+
+                relaunched.availableModels = [ModelInfo(
+                    name: Self.goneModel, label: "Back again", approximateSizeBytes: nil, isMultilingual: true, isInstalled: true
+                )]
+                relaunched.resumeLivePasses()
+
+                let replaced = await waitUntil { (try? await storedTexts(relaunched, quit.entry)) == ["full pass words"] }
+                #expect(replaced)
+            }
+        }
+
         enum Hindrance: CaseIterable {
-            case edited, starred, audioDeleted, modelGone, triedTooOften
+            case edited, starred, translated, audioDeleted, noModelForTheLanguage, triedTooOften
         }
 
         @Test("the next launch leaves live text alone that somebody changed or that can't be transcribed, and it stays marked", arguments: Hindrance.allCases)
@@ -193,26 +283,23 @@ extension TranscriberMockSuites {
             try await withMocksCleared(.transcriber) {
                 let gate = MockTranscriberGate()
                 await installFullPass([(0, 2.9, "full pass words", "Speaker 1")], gate: gate)
-                let quit = try await quitDuringThePass(gate: gate)
+                let quit = try await quitDuringThePass(gate: gate) {
+                    if hindrance == .noModelForTheLanguage { $0.settings.selectedLanguage = "la" }
+                }
                 await gate.open()
                 let store = LibraryStore(libraryURL: quit.library, extraIndexer: nil)
                 switch hindrance {
                 case .edited: try await store.mutateTranscript(for: quit.entry) { $0.segments[0].text = "edited by hand" }
                 case .starred: try await store.setFavoriteSegments([1], for: quit.entry)
+                case .translated: try await store.mutateTranscript(for: quit.entry) { $0.translation = Self.translation }
                 case .audioDeleted: try await store.deleteAudio(of: quit.entry)
-                case .modelGone: break
-                case .triedTooOften:
-                    let folder = quit.library.appendingPathComponent("recovery", isDirectory: true)
-                    for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
-                        var checkpoint = try JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
-                        checkpoint.launches = AppModel.livePassLaunchLimit
-                        try JSONEncoder().encode(checkpoint).write(to: file)
-                    }
+                case .noModelForTheLanguage: break
+                case .triedTooOften: try rewriteCheckpoints(in: quit.library) { $0.launches = AppModel.livePassLaunchLimit }
                 }
-                let before = try await store.load(quit.entry).document.transcript.segments
+                let before = try await store.load(quit.entry).document.transcript
 
                 let relaunched = makeModel(library: quit.library)
-                relaunched.settings.selectedModel = hindrance == .modelGone ? "openai_whisper-tiny" : Self.installedModel
+                relaunched.settings.selectedModel = Self.installedModel
 
                 let settled = await waitUntil { relaunched.recoveryCheckpointFiles.isEmpty }
                 #expect(settled)
@@ -220,10 +307,37 @@ extension TranscriberMockSuites {
                 await settle()
                 #expect(relaunched.livePassStates[quit.entry] == nil)
                 let kept = try await relaunched.library.load(quit.entry)
-                #expect(kept.document.transcript.segments == before)
+                #expect(kept.document.transcript.segments == before.segments)
+                #expect(kept.document.transcript.translation == before.translation)
                 #expect(kept.entry.holdsLiveText)
                 #expect(relaunched.showsLiveTextLine(for: quit.entry))
                 #expect(relaunched.canTranscribeLiveText(of: quit.entry) == (hindrance != .audioDeleted))
+            }
+        }
+
+        private nonisolated static let translation = TranscriptTranslation(
+            targetLanguage: "it", segments: [0: "parole tradotte"], createdAt: Date(timeIntervalSince1970: 1_800_000_000), provider: "test"
+        )
+
+        @Test("a translation made while the pass runs stays, with the live text it was made from", arguments: [false, true])
+        func translationBeatsThePass(open: Bool) async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installMockTranscriber(segments: [(0, 1, "full pass words")], gate: gate)
+                let model = makeModel()
+                try await stopLiveTake(model, session: ScriptedLiveSession(), lines: ["live words"])
+                let entry = try #require(await landedEntry(model))
+                await waitUntil { model.runningLivePass?.entryID == entry.id }
+                try await model.library.mutateTranscript(for: entry.id) { $0.translation = Self.translation }
+                if open { _ = try await model.openEntry(entry.id) } else { model.goHome() }
+                await gate.open()
+
+                let settled = await waitUntil { model.livePassStates[entry.id] == nil && model.runningLivePass == nil }
+                #expect(settled)
+                #expect(try await storedTexts(model, entry.id) == ["live words"])
+                let stored = try await model.library.load(entry.id)
+                #expect(stored.document.transcript.translation == Self.translation)
+                #expect(stored.entry.holdsLiveText)
             }
         }
 
