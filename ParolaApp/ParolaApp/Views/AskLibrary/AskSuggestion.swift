@@ -14,7 +14,7 @@ struct AskSuggestion: Identifiable, Equatable {
     /// With the whole library in scope: the last meeting, someone heard more than once, the folder filed into last. General questions fill up to three.
     static func make(
         entries: [LibraryEntry], people: [Person], folders: LibraryFolderTree, scope: AskLibraryModel.ScopeChoice,
-        showsAITitle: Bool, bundle: Bundle = .main
+        showsAITitle: AITitles, bundle: Bundle = .main
     ) -> [AskSuggestion] {
         let spoken = entries.filter { !AppModel.hasNoWords($0) }.sorted { $0.createdAt > $1.createdAt }
         guard !spoken.isEmpty else { return [] }

@@ -23,7 +23,7 @@ struct CardMetadataTests {
     func defaultsOn() {
         let model = makeModel(temporaryDefaults())
         #expect(model.settings.generatesCardMetadata)
-        #expect(model.settings.showAITitles)
+        #expect(model.settings.showAITitles == .unlessNamed)
         #expect(model.settings.showAISummaries)
     }
 
@@ -266,7 +266,7 @@ struct CardMetadataTests {
     func toggleBumpsVersion() {
         let model = makeModel(temporaryDefaults())
         let before = model.libraryVersion
-        model.settings.showAITitles = false
+        model.settings.showAITitles = .never
         #expect(model.libraryVersion == before + 1)
     }
 

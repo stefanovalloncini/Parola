@@ -106,13 +106,13 @@ struct StatisticsRecordsTests {
         let entry = LibraryEntry(id: "board", bundleURL: URL(fileURLWithPath: "/tmp/board.parola"), manifest: manifest)
 
         // A title the user typed outranks the generated one, whatever "Show AI Titles" is set to.
-        #expect(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true) == "Board call")
-        #expect(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: false) == "Board call")
+        #expect(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .always) == "Board call")
+        #expect(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .never) == "Board call")
 
         manifest.title = nil
         manifest.titleSource = nil
         let untitled = LibraryEntry(id: "board", bundleURL: entry.bundleURL, manifest: manifest)
-        #expect(LibraryEntryDisplay.listTitle(for: untitled, showsAITitle: true) == "Quarterly board call")
-        #expect(LibraryEntryDisplay.listTitle(for: untitled, showsAITitle: false) == "board")
+        #expect(LibraryEntryDisplay.listTitle(for: untitled, showsAITitle: .always) == "Quarterly board call")
+        #expect(LibraryEntryDisplay.listTitle(for: untitled, showsAITitle: .never) == "board")
     }
 }

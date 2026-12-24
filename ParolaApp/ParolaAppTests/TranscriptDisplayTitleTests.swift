@@ -25,7 +25,7 @@ struct TranscriptDisplayTitleTests {
         let bundle = URL(fileURLWithPath: "/lib/20260624-abc.parola")
         let audio = bundle.appendingPathComponent("audio.wav")
         let e = entry(id: "20260624-abc", original: "jfk.wav", bundle: bundle)
-        let title = AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: e, showsAITitle: false, fallback: "Untitled")
+        let title = AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: e, showsAITitle: .never, fallback: "Untitled")
         #expect(title == "jfk")
     }
 
@@ -34,7 +34,7 @@ struct TranscriptDisplayTitleTests {
         let bundle = URL(fileURLWithPath: "/lib/20260624-abc.parola")
         let audio = bundle.appendingPathComponent("audio.wav")
         let e = entry(id: "20260624-abc", original: "jfk.wav", title: "Quarterly Review", bundle: bundle)
-        let title = AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: e, showsAITitle: false, fallback: "Untitled")
+        let title = AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: e, showsAITitle: .never, fallback: "Untitled")
         #expect(title == "Quarterly Review")
     }
 
@@ -49,13 +49,13 @@ struct TranscriptDisplayTitleTests {
         manifest.titleSource = .user
         manifest.aiTitle = "State of the union"
         let titled = LibraryEntry(id: "20260624-abc", bundleURL: bundle, manifest: manifest)
-        #expect(AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: titled, showsAITitle: true, fallback: "Untitled") == "Quarterly Review")
+        #expect(AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: titled, showsAITitle: .always, fallback: "Untitled") == "Quarterly Review")
 
         manifest.title = nil
         manifest.titleSource = nil
         let untitled = LibraryEntry(id: "20260624-abc", bundleURL: bundle, manifest: manifest)
-        #expect(AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: untitled, showsAITitle: true, fallback: "Untitled") == "State of the union")
-        #expect(AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: untitled, showsAITitle: false, fallback: "Untitled") == "jfk")
+        #expect(AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: untitled, showsAITitle: .always, fallback: "Untitled") == "State of the union")
+        #expect(AppModel.transcriptDisplayTitle(sourceFileURL: audio, entry: untitled, showsAITitle: .never, fallback: "Untitled") == "jfk")
     }
 
     @Test("an entry known to be the transcript's own is trusted though its source sits outside the bundle")
@@ -69,10 +69,10 @@ struct TranscriptDisplayTitleTests {
         let source = URL(fileURLWithPath: "/Users/me/Downloads/meeting.m4a")
 
         #expect(AppModel.transcriptDisplayTitle(
-            sourceFileURL: source, entry: e, showsAITitle: true, fallback: "Untitled", entryIsTheTranscript: true
+            sourceFileURL: source, entry: e, showsAITitle: .always, fallback: "Untitled", entryIsTheTranscript: true
         ) == "Weekly planning")
         #expect(AppModel.transcriptDisplayTitle(
-            sourceFileURL: source, entry: e, showsAITitle: true, fallback: "Untitled"
+            sourceFileURL: source, entry: e, showsAITitle: .always, fallback: "Untitled"
         ) == "meeting")
     }
 
@@ -81,7 +81,7 @@ struct TranscriptDisplayTitleTests {
         let staleBundle = URL(fileURLWithPath: "/lib/20260624-abc.parola")
         let stale = entry(id: "20260624-abc", original: "jfk.wav", bundle: staleBundle)
         let source = URL(fileURLWithPath: "/Users/me/Downloads/New Recording 133.m4a")
-        let title = AppModel.transcriptDisplayTitle(sourceFileURL: source, entry: stale, showsAITitle: false, fallback: "Untitled")
+        let title = AppModel.transcriptDisplayTitle(sourceFileURL: source, entry: stale, showsAITitle: .never, fallback: "Untitled")
         #expect(title == "New Recording 133")
     }
 
@@ -89,20 +89,20 @@ struct TranscriptDisplayTitleTests {
     func entryWithoutAudioUsesTitle() {
         let bundle = URL(fileURLWithPath: "/lib/20260624-mtg.parola")
         let e = entry(id: "20260624-mtg", original: "", title: "Team Standup", bundle: bundle)
-        let title = AppModel.transcriptDisplayTitle(sourceFileURL: nil, entry: e, showsAITitle: false, fallback: "Untitled")
+        let title = AppModel.transcriptDisplayTitle(sourceFileURL: nil, entry: e, showsAITitle: .never, fallback: "Untitled")
         #expect(title == "Team Standup")
     }
 
     @Test("a fresh transcribe with no entry uses the source filename")
     func freshTranscribeNoEntry() {
         let source = URL(fileURLWithPath: "/tmp/Interview.wav")
-        let title = AppModel.transcriptDisplayTitle(sourceFileURL: source, entry: nil, showsAITitle: false, fallback: "Untitled")
+        let title = AppModel.transcriptDisplayTitle(sourceFileURL: source, entry: nil, showsAITitle: .never, fallback: "Untitled")
         #expect(title == "Interview")
     }
 
     @Test("no source and no entry uses the fallback")
     func emptyUsesFallback() {
-        let title = AppModel.transcriptDisplayTitle(sourceFileURL: nil, entry: nil, showsAITitle: false, fallback: "Untitled")
+        let title = AppModel.transcriptDisplayTitle(sourceFileURL: nil, entry: nil, showsAITitle: .never, fallback: "Untitled")
         #expect(title == "Untitled")
     }
 }
@@ -154,10 +154,10 @@ struct CurrentTranscriptTitleTests {
         model.selectedEntryID = e.id
         model.sourceFileURL = e.bundleURL.appendingPathComponent("audio.wav")
 
-        #expect(model.settings.showAITitles)
+        #expect(model.settings.showAITitles == .unlessNamed)
         #expect(model.currentTranscriptTitle == "Ask not")
 
-        model.settings.showAITitles = false
+        model.settings.showAITitles = .never
         #expect(model.currentTranscriptTitle == "jfk")
     }
 

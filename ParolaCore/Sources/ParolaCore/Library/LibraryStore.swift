@@ -894,6 +894,7 @@ public actor LibraryStore {
         return measured
     }
 
+    /// A file somebody named keeps that name as its title, so the AI one doesn't take its place.
     public func add(
         transcript: Transcript,
         audioSource: URL?,
@@ -916,6 +917,8 @@ public actor LibraryStore {
         isLiveText: Bool = false
     ) async throws -> LibraryEntry {
         let transcript = await Self.measuringUntranscribed(transcript, audio: audioSource)
+        let ownersName = title?.isEmpty != false && (source ?? .file) == .file && category != .dictation
+            ? audioSource.map(\.lastPathComponent).flatMap { OwnersFileName.isOwners($0) ? ($0 as NSString).deletingPathExtension : nil } : nil
         let name = uniqueEntryName(at: Date())
         let bundleURL = libraryURL.appendingPathComponent(name)
         let target = bundleURL.appendingPathExtension("parola")
@@ -934,8 +937,8 @@ public actor LibraryStore {
                     audioURL: audioSource,
                     to: bundleURL,
                     category: category,
-                    titleOverride: title,
-                    titleSource: titleSource,
+                    titleOverride: ownersName ?? title,
+                    titleSource: ownersName == nil ? titleSource : .source,
                     sourceDigest: digest,
                     entrySource: source,
                     movesAudio: consumesAudio,

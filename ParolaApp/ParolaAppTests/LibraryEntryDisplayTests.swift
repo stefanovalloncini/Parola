@@ -126,29 +126,49 @@ struct LibraryEntryDisplayTests {
         userTitled.titleSource = .user
         userTitled.aiTitle = "Planning and roadmap"
         let userEntry = LibraryEntry(id: "e", bundleURL: bundle, manifest: userTitled)
-        #expect(LibraryEntryDisplay.listTitle(for: userEntry, showsAITitle: true) == "Weekly sync")
-        #expect(LibraryEntryDisplay.listTitle(for: userEntry, showsAITitle: false) == "Weekly sync")
+        #expect(LibraryEntryDisplay.listTitle(for: userEntry, showsAITitle: .always) == "Weekly sync")
+        #expect(LibraryEntryDisplay.listTitle(for: userEntry, showsAITitle: .never) == "Weekly sync")
 
         var sourceTitled = base
         sourceTitled.title = "Keynote: What's New"
         sourceTitled.titleSource = .source
         sourceTitled.aiTitle = "Product announcements"
         let sourceEntry = LibraryEntry(id: "e", bundleURL: bundle, manifest: sourceTitled)
-        #expect(LibraryEntryDisplay.listTitle(for: sourceEntry, showsAITitle: true) == "Keynote: What's New")
+        #expect(LibraryEntryDisplay.listTitle(for: sourceEntry, showsAITitle: .always) == "Keynote: What's New")
 
         // A generated stamp with no recorded source loses to the AI title, same as no stored title at all.
         var stampedNoSource = base
         stampedNoSource.title = "Recording 18 May 2026 at 09:00"
         stampedNoSource.aiTitle = "Planning and roadmap"
         let stampedEntry = LibraryEntry(id: "e", bundleURL: bundle, manifest: stampedNoSource)
-        #expect(LibraryEntryDisplay.listTitle(for: stampedEntry, showsAITitle: true) == "Planning and roadmap")
-        #expect(LibraryEntryDisplay.listTitle(for: stampedEntry, showsAITitle: false) == "Recording 18 May 2026 at 09:00")
+        #expect(LibraryEntryDisplay.listTitle(for: stampedEntry, showsAITitle: .always) == "Planning and roadmap")
+        #expect(LibraryEntryDisplay.listTitle(for: stampedEntry, showsAITitle: .never) == "Recording 18 May 2026 at 09:00")
 
         var aiOnly = base
         aiOnly.aiTitle = "Planning and roadmap"
         let aiEntry = LibraryEntry(id: "e", bundleURL: bundle, manifest: aiOnly)
-        #expect(LibraryEntryDisplay.listTitle(for: aiEntry, showsAITitle: true) == "Planning and roadmap")
-        #expect(LibraryEntryDisplay.listTitle(for: aiEntry, showsAITitle: false) == "meeting")
+        #expect(LibraryEntryDisplay.listTitle(for: aiEntry, showsAITitle: .always) == "Planning and roadmap")
+        #expect(LibraryEntryDisplay.listTitle(for: aiEntry, showsAITitle: .never) == "meeting")
+    }
+
+    @Test("a file's own name stands until the setting says always; the AI title replaces only a name that says nothing")
+    func filesOwnName() {
+        var named = ParolaDocument.Manifest(createdAt: date, originalAudioName: "Lecture 7 - Hot cities.m4a", modelName: "stub", language: "en")
+        named.title = "Lecture 7 - Hot cities"
+        named.titleSource = .source
+        named.aiTitle = "Heat in the city"
+        let entry = LibraryEntry(id: "e", bundleURL: URL(fileURLWithPath: "/tmp/LibraryEntryDisplayTests/e.parola"), manifest: named)
+        #expect(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .unlessNamed) == "Lecture 7 - Hot cities")
+        #expect(LibraryEntryDisplay.fileNameBehindAITitle(of: entry, showsAITitle: .unlessNamed) == nil)
+        #expect(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .always) == "Heat in the city")
+        #expect(LibraryEntryDisplay.fileNameBehindAITitle(of: entry, showsAITitle: .always) == "Lecture 7 - Hot cities.m4a")
+        #expect(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .never) == "Lecture 7 - Hot cities")
+
+        // An entry from before a file's name was kept as its title.
+        named.title = nil
+        named.titleSource = nil
+        let older = LibraryEntry(id: "e", bundleURL: entry.bundleURL, manifest: named)
+        #expect(LibraryEntryDisplay.listTitle(for: older, showsAITitle: .unlessNamed) == "Heat in the city")
     }
 
     @Test("fallback title carries the creation date")
@@ -349,7 +369,7 @@ struct LibraryEntryDisplayTests {
         )
 
         var cache = LibraryRowDisplayCache()
-        let row = cache.display(for: entry, when: "Deleted 12 Sep", showsAITitle: true)
+        let row = cache.display(for: entry, when: "Deleted 12 Sep", showsAITitle: .always)
 
         #expect(row.title == "Grocery list")
     }

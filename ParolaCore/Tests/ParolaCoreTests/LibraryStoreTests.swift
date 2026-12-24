@@ -52,6 +52,26 @@ struct LibraryStoreTests {
         }
     }
 
+    @Test("a file somebody named keeps the name as its title; a recorder's name, a recording and a given title don't")
+    func filesKeepTheirNames() async throws {
+        let (store, _) = try makeTempLibrary()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-store-names-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func add(_ name: String, title: String? = nil, source: EntrySource = .file) async throws -> ParolaDocument.Manifest {
+            let audio = folder.appendingPathComponent(name)
+            try Data("RIFFfakeaudio".utf8).write(to: audio)
+            return try await store.add(transcript: makeTranscript(), audioSource: audio, title: title, source: source).manifest
+        }
+        let named = try await add("Lecture 7 - Hot cities.m4a")
+        #expect(named.title == "Lecture 7 - Hot cities")
+        #expect(named.titleSource == .source)
+        let recorder = try await add("REC_0001.wav")
+        #expect(recorder.title == nil)
+        #expect(recorder.titleSource == nil)
+        #expect(try await add("Kitchen.m4a", source: .microphone).titleSource == nil)
+        #expect(try await add("Kitchen talk.m4a", title: "Standup").title == "Standup")
+    }
+
     @Test("replacing an entry's audio moves the new file in under the audio's own name and keeps the rest of the entry")
     func replacesAudioInPlace() async throws {
         let (store, _) = try makeTempLibrary()
@@ -443,7 +463,7 @@ struct LibraryStoreTests {
         let (store, _) = try makeTempLibrary()
         let audio = try makeFakeAudio()
         let entry = try await store.add(transcript: makeTranscript(), audioSource: audio)
-        #expect(entry.manifest.titleSource == nil)
+        #expect(entry.manifest.titleSource != .user)
 
         try await store.renameEntry(entry.id, to: "Standup")
 

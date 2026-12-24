@@ -65,7 +65,7 @@ enum LibrarySort: String, CaseIterable, Identifiable {
     /// By the title the rows show, worked out once for each entry.
     static func byTitle(_ entries: [LibraryEntry], _ order: ComparisonResult) -> [LibraryEntry] {
         entries
-            .map { (entry: $0, title: LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true)) }
+            .map { (entry: $0, title: LibraryEntryDisplay.listTitle(for: $0, showsAITitle: .unlessNamed)) }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == order }
             .map { $0.entry }
     }
@@ -165,7 +165,7 @@ struct LibraryListView: View {
                 for: entry,
                 excerpt: model.searchSnippets[entry.id],
                 when: searching ? nil : headers.when(for: entry),
-                showsAITitle: true
+                showsAITitle: .unlessNamed
             )
         }
         resultCount = rows.count
@@ -400,7 +400,7 @@ struct LibraryListView: View {
             Button { share(entry) } label: { Label("Share", systemImage: "square.and.arrow.up") }
         }
         Button {
-            renameText = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true)
+            renameText = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .unlessNamed)
             renaming = entry
         } label: { Label("Rename…", systemImage: "pencil") }
         Button { labeling = entry } label: { Label("Labels…", systemImage: "tag") }

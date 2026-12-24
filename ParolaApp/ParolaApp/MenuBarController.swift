@@ -267,7 +267,7 @@ final class MenuBarController: NSObject {
         return RecentDictation(id: record.id, title: record.headline, subtitle: "\(lead) · \(time)", bundleID: record.bundleID)
     }
 
-    private static func item(_ entry: LibraryEntry, showsAITitle: Bool) -> MenuSnapshot.Item {
+    private static func item(_ entry: LibraryEntry, showsAITitle: AITitles) -> MenuSnapshot.Item {
         MenuSnapshot.Item(
             id: entry.id,
             title: LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle),

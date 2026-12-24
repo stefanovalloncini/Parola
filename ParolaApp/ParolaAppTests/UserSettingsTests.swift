@@ -74,7 +74,7 @@ struct UserSettingsTests {
         case .liveCaptionsTranslateTarget:
             Row(key: .liveCaptionsTranslateTarget, write: { $0.liveCaptionsTranslateTarget = SettingKey.liveCaptionsTranslateTarget.defaultString + "x" }, storedWhenReported: true, reportsARepeat: true)
         case .showAITitles:
-            Row(key: .showAITitles, write: { $0.showAITitles = !SettingKey.showAITitles.defaultBool }, storedWhenReported: true, reportsARepeat: true)
+            Row(key: .showAITitles, write: { $0.showAITitles = .never }, storedWhenReported: true, reportsARepeat: true)
         case .showAISummaries:
             Row(key: .showAISummaries, write: { $0.showAISummaries = !SettingKey.showAISummaries.defaultBool }, storedWhenReported: true, reportsARepeat: true)
         case .appVisibilityMode:
@@ -237,6 +237,25 @@ struct UserSettingsTests {
         #expect(titleReports.count == 1)
     }
 
+    @Test("whoever chose about AI titles keeps the choice; nobody's choice is stored for them")
+    func aiTitlesChoice() {
+        let defaults = temporaryDefaults()
+        let key = SettingKey.showAITitles.rawValue
+        let settings = UserSettings(defaults: defaults)
+        settings.read()
+        #expect(settings.showAITitles == .unlessNamed)
+        #expect(defaults.object(forKey: key) == nil)
+
+        for (stored, choice) in [(true, AITitles.always), (false, .never)] {
+            defaults.set(stored, forKey: key)
+            settings.read()
+            #expect(settings.showAITitles == choice)
+            #expect(defaults.object(forKey: key) as? Bool == stored)
+        }
+        settings.showAITitles = .unlessNamed
+        #expect(defaults.object(forKey: key) == nil)
+    }
+
     @Test("with no handler registered a read stores the values and nothing else happens")
     func readWithoutHandlerIsHarmless() {
         let defaults = temporaryDefaults()
@@ -245,7 +264,7 @@ struct UserSettingsTests {
 
         settings.read()
 
-        #expect(settings.showAITitles == !SettingKey.showAITitles.defaultBool)
+        #expect(settings.showAITitles == .never)
         #expect(defaults.object(forKey: SettingKey.voiceRecognitionEnabled.rawValue) != nil)
     }
 }

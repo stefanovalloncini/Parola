@@ -70,7 +70,7 @@ struct SearchResultRow: View {
     /// The file's name, when that is what matched and the row shows the AI title over it.
     private var matchedFileName: String? {
         guard match?.titleMatch == true, let titleQuery, !display.displayTitle.localizedStandardContains(titleQuery) else { return nil }
-        return LibraryEntryDisplay.fileNameBehindAITitle(of: display.entry, showsAITitle: display.title == display.entry.aiTitle)
+        return LibraryEntryDisplay.fileNameBehindAITitle(of: display.entry, showsAITitle: display.title == display.entry.aiTitle ? .always : .never)
     }
 
     private func line(for hit: LibrarySearchHit) -> EntryHitLine {

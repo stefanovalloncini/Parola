@@ -426,7 +426,7 @@ final class TranscriptionCoordinator {
             // The Inbox tries a shared file again itself; a picked one has nobody else to keep it.
             if Self.isImportCopy(audio) {
                 if let entry = await landUntranscribed(audio: audio, digest: digest) {
-                    let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: false)
+                    let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .never)
                     ended = .failed(message: reason + " " + String(localized: "“\(title)” is in your library: open it and tap Transcribe."))
                     entryTranscriptionFailure = reason
                     failedEntryID = entry.id
@@ -594,7 +594,7 @@ final class TranscriptionCoordinator {
                 filePhase = .idle
             }
             let entry = try? await library.load(id).entry
-            let title = entry.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true) } ?? Self.runName(for: audio)
+            let title = entry.map { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: .unlessNamed) } ?? Self.runName(for: audio)
             await beginRun(token: generation, name: title, audio: audio)
             do {
                 if let downloadGate, !(await downloadGate.allowsDownload(of: settings.modelName)) { throw CancellationError() }
@@ -1208,7 +1208,7 @@ final class TranscriptionCoordinator {
     }
 
     private func sayWordsAreMissing(in entry: LibraryEntry) {
-        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true)
+        let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .unlessNamed)
         let message = String(localized: "Part of “\(title)” was recorded before the model was ready, so its words are missing. Transcribe Again adds them and replaces your edits.")
         onFileFailure?(message)
         postTakeNotice?(message)

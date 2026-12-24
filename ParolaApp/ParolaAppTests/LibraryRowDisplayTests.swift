@@ -15,14 +15,14 @@ struct LibraryRowDisplayTests {
 
     @Test("AI title and summary replace the file name and excerpt when the toggles are on")
     func prefersAI() {
-        let row = LibraryRowDisplay(entry: entry(aiTitle: "Riunione fornitori", summary: "Ordini al magazzino."), excerpt: "sensori fattivi…", showsAITitle: true, showsAISummary: true)
+        let row = LibraryRowDisplay(entry: entry(aiTitle: "Riunione fornitori", summary: "Ordini al magazzino."), excerpt: "sensori fattivi…", showsAITitle: .always, showsAISummary: true)
         #expect(row.title == "Riunione fornitori")
         #expect(row.excerpt == "Ordini al magazzino.")
     }
 
     @Test("falls back to the file name and excerpt without AI metadata or with the toggles off")
     func fallsBack() {
-        let plain = LibraryRowDisplay(entry: entry(aiTitle: nil, summary: nil), excerpt: "sensori fattivi…", showsAITitle: true, showsAISummary: true)
+        let plain = LibraryRowDisplay(entry: entry(aiTitle: nil, summary: nil), excerpt: "sensori fattivi…", showsAITitle: .always, showsAISummary: true)
         #expect(plain.title == "New Recording 160")
         #expect(plain.excerpt == "sensori fattivi…")
         let off = LibraryRowDisplay(entry: entry(aiTitle: "Riunione fornitori", summary: "Ordini."), excerpt: "sensori fattivi…")
@@ -34,17 +34,17 @@ struct LibraryRowDisplayTests {
     func cacheReusesUntilTheEntryOrExcerptChanges() {
         var cache = LibraryRowDisplayCache()
         let original = entry(aiTitle: "Riunione fornitori", summary: "Ordini al magazzino.")
-        let first = cache.display(for: original, excerpt: "sensori fattivi…", showsAITitle: true, showsAISummary: true)
+        let first = cache.display(for: original, excerpt: "sensori fattivi…", showsAITitle: .always, showsAISummary: true)
         #expect(first.title == "Riunione fornitori")
 
-        let again = cache.display(for: original, excerpt: "sensori fattivi…", showsAITitle: true, showsAISummary: true)
+        let again = cache.display(for: original, excerpt: "sensori fattivi…", showsAITitle: .always, showsAISummary: true)
         #expect(buffer(of: again.tooltip) == buffer(of: first.tooltip))
 
         let changed = entry(aiTitle: "Titolo diverso", summary: "Riassunto diverso.")
-        let second = cache.display(for: changed, excerpt: "sensori fattivi…", showsAITitle: true, showsAISummary: true)
+        let second = cache.display(for: changed, excerpt: "sensori fattivi…", showsAITitle: .always, showsAISummary: true)
         #expect(second.title == "Titolo diverso")
 
-        let third = cache.display(for: changed, excerpt: "testo differente", showsAITitle: true, showsAISummary: true)
+        let third = cache.display(for: changed, excerpt: "testo differente", showsAITitle: .always, showsAISummary: true)
         #expect(third.title == "Titolo diverso")
         #expect(third.excerpt == "Riassunto diverso.")
     }
@@ -135,11 +135,11 @@ struct LibraryRowDisplayTests {
         #expect(off.title == "New Recording 160")
         #expect(off.excerpt == "sensori fattivi…")
 
-        let on = cache.display(for: subject, excerpt: "sensori fattivi…", showsAITitle: true, showsAISummary: true)
+        let on = cache.display(for: subject, excerpt: "sensori fattivi…", showsAITitle: .always, showsAISummary: true)
         #expect(on.title == "Riunione fornitori")
         #expect(on.excerpt == "Ordini al magazzino.")
 
-        let titleOnly = cache.display(for: subject, excerpt: "sensori fattivi…", showsAITitle: true)
+        let titleOnly = cache.display(for: subject, excerpt: "sensori fattivi…", showsAITitle: .always)
         #expect(titleOnly.title == "Riunione fornitori")
         #expect(titleOnly.excerpt == "sensori fattivi…")
     }

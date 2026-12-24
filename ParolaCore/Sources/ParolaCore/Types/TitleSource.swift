@@ -6,6 +6,6 @@ import Foundation
 public enum TitleSource: String, Codable, Sendable, CaseIterable {
     /// Typed by the user, through Rename.
     case user
-    /// Read from the source itself (a link's own metadata), not generated on device.
+    /// Read from the source itself (a link's own metadata, or the name somebody gave a file), not generated on device.
     case source
 }

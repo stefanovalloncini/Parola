@@ -151,8 +151,17 @@ struct GeneralPane: View {
                     isOn: $settings.generatesCardMetadata
                 )
                 .axLeaf("General.Toggle.GenerateCardMetadata")
-                SettingToggle("Show the AI title instead of the file name", isOn: $settings.showAITitles)
-                    .axLeaf("General.Toggle.ShowAITitles")
+                SettingRow("Show the AI title", description: settings.showAITitles.note) {
+                    Picker("", selection: $settings.showAITitles) {
+                        Text("Unless I named the file").tag(AITitles.unlessNamed)
+                        Text("Always").tag(AITitles.always)
+                        Text("Never").tag(AITitles.never)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .axLeaf("General.Picker.ShowAITitles")
+                }
                 SettingToggle("Show the AI summary instead of the first lines", isOn: $settings.showAISummaries)
                     .axLeaf("General.Toggle.ShowAISummaries")
                 SettingToggle(
@@ -274,6 +283,16 @@ private struct InstructionsField: View {
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
                 .axLeaf(leaf)
+        }
+    }
+}
+
+private extension AITitles {
+    var note: LocalizedStringKey {
+        switch self {
+        case .unlessNamed: "A file you gave a name keeps it. Recordings, and files with a name like REC_0001, show the AI title."
+        case .always: "Files show it too, with their own name beside it."
+        case .never: "Files show their name, and recordings their date and time."
         }
     }
 }

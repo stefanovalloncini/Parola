@@ -514,11 +514,11 @@ struct AppModelLibraryTests {
         let aiTitled = LibraryEntry(id: "ai", bundleURL: URL(fileURLWithPath: "/lib/ai.parola"), manifest: manifest)
         let plain = Self.entry(id: "plain", title: "Nectar", createdAt: Self.baseDate)
         model.settings.librarySortOrder = .titleAZ
-        model.settings.showAITitles = true
+        model.settings.showAITitles = .always
         model.libraryEntries = model.sortedLibraryEntries([aiTitled, plain])
         #expect(model.libraryEntries.map(\.id) == ["plain", "ai"])
 
-        model.settings.showAITitles = false
+        model.settings.showAITitles = .never
 
         #expect(model.libraryEntries.map(\.id) == ["ai", "plain"])
     }
@@ -892,7 +892,7 @@ struct AppModelLibraryTests {
 
         let renamed = try #require(model.libraryEntry(id: seeded.id))
         #expect(renamed.manifest.titleSource == .user)
-        #expect(LibraryEntryDisplay.listTitle(for: renamed, showsAITitle: true) == "My real title")
+        #expect(LibraryEntryDisplay.listTitle(for: renamed, showsAITitle: .always) == "My real title")
     }
 
     @Test("Rename… on an open transcript renames its entry, and the header follows")

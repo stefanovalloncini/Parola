@@ -52,7 +52,7 @@ extension AppModel {
 enum AudioDeletionCopy {
     static func title(for entry: LibraryEntry?) -> String {
         guard let entry else { return "" }
-        return String(localized: "Delete the audio of “\(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true))”?")
+        return String(localized: "Delete the audio of “\(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .unlessNamed))”?")
     }
 
     static var message: String { String(localized: "The audio file is deleted from your library, with its video if it has one, and can't be brought back. The transcript stays, but it can't be played or transcribed again.") }

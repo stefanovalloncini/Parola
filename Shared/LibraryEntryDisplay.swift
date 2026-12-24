@@ -1,19 +1,32 @@
 import Foundation
 import ParolaCore
 
+/// When the title the AI wrote stands in place of a file's name or a recording's date.
+enum AITitles: Equatable, Sendable {
+    /// Unless somebody gave the file a name; what the app does until the setting is touched.
+    case unlessNamed
+    case always
+    case never
+}
+
 enum LibraryEntryDisplay {
     static func title(for entry: LibraryEntry) -> String {
         let stored = entry.manifest.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return title(raw: entry.title, createdAt: entry.createdAt, fromFileName: stored.isEmpty)
     }
 
-    /// A title with no recorded source loses to the AI one, so a generated stamp never outranks it.
-    static func listTitle(for entry: LibraryEntry, showsAITitle: Bool) -> String {
-        if let real = realTitle(for: entry) { return real }
-        if showsAITitle, let aiTitle = entry.aiTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !aiTitle.isEmpty {
+    /// A title with no recorded source loses to the AI one, so a generated stamp never outranks it; a file's own name loses only when the setting says always.
+    static func listTitle(for entry: LibraryEntry, showsAITitle: AITitles) -> String {
+        let real = realTitle(for: entry)
+        if let real, showsAITitle != .always || !isFilesOwnName(real, of: entry) { return real }
+        if showsAITitle != .never, let aiTitle = entry.aiTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !aiTitle.isEmpty {
             return aiTitle
         }
-        return title(for: entry)
+        return real ?? title(for: entry)
+    }
+
+    private static func isFilesOwnName(_ title: String, of entry: LibraryEntry) -> Bool {
+        entry.manifest.titleSource == .source && fileName(of: entry).map { ($0 as NSString).deletingPathExtension } == title
     }
 
     /// The name of the file an entry was made from; nil for a recording, a link and a working file's generated name.
@@ -24,8 +37,8 @@ enum LibraryEntryDisplay {
     }
 
     /// The file's name while the AI title stands where a person would look for it.
-    static func fileNameBehindAITitle(of entry: LibraryEntry, showsAITitle: Bool) -> String? {
-        guard listTitle(for: entry, showsAITitle: showsAITitle) != listTitle(for: entry, showsAITitle: false) else { return nil }
+    static func fileNameBehindAITitle(of entry: LibraryEntry, showsAITitle: AITitles) -> String? {
+        guard listTitle(for: entry, showsAITitle: showsAITitle) != listTitle(for: entry, showsAITitle: .never) else { return nil }
         return fileName(of: entry)
     }
 
@@ -162,7 +175,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
     let excerpt: String?
     /// The excerpt argument as passed in, before any AI-summary substitution — what the cache compares against.
     let rawExcerpt: String?
-    let showsAITitle: Bool
+    let showsAITitle: AITitles
     let showsAISummary: Bool
     let sourceKind: EntrySourceKind
 
@@ -198,7 +211,7 @@ struct LibraryRowDisplay: Identifiable, Equatable {
         when: String? = nil,
         usualLanguage: String? = nil,
         folder: LibraryFolderBadge? = nil,
-        showsAITitle: Bool = false,
+        showsAITitle: AITitles = .never,
         showsAISummary: Bool = false
     ) {
         let title = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: showsAITitle)
@@ -272,7 +285,7 @@ struct LibraryRowDisplayCache {
         when: String? = nil,
         usualLanguage: String? = nil,
         folder: LibraryFolderBadge? = nil,
-        showsAITitle: Bool = false,
+        showsAITitle: AITitles = .never,
         showsAISummary: Bool = false
     ) -> LibraryRowDisplay {
         let when = when ?? LibraryRowFormat.when(entry.createdAt, under: nil)

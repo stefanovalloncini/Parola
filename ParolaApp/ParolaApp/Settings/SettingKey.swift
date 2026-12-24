@@ -308,7 +308,7 @@ extension SettingKey {
         case .seekOnDoubleClick: .bool(false, .pane(.general)) { $0.settings.seeksOnDoubleClick = try $1.settingBool() }
         case .karaokeHighlight: .bool(true, .pane(.general)) { $0.settings.karaokeHighlight = try $1.settingBool() }
         case .generateCardMetadata: .bool(true, .pane(.general)) { $0.settings.generatesCardMetadata = try $1.settingBool() }
-        case .showAITitles: .bool(true, .pane(.general)) { $0.settings.showAITitles = try $1.settingBool() }
+        case .showAITitles: .bool(true, .pane(.general)) { $0.settings.showAITitles = try $1.settingBool() ? .always : .never }
         case .showAISummaries: .bool(true, .pane(.general)) { $0.settings.showAISummaries = try $1.settingBool() }
         case .customTitlePrompt: .string("", .pane(.general)) { $0.settings.customTitlePrompt = try $1.settingString() }
         case .customSummaryPrompt: .string("", .pane(.general)) { $0.settings.customSummaryPrompt = try $1.settingString() }

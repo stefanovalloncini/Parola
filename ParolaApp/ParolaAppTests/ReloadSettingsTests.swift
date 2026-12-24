@@ -153,7 +153,7 @@ struct ReloadSettingsTests {
         defaults.set(false, forKey: "showAITitles")
         model.reloadSettings()
 
-        #expect(model.settings.showAITitles == false)
+        #expect(model.settings.showAITitles == .never)
         #expect(model.libraryVersion != before)
     }
 

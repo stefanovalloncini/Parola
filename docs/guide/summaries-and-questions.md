@@ -38,7 +38,7 @@ If no online service may ever get your transcripts, turn on **Keep AI on this Ma
 
 ## Titles
 
-After each transcription, Parola writes a short title and one line for the Library. If you'd rather see your file names, turn off **Show the AI title instead of the file name** in Settings ▸ General.
+After each transcription, Parola writes a short title and one line for the Library. A file you gave a name keeps it. The AI title is for recordings and for names that say nothing, like REC_0001. To have it always or never, change **Show the AI title** in Settings ▸ General.
 
 ## What can go wrong
 

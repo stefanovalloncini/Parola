@@ -124,7 +124,7 @@ struct TranscriptDetailView: View {
                     }
                     .onChange(of: model.libraryRevision) { _, _ in
                         guard let listedEntry else { return }
-                        title = LibraryEntryDisplay.listTitle(for: listedEntry, showsAITitle: true)
+                        title = LibraryEntryDisplay.listTitle(for: listedEntry, showsAITitle: .unlessNamed)
                         if focusedNote == nil { notes?.adopt(listedEntry.takeNotes) }
                     }
                     .onChange(of: part) { _, shown in
@@ -546,7 +546,7 @@ struct TranscriptDetailView: View {
 
     private func install(_ entry: LoadedEntry) {
         loaded = entry
-        title = LibraryEntryDisplay.listTitle(for: entry.entry, showsAITitle: true)
+        title = LibraryEntryDisplay.listTitle(for: entry.entry, showsAITitle: .unlessNamed)
         transcriptChanged(to: entry.document.transcript)
     }
 

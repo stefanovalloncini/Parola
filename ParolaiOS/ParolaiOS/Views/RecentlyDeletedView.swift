@@ -150,7 +150,7 @@ struct RecentlyDeletedView: View {
         } else {
             let needle = trimmed.lowercased()
             filtered = model.deletedEntries.filter {
-                LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true).lowercased().contains(needle)
+                LibraryEntryDisplay.listTitle(for: $0, showsAITitle: .unlessNamed).lowercased().contains(needle)
             }
         }
         switch sortOrder {
@@ -178,7 +178,7 @@ struct RecentlyDeletedView: View {
         return HStack(spacing: DS.Spacing.regular) {
             EntryTile(kind: EntrySourceKind(entry: entry))
             VStack(alignment: .leading, spacing: 3) {
-                Text(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: true))
+                Text(LibraryEntryDisplay.listTitle(for: entry, showsAITitle: .unlessNamed))
                     .font(.body.weight(.semibold))
                     .lineLimit(2)
                 HStack(spacing: DS.Spacing.tight) {

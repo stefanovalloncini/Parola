@@ -59,7 +59,7 @@ struct StatisticsRecord: Identifiable, Equatable {
 
 struct RecordRow: View {
     let record: StatisticsRecord
-    let showsAITitle: Bool
+    let showsAITitle: AITitles
     let open: (LibraryEntry.ID) -> Void
     var valueWidth: CGFloat?
     /// A line under every row but the last.

@@ -111,7 +111,7 @@ final class UserSettings {
         self.maximumSegmentLength = defaults.int(.maximumSegmentLength)
         self.expectedSpeakersRaw = defaults.int(.expectedSpeakersRaw)
         self.generatesCardMetadata = defaults.bool(.generateCardMetadata)
-        self.showAITitles = defaults.bool(.showAITitles)
+        self.showAITitles = Self.storedAITitles(in: defaults)
         self.showAISummaries = defaults.bool(.showAISummaries)
         self.customTitlePrompt = defaults.string(.customTitlePrompt)
         self.customSummaryPrompt = defaults.string(.customSummaryPrompt)
@@ -435,11 +435,17 @@ final class UserSettings {
     var karaokeHighlight: Bool = SettingKey.karaokeHighlight.defaultBool { didSet { defaults.set(karaokeHighlight, for: .karaokeHighlight) } }
     var seeksOnDoubleClick: Bool = SettingKey.seekOnDoubleClick.defaultBool { didSet { defaults.set(seeksOnDoubleClick, for: .seekOnDoubleClick) } }
     var generatesCardMetadata: Bool = SettingKey.generateCardMetadata.defaultBool { didSet { defaults.set(generatesCardMetadata, for: .generateCardMetadata) } }
-    var showAITitles: Bool = SettingKey.showAITitles.defaultBool {
+    /// Stored as yes or no; nothing stored is `unlessNamed`, so whoever chose before keeps what they chose.
+    var showAITitles: AITitles = .unlessNamed {
         didSet {
-            defaults.set(showAITitles, for: .showAITitles)
+            if showAITitles == .unlessNamed { defaults.removeObject(for: .showAITitles) } else { defaults.set(showAITitles == .always, for: .showAITitles) }
             report(.showAITitles)
         }
+    }
+
+    private static func storedAITitles(in defaults: UserDefaults) -> AITitles {
+        guard defaults.object(forKey: SettingKey.showAITitles.rawValue) != nil else { return .unlessNamed }
+        return defaults.bool(.showAITitles) ? .always : .never
     }
     var showAISummaries: Bool = SettingKey.showAISummaries.defaultBool {
         didSet {

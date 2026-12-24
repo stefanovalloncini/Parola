@@ -65231,31 +65231,147 @@
         }
       }
     },
-    "Show the AI title instead of the file name": {
+    "Show the AI title": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "KI-Titel statt des Dateinamens anzeigen"
+            "value": "KI-Titel anzeigen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostrar el título de IA en vez del nombre de archivo"
+            "value": "Mostrar el título de IA"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afficher le titre IA au lieu du nom de fichier"
+            "value": "Afficher le titre IA"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra il titolo AI al posto del nome del file"
+            "value": "Mostra il titolo AI"
+          }
+        }
+      }
+    },
+    "Unless I named the file": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Außer ich habe die Datei benannt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvo si puse nombre al archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauf si j'ai nommé le fichier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tranne se ho dato un nome al file"
+          }
+        }
+      }
+    },
+    "Files show their name, and recordings their date and time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien zeigen ihren Namen, Aufnahmen Datum und Uhrzeit."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los archivos muestran su nombre, y las grabaciones la fecha y la hora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers affichent leur nom, et les enregistrements la date et l'heure."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I file mostrano il loro nome, le registrazioni la data e l'ora."
+          }
+        }
+      }
+    },
+    "Files show it too, with their own name beside it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch Dateien zeigen ihn, mit ihrem eigenen Namen daneben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También los archivos lo muestran, con su propio nombre al lado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers l'affichent aussi, avec leur propre nom à côté."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo mostrano anche i file, con accanto il loro nome."
+          }
+        }
+      }
+    },
+    "A file you gave a name keeps it. Recordings, and files with a name like REC_0001, show the AI title.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Datei, der du einen Namen gegeben hast, behält ihn. Aufnahmen und Dateien mit Namen wie REC_0001 zeigen den KI-Titel."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un archivo al que pusiste nombre lo conserva. Las grabaciones y los archivos con nombres como REC_0001 muestran el título de IA."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fichier que vous avez nommé garde son nom. Les enregistrements et les fichiers nommés comme REC_0001 affichent le titre IA."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un file a cui hai dato un nome lo conserva. Le registrazioni e i file con nomi come REC_0001 mostrano il titolo AI."
           }
         }
       }

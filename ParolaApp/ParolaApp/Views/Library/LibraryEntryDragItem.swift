@@ -72,7 +72,7 @@ struct LibraryEntryDragItem: Transferable, Identifiable {
     }
 
     init(
-        entry: LibraryEntry, showsAITitle: Bool, finder: PersonalDataFinder? = nil,
+        entry: LibraryEntry, showsAITitle: AITitles, finder: PersonalDataFinder? = nil,
         hidden: (@MainActor @Sendable (PersonalDataCount) -> Void)? = nil
     ) {
         self.init(

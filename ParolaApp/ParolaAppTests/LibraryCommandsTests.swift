@@ -116,9 +116,9 @@ struct LibraryCommandsTests {
             return first["displayTitle"]
         }
 
-        model.settings.showAITitles = true
+        model.settings.showAITitles = .always
         #expect(try await displayTitle() == .string("Weekly planning"))
-        model.settings.showAITitles = false
+        model.settings.showAITitles = .never
         #expect(try await displayTitle() == .string("Kickoff call"))
         withExtendedLifetime(server) {}
     }

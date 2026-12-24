@@ -585,9 +585,9 @@ extension TranscriberMockSuites {
                 let file = try #require(value(of: try await export.perform(), as: IntentFile.self))
                 #expect(String(decoding: file.data, as: UTF8.self).hasPrefix("[00:00:00]"))
 
-                model.settings.showAITitles = true
+                model.settings.showAITitles = .always
                 #expect(try await TranscriptEntityQuery().entities(for: [id]).first?.title == "Words From A Shortcut")
-                model.settings.showAITitles = false
+                model.settings.showAITitles = .never
                 let stored = try await TranscriptEntityQuery().entities(for: [id]).first?.title
                 #expect(stored != nil && stored != "Words From A Shortcut")
             }

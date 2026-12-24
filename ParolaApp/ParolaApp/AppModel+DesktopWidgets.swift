@@ -52,6 +52,6 @@ struct DesktopWidgetInputs: Equatable {
     let libraryVersion: Int
     let excerptsVersion: Int
     let take: DesktopWidgetSnapshot.Take?
-    let showsAITitles: Bool
+    let showsAITitles: AITitles
     let showsAISummaries: Bool
 }

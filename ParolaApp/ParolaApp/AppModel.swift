@@ -4233,7 +4233,7 @@ final class AppModel {
     nonisolated static func transcriptDisplayTitle(
         sourceFileURL: URL?,
         entry: LibraryEntry?,
-        showsAITitle: Bool,
+        showsAITitle: AITitles,
         fallback: String,
         entryIsTheTranscript: Bool = false
     ) -> String {

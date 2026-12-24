@@ -13,7 +13,7 @@ extension AppModel {
                 WidgetSnapshot.make(
                     entries: entries,
                     liveCaptionsOn: liveCaptionsOn,
-                    title: { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: true) }
+                    title: { LibraryEntryDisplay.listTitle(for: $0, showsAITitle: .unlessNamed) }
                 )
             }
         }
