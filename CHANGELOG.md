@@ -64,6 +64,7 @@ The changes you are most likely to notice:
 - A summary by Apple Intelligence is written in the recording's language. In Italian, Spanish, French and German it often came out in English.
 - A summary by Apple Intelligence no longer hangs for minutes when the answer loses its way, which also kept other apps waiting for it.
 - A new title for a short recording stays in the recording's language. In Italian, some came with a line in English.
+- A chapter's heading stands above the line it begins with. It could stand one line too early.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
