@@ -117,6 +117,7 @@ struct MeetingNotifierTests {
         #expect(center.registerCalls == 1)
         #expect(center.registered.map(\.identifier) == [
             MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID, MeetingNotifier.endedCategoryID, MeetingNotifier.pausedCategoryID,
+            MeetingNotifier.quietCategoryID,
         ])
         #expect(center.registered.first?.actions.map(\.title) == ["Record Meeting", "Not Now"])
         #expect(center.registered.first?.actions.first?.options.contains(.foreground) == false)
@@ -124,10 +125,63 @@ struct MeetingNotifierTests {
         #expect(center.registered[1].actions.map(\.title) == ["Stop Recording"])
         #expect(center.registered[2].actions.map(\.title) == ["Finish", "Keep Recording"])
         #expect(center.registered[3].actions.map(\.title) == ["Resume", "Finish"])
+        #expect(center.registered[4].actions.map(\.title) == ["Finish"])
         #expect(center.registered.dropFirst().flatMap(\.actions).allSatisfy { !$0.options.contains(.foreground) })
         #expect(center.withdrawn == [
             MeetingNotifier.requestID, MeetingNotifier.startedRequestID, MeetingNotifier.endedRequestID, MeetingNotifier.pausedRequestID,
+            MeetingNotifier.quietRequestID,
         ])
+    }
+
+    @Test("the reminder is due once after half an hour with no sound, and a sound or another take starts the count anew")
+    func quietReminderIsDueOncePerStretch() {
+        var reminder = QuietTakeReminder()
+        let start = ContinuousClock.now
+        func due(_ minute: Int, take: Int = 1, sound: Int? = nil, since: Int = 0) -> Bool {
+            reminder.isDue(
+                take: take, lastSound: sound.map { start + .seconds($0 * 60) }, since: start + .seconds(since * 60), now: start + .seconds(minute * 60)
+            )
+        }
+        #expect(!due(29))
+        #expect(due(30))
+        #expect(!due(31) && !due(300))
+        #expect(!due(310, sound: 305), "somebody spoke")
+        #expect(!due(334, sound: 305))
+        #expect(due(335, sound: 305))
+        #expect(!due(336, take: 2, since: 335))
+        #expect(due(365, take: 2, since: 335))
+    }
+
+    @Test("a recording that hears nothing is reminded of silently, with Finish; a pause takes the reminder back, and Finish stops only its own take")
+    func quietTakeIsRemindedOf() async throws {
+        let rig = rig("quiet")
+        rig.model.settings.recordingStopAction = .saveAudioOnly
+        rig.model.takeCaptureOverride = nil
+        try await startMeteredTake(rig.model)
+        let take = try #require(rig.model.activeTake?.id)
+        let longAgo = ContinuousClock.now - QuietTakeReminder.after
+
+        rig.notifier.takeHeard(take, lastSound: nil, since: longAgo)
+        rig.notifier.takeHeard(take, lastSound: nil, since: longAgo)
+        #expect(await waitUntil { rig.center.posted.count == 1 })
+        await settle()
+        let request = try #require(rig.center.posted.first)
+        #expect(rig.center.posted.count == 1)
+        #expect(request.content.title == "Still recording")
+        #expect(request.content.body == "Nothing heard for 30 minutes.")
+        #expect(request.content.sound == nil)
+        #expect(rig.model.recording?.state == .recording)
+        #expect(MeetingNotifier.quietRequest(takeID: take, bundle: try italianBundle()).content.body == "Nessun suono da 30 minuti.")
+
+        #expect(rig.model.pauseTake())
+        #expect(rig.center.withdrawn.contains(MeetingNotifier.quietRequestID))
+        #expect(rig.model.resumeTake())
+
+        rig.notifier.respond(to: MeetingNotifier.stopActionID, take: take + 1)
+        #expect(rig.model.recording?.isCapturing == true)
+        rig.notifier.respond(to: MeetingNotifier.stopActionID, take: take)
+        #expect(rig.model.recording?.isCapturing == false)
+        await waitUntil { !rig.model.recordingActive }
     }
 
     @Test("a prompt raised while the main window is key posts nothing and asks nothing")

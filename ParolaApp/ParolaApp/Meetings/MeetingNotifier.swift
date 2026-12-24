@@ -27,6 +27,9 @@ final class MeetingNotifier: NSObject {
     nonisolated static let resumeActionID = "app.parola.take.resume"
     nonisolated static let finishPausedActionID = "app.parola.take.finishPaused"
 
+    nonisolated static let quietCategoryID = "app.parola.take.quiet"
+    nonisolated static let quietRequestID = "app.parola.take.quiet.notice"
+
     private weak var model: AppModel?
     private let center: any NotificationCenterGateway
     private let promptInView: @MainActor () -> Bool
@@ -38,6 +41,8 @@ final class MeetingNotifier: NSObject {
     private var postingStarted: Task<Void, Never>?
     private var postingEnded: Task<Void, Never>?
     private var postingPaused: Task<Void, Never>?
+    private var postingQuiet: Task<Void, Never>?
+    private var quietReminder = QuietTakeReminder()
     /// The app whose notification is out.
     private(set) var postedApp: String?
     /// The calendar meeting whose notification is out, under the same identifier as a call's: only one of them is ever up.
@@ -48,6 +53,8 @@ final class MeetingNotifier: NSObject {
     private(set) var postedEndedTake: Int?
     /// The take whose "still paused" reminder is out.
     private(set) var postedPausedTake: Int?
+    /// The take whose "still recording" reminder is out.
+    private(set) var postedQuietTake: Int?
 
     init(
         center: any NotificationCenterGateway,
@@ -103,10 +110,14 @@ final class MeetingNotifier: NSObject {
         postingPaused?.cancel()
         postingPaused = nil
         postedPausedTake = nil
+        postingQuiet?.cancel()
+        postingQuiet = nil
+        postedQuietTake = nil
         center.withdraw(Self.requestID)
         center.withdraw(Self.startedRequestID)
         center.withdraw(Self.endedRequestID)
         center.withdraw(Self.pausedRequestID)
+        center.withdraw(Self.quietRequestID)
     }
 
     func promptRaised(_ app: String) {
@@ -208,6 +219,28 @@ final class MeetingNotifier: NSObject {
         guard postedPausedTake != nil else { return }
         postedPausedTake = nil
         center.withdraw(Self.pausedRequestID)
+    }
+
+    /// The running take's level was read. Sound that comes back leaves the reminder out: whoever made it may be on the way to answer it.
+    func takeHeard(_ take: Int, lastSound: ContinuousClock.Instant?, since start: ContinuousClock.Instant) {
+        guard quietReminder.isDue(take: take, lastSound: lastSound, since: start) else { return }
+        postingQuiet?.cancel()
+        postingQuiet = Task { [weak self] in
+            guard let self, await self.mayPost(), !Task.isCancelled, let model = self.model, model.activeTake?.id == take,
+                  model.recording?.state == .recording else { return }
+            self.center.post(Self.quietRequest(takeID: take))
+            self.postedQuietTake = take
+        }
+    }
+
+    /// The take paused or ended, and with it the stretch the reminder was about.
+    func quietTakeOver() {
+        quietReminder = QuietTakeReminder()
+        postingQuiet?.cancel()
+        postingQuiet = nil
+        guard postedQuietTake != nil else { return }
+        postedQuietTake = nil
+        center.withdraw(Self.quietRequestID)
     }
 
     func callRecordingEnded() {
@@ -348,6 +381,16 @@ final class MeetingNotifier: NSObject {
         return UNNotificationRequest(identifier: pausedRequestID, content: content, trigger: nil)
     }
 
+    nonisolated static func quietRequest(takeID: Int, bundle: Bundle = .main) -> UNNotificationRequest {
+        let minutes = Int(QuietTakeReminder.after.components.seconds / 60)
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Still recording", bundle: bundle)
+        content.body = String(localized: "Nothing heard for \(minutes) minutes.", bundle: bundle)
+        content.categoryIdentifier = quietCategoryID
+        content.userInfo = [takeKey: takeID]
+        return UNNotificationRequest(identifier: quietRequestID, content: content, trigger: nil)
+    }
+
     nonisolated static func failedRequest(message: String, bundle: Bundle = .main) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Couldn't record the call", bundle: bundle)
@@ -384,9 +427,17 @@ final class MeetingNotifier: NSObject {
         return UNNotificationCategory(identifier: pausedCategoryID, actions: [resume, finish], intentIdentifiers: [], options: [])
     }
 
+    nonisolated static func quietCategory(bundle: Bundle = .main) -> UNNotificationCategory {
+        let finish = UNNotificationAction(identifier: stopActionID, title: String(localized: "Finish", bundle: bundle), options: [])
+        return UNNotificationCategory(identifier: quietCategoryID, actions: [finish], intentIdentifiers: [], options: [])
+    }
+
     /// Every category in one list: the center replaces what it had with whatever it is given last.
     nonisolated static func categories(bundle: Bundle = .main) -> [UNNotificationCategory] {
-        [category(bundle: bundle), startedCategory(bundle: bundle), endedCategory(bundle: bundle), pausedCategory(bundle: bundle)]
+        [
+            category(bundle: bundle), startedCategory(bundle: bundle), endedCategory(bundle: bundle), pausedCategory(bundle: bundle),
+            quietCategory(bundle: bundle),
+        ]
     }
 }
 
@@ -402,7 +453,7 @@ extension MeetingNotifier: UNUserNotificationCenterDelegate {
             } else if let meeting = info[Self.meetingKey] as? String {
                 await respond(to: response.actionIdentifier, meeting: meeting)
             }
-        case Self.startedCategoryID, Self.endedCategoryID, Self.pausedCategoryID:
+        case Self.startedCategoryID, Self.endedCategoryID, Self.pausedCategoryID, Self.quietCategoryID:
             guard let take = info[Self.takeKey] as? Int else { return }
             await respond(to: response.actionIdentifier, take: take)
         default:

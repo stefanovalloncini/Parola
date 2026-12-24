@@ -82,9 +82,9 @@ struct FinishedNotificationTests {
 
         #expect(routes.categories.map(\.identifier) == [
             MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID, MeetingNotifier.endedCategoryID, MeetingNotifier.pausedCategoryID,
-            FinishedNotifier.categoryID,
+            MeetingNotifier.quietCategoryID, FinishedNotifier.categoryID,
         ])
-        for id in [MeetingNotifier.categoryID, MeetingNotifier.startedCategoryID, MeetingNotifier.endedCategoryID, MeetingNotifier.pausedCategoryID] {
+        for id in MeetingNotifier.categories().map(\.identifier) {
             #expect(routes.owner(ofCategory: id) as AnyObject? === meeting, "\(id) must still reach the meeting prompt")
         }
         #expect(routes.owner(ofCategory: FinishedNotifier.categoryID) as AnyObject? === finished)

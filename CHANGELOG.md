@@ -166,6 +166,7 @@ Recordings:
 - Recording an app picks up again when its sound stalls, and no longer hangs or plays at the wrong speed when the output device changes.
 - The recording shortcut works while the last recording is still being saved.
 - A recording no longer gets the title of a colleague's meeting on a shared calendar.
+- When nothing has been heard for 30 minutes, a silent notification says that Parola is still recording, with a button to finish. It never stops by itself.
 - A recording that runs past midnight is listed under the day it began. Recordings you already have stay where they are.
 - When the Mac's clock is set during a recording, by you or by the network, its time, markers and notes stay right.
 - When a screen is unplugged or a lid closed in a meeting, Parola tries for ten seconds to get the Mac's sound back. It used to give up at once.

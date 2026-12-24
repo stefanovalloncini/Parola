@@ -5196,6 +5196,10 @@ final class AppModel {
         updateSilenceFlag()
         let alert = trackAlert()
         if recordingTrackAlert != alert { recordingTrackAlert = alert }
+        // A take that stops by itself needs no reminder.
+        if recordingAutoStop == nil, let take = activeTake, recording?.takeID == take.id, recording?.state == .recording {
+            meetingNotifier?.takeHeard(take.id, lastSound: lastSound, since: .now - Self.takeSampleInterval * silenceTicks)
+        }
     }
 
     /// Each track the take records, read off its own meter from when it came up or the watch last started, so a pause is
@@ -5243,6 +5247,7 @@ final class AppModel {
         silenceDetector.reset()
         recordingIsSilent = false
         recordingTrackAlert = nil
+        meetingNotifier?.quietTakeOver()
     }
 
     private func startStreamingMic(_ take: TakeContext, deviceUID: String?, mute: CaptureMute) {
