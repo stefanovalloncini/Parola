@@ -177,6 +177,89 @@ struct TranscriptEditorLiveTests {
         #expect(!model.isEditingTranscriptText)
     }
 
+    private func type(_ string: String, in controller: TranscriptEditorController) {
+        controller.textView.insertText(string, replacementRange: controller.textView.selectedRange())
+    }
+
+    @Test("a pause after a space keeps the space, so the next word doesn't grow onto its neighbor", arguments: ["Glad to", "coming.", "Glad to be here."])
+    func pauseAfterASpace(_ before: String) throws {
+        model.transcript = TranscriptEditorCommitTests.transcript()
+        let (controller, window) = editor()
+        defer { window.close() }
+        let wanted = text(controller).replacingOccurrences(of: before, with: before + " so far")
+        controller.textView.setSelectedRange(NSRange(location: NSMaxRange(text(controller).range(of: before)), length: 0))
+        type(" ", in: controller)
+        controller.endBurst(.idle)
+        update(controller)
+        type("so", in: controller)
+        controller.endBurst(.idle)
+        update(controller)
+        type(" ", in: controller)
+        controller.endBurst(.idle)
+        update(controller)
+        type("far", in: controller)
+        controller.endBurst(.leftEditing)
+        #expect(text(controller) as String == wanted)
+        #expect(model.transcript?.segments.map(\.text).joined(separator: " ").contains(before + " so far") == true)
+    }
+
+    @Test("typing without a pause is kept every ten seconds")
+    func longBurst() async throws {
+        model.transcript = TranscriptEditorCommitTests.transcript()
+        let (controller, window) = editor()
+        defer { window.close() }
+        var now: TimeInterval = 100
+        controller.now = { now }
+        controller.textView.setSelectedRange(NSRange(location: text(controller).range(of: "coming").location, length: 0))
+        type("a", in: controller)
+        #expect(model.transcript?.segments[1].text == "Thanks for coming.")
+        now += TranscriptEditorBurst.longest
+        type("ll", in: controller)
+        type(" ", in: controller)
+        #expect(await waitUntil { model.transcript?.segments[1].text == "Thanks for all coming." })
+    }
+
+    @Test("a menu item sees the words typed just before it")
+    func menuSeesTheWords() throws {
+        model.transcript = TranscriptEditorCommitTests.transcript()
+        let (controller, window) = editor()
+        defer { window.close() }
+        controller.textView.setSelectedRange(NSRange(location: text(controller).range(of: "coming").location, length: 0))
+        type("all ", in: controller)
+        NotificationCenter.default.post(name: NSMenu.willSendActionNotification, object: NSMenu())
+        #expect(model.transcript?.segments[1].text == "Thanks for all coming.")
+    }
+
+    @Test("a speaker who changes while somebody types stays changed, and the words land")
+    func speakerChangesWhileTyping() throws {
+        model.transcript = TranscriptEditorCommitTests.transcript()
+        let (controller, window) = editor()
+        defer { window.close() }
+        controller.textView.setSelectedRange(NSRange(location: text(controller).range(of: "be here").location, length: 0))
+        type("really ", in: controller)
+        model.assignSpeaker("Cy", toSegmentIDs: [2])
+        controller.endBurst(.idle)
+        #expect(model.transcript?.segments[2].text == "Glad to really be here.")
+        #expect(model.transcript?.segments[2].speaker == "Cy")
+    }
+
+    @Test("words typed on a transcript that was replaced don't go into the new one, and Parola says so")
+    func replacedWhileTyping() throws {
+        model.transcript = TranscriptEditorCommitTests.transcript()
+        let (controller, window) = editor()
+        defer { window.close() }
+        controller.textView.setSelectedRange(NSRange(location: text(controller).range(of: "be here").location, length: 0))
+        type("really ", in: controller)
+        var other = TranscriptEditorCommitTests.transcript()
+        other.segments[2].text = "Something else."
+        model.transcript = other
+        controller.endBurst(.idle)
+        #expect(model.transcript?.segments == other.segments)
+        #expect(model.exportNotice?.tone == .failure)
+        update(controller)
+        #expect(text(controller).contains("Something else."))
+    }
+
     @Test("Return and Backspace from the key bindings split and join as the menu commands do")
     func keyBindings() throws {
         model.transcript = TranscriptEditorCommitTests.transcript()

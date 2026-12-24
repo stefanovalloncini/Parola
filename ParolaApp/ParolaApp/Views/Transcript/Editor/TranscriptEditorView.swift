@@ -56,6 +56,9 @@ final class TranscriptEditorController: NSObject {
     private var patching = false
     private var endAfterChange: TranscriptEditorBurst.End?
     private var idleTask: Task<Void, Never>?
+    private var typingSince: TimeInterval?
+    private var clickMonitor: Any?
+    private var landing: Task<Void, Never>?
     private var deferredCommit = false
     private var restylePending = false
     private var hint: NSTextField?
@@ -69,6 +72,8 @@ final class TranscriptEditorController: NSObject {
     var detach: () -> Void = {}
     var commit: (TranscriptEditorCommit) -> TranscriptTextReconcile.Outcome? = { _ in nil }
     var userScrolled: () -> Void = {}
+    var takePlace: () -> TranscriptEditorPlace? = { nil }
+    var leave: (TranscriptSegment.ID?) -> Void = { _ in }
     var announce: ((String) -> Void)?
     var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
@@ -98,6 +103,23 @@ final class TranscriptEditorController: NSObject {
         NotificationCenter.default.addObserver(
             self, selector: #selector(liveScrollStarted(_:)), name: NSScrollView.willStartLiveScrollNotification, object: scrollView
         )
+        NotificationCenter.default.addObserver(self, selector: #selector(menuWillAct(_:)), name: NSMenu.willSendActionNotification, object: nil)
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            self?.endBurst(.caretJump)
+            return event
+        }
+    }
+
+    func tearDown() {
+        landing?.cancel()
+        clickMonitor.map(NSEvent.removeMonitor)
+        clickMonitor = nil
+        detach()
+    }
+
+    // A button or a menu item works on the transcript in the model, so what was typed gets there first.
+    @objc private func menuWillAct(_ note: Notification) {
+        endBurst(.caretJump)
     }
 
     @objc private func windowResignedKey(_ note: Notification) {
@@ -217,6 +239,7 @@ final class TranscriptEditorController: NSObject {
             scrollView.contentView.scroll(to: .zero)
             reindex()
             if builtStyle != style { restyle() }
+            landWhereItWasRead()
         } else {
             let changed = built.segments.compactMap { id, segment in
                 previous[id]?.words?.map(\.estimated) == segment.words?.map(\.estimated) ? nil : id
@@ -457,6 +480,38 @@ final class TranscriptEditorController: NSObject {
         textView.scrollRangeToVisible(paintedCurrent)
     }
 
+    // The layout that goes away notes its place as it does, a turn after this one is made.
+    private func landWhereItWasRead() {
+        landing?.cancel()
+        landing = Task { [weak self] in
+            await Task.yield()
+            guard !Task.isCancelled, let self else { return }
+            textView.window?.makeFirstResponder(textView)
+            guard let place = takePlace(), let index = pieceParagraph[place.segmentID], let range = segmentRange(place.segmentID).map(trimmedLead) else { return }
+            textView.setSelectedRange(NSRange(location: range.location, length: 0))
+            let clip = scrollView.contentView
+            let heading = paragraphs[index].heading == nil ? 0 : style.map { $0.spacingBefore(paragraphs[index]) } ?? 0
+            // TextKit guesses the height of the text above until it is near, so the line moves as the view gets there.
+            for _ in 0..<4 {
+                guard let line = lineRect(at: place.atTop ? starts[index] : range.location) else { return }
+                let above = place.atTop ? heading + DS.Spacing.small : (clip.bounds.height - line.height) / 2
+                let y = max(line.minY - above, 0)
+                guard abs(clip.bounds.minY - y) > 1 else { return }
+                clip.scroll(to: CGPoint(x: clip.bounds.minX, y: y))
+                scrollView.reflectScrolledClipView(clip)
+                textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
+            }
+        }
+    }
+
+    /// The first segment in view, for the layout that comes next; none at the very top.
+    var firstSegmentInView: TranscriptSegment.ID? {
+        let top = scrollView.contentView.documentVisibleRect.minY
+        guard top > textView.topInset else { return nil }
+        let point = CGPoint(x: textView.textContainerOrigin.x + 1, y: top + (style?.textLine ?? 0) / 2)
+        return textView.segmentID(atCharacter: textView.characterIndexForInsertion(at: point))
+    }
+
     // TextKit keeps no gap above the first paragraph, so its heading is drawn in the inset.
     private func placeTop() {
         guard let style else { return }
@@ -487,6 +542,7 @@ final class TranscriptEditorController: NSObject {
     func endBurst(_ reason: TranscriptEditorBurst.End) -> Bool {
         idleTask?.cancel()
         idleTask = nil
+        typingSince = nil
         guard burst.isOpen, !patching, let storage else { return false }
         if textView.hasMarkedText() {
             guard reason != .idle else {
@@ -501,6 +557,8 @@ final class TranscriptEditorController: NSObject {
         }
         guard let taken = burst.take() else { return false }
         let string = storage.string as NSString
+        let awaitsWord = reason == .idle && TranscriptEditorBurst.awaitsWord(selection: textView.selectedRange(), in: string)
+        defer { if awaitsWord { reopenGap() } }
         let storageStarts = localStorageStarts(around: taken.range, in: string) ?? Self.paragraphStarts(of: string)
         guard let span = Self.span(of: taken.range, storageStarts: storageStarts, mirrorCount: paragraphs.count) else {
             resetToMirror()
@@ -537,6 +595,21 @@ final class TranscriptEditorController: NSObject {
             if case .merged(let ids) = notice, let survivor = ids.first { showMergedHint(at: survivor) }
         }
         return true
+    }
+
+    // The commit tidied away the space just typed; without it the next word would grow onto its neighbor.
+    private func reopenGap() {
+        guard let storage else { return }
+        let string = storage.string as NSString
+        let selection = textView.selectedRange()
+        guard selection.length == 0, selection.location > 0, selection.location < string.length,
+              !TranscriptEditorBurst.awaitsWord(selection: selection, in: string) else { return }
+        let location = string.character(at: selection.location - 1) == 0x20 ? selection.location - 1 : selection.location
+        guard let index = TranscriptEditorBurst.typingIndex(selection: NSRange(location: location, length: 0), in: string) else { return }
+        storage.replaceCharacters(in: NSRange(location: location, length: 0), with: NSAttributedString(
+            string: " ", attributes: storage.attributes(at: index, effectiveRange: nil)
+        ))
+        textView.setSelectedRange(NSRange(location: location + 1, length: 0))
     }
 
     private func reindexSegments(
@@ -713,9 +786,12 @@ final class TranscriptEditorController: NSObject {
 
     private func scheduleIdle() {
         idleTask?.cancel()
-        idleTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(TranscriptEditorBurst.quiet))
-            guard !Task.isCancelled, let self, burst.isDue(at: now()) else { return }
+        let began = typingSince ?? now()
+        typingSince = began
+        let longest = began + TranscriptEditorBurst.longest
+        idleTask = Task { [weak self, wait = min(TranscriptEditorBurst.quiet, max(longest - now(), 0))] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self, burst.isDue(at: now()) || now() >= longest else { return }
             endBurst(.idle)
         }
     }
@@ -903,6 +979,12 @@ final class TranscriptEditorController: NSObject {
     }
 }
 
+/// Where the reader was in the layout the editor takes the place of.
+struct TranscriptEditorPlace: Equatable {
+    let segmentID: TranscriptSegment.ID
+    var atTop = false
+}
+
 struct TranscriptEditorTurn: Equatable {
     let range: NSRange
     let label: String
@@ -1007,6 +1089,9 @@ struct TranscriptEditorActions {
     var commit: (TranscriptEditorCommit) -> TranscriptTextReconcile.Outcome? = { _ in nil }
     var attach: (TranscriptEditorController) -> Void = { _ in }
     var scrolled: () -> Void = {}
+    var takePlace: () -> TranscriptEditorPlace? = { nil }
+    var leave: (TranscriptSegment.ID?) -> Void = { _ in }
+    var done: () -> Void = {}
     var copying: TranscriptCopying?
 }
 
@@ -1052,6 +1137,9 @@ struct TranscriptEditorView: NSViewRepresentable {
         )
         controller.commit = handlers.commit
         controller.userScrolled = handlers.scrolled
+        controller.takePlace = handlers.takePlace
+        controller.leave = handlers.leave
+        controller.textView.done = handlers.done
         handlers.attach(controller)
         controller.textView.columnWidth = columnWidth
         controller.textView.spellingToggled = spellingToggled
@@ -1063,7 +1151,8 @@ struct TranscriptEditorView: NSViewRepresentable {
 
     static func dismantleNSView(_ view: NSScrollView, coordinator: TranscriptEditorController) {
         coordinator.endBurst(.leftEditing)
-        coordinator.detach()
+        coordinator.leave(coordinator.firstSegmentInView)
+        coordinator.tearDown()
     }
 }
 
@@ -1198,6 +1287,14 @@ struct TranscriptEditorPane: View {
                 }
             },
             scrolled: { host.playback.suspendFollowing() },
+            takePlace: {
+                let picked = host.playback.takeLayoutSelection(in: host.entryID).first
+                let top = host.playback.takeLayoutAnchor(in: host.entryID)
+                if let id = picked ?? host.playback.currentSegmentID { return TranscriptEditorPlace(segmentID: id) }
+                return top.map { TranscriptEditorPlace(segmentID: $0, atTop: true) }
+            },
+            leave: { host.playback.noteLayoutAnchor($0, in: host.entryID) },
+            done: { model.setEditingTranscriptText(false) },
             copying: .hiding(of: { host.transcript }, from: model)
         )
     }

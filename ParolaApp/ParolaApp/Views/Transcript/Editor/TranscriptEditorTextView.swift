@@ -35,6 +35,8 @@ struct TranscriptEditorDecor {
 
     static let starGutter: CGFloat = 22
     static let headingGap: CGFloat = DS.Spacing.small
+    /// The reading view keeps room for a chevron behind a name, so the time stands in the same place in both.
+    static let chevronRoom: CGFloat = 11
 
     func geometry(textTop: CGFloat, width: CGFloat) -> Geometry {
         let style = look.style
@@ -47,7 +49,7 @@ struct TranscriptEditorDecor {
             if let label {
                 let size = Self.size(label, font: style.labelFont, width: width)
                 geometry.name = CGRect(x: 0, y: top, width: size.width, height: style.labelLine)
-                x = size.width + Self.headingGap
+                x = size.width + Self.chevronRoom + Self.headingGap
             }
             if let time {
                 let size = Self.size(time, font: style.timeFont, width: max(width - x, 0))
@@ -191,6 +193,7 @@ final class TranscriptEditorTextView: NSTextView {
     var handlers = TranscriptEditorHandlers()
     var endBurst: (TranscriptEditorBurst.End) -> Void = { _ in }
     var burstIsOpen: () -> Bool = { false }
+    var done: () -> Void = {}
 
     var columnWidth: CGFloat = 600 {
         didSet { if columnWidth != oldValue { placeColumn() } }
@@ -418,6 +421,8 @@ final class TranscriptEditorTextView: NSTextView {
         setSelectedRange(NSRange(location: range.location + (caretAfter ? length : 0), length: 0))
         didChangeText()
     }
+
+    override func cancelOperation(_ sender: Any?) { done() }
 
     override func resignFirstResponder() -> Bool {
         endBurst(.resignedKey)

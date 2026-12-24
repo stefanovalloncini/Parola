@@ -13,6 +13,8 @@ struct TranscriptEditorBurst: Equatable {
     }
 
     static let quiet: TimeInterval = 1
+    /// Somebody who never pauses still has their words kept this often.
+    static let longest: TimeInterval = 10
 
     private(set) var ids: Set<TranscriptSegment.ID> = []
     private(set) var range: NSRange?
@@ -92,6 +94,12 @@ struct TranscriptEditorBurst: Equatable {
         var location = caret
         while location > 0, !isSpace(string.character(at: location - 1)) { location -= 1 }
         return location
+    }
+
+    /// The caret stands behind a space with no word after it yet: the space a commit would tidy away.
+    static func awaitsWord(selection: NSRange, in string: NSString) -> Bool {
+        guard selection.length == 0, selection.location > 0, selection.location < string.length else { return false }
+        return string.character(at: selection.location - 1) == 0x20 && isSpace(string.character(at: selection.location))
     }
 
     static func pasted(_ text: String) -> String {
