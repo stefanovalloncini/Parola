@@ -58,7 +58,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var liveNaming: LiveSpeakerNaming?
     /// The full transcription's options as the take's Stop set them, encoded; nil in a file written before the field.
     var runOptions: Data?
-    /// Launches that have started this full transcription without finishing it.
+    /// Launches that started this full transcription and ended neither with it nor with a quit.
     var launches: Int?
 
     init(

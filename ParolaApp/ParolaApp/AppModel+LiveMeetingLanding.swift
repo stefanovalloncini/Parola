@@ -26,6 +26,8 @@ struct LivePass: Sendable {
     var naming = LiveSpeakerNaming()
     /// The checkpoint the next launch finishes it from.
     var recovery: Int?
+    /// It has had a turn in this launch, which its checkpoint counts.
+    var hasStarted = false
 }
 
 private struct LivePassNeedsAudio: Error {}
@@ -101,7 +103,7 @@ extension AppModel {
         }
     }
 
-    /// Launches that may start the same pass; one that brings Parola down each time then waits for the person.
+    /// Launches that may start the same pass and end without a quit; one that brings Parola down each time then waits for the person.
     static let livePassLaunchLimit = 5
 
     /// The passes a quit or a crash cut off, back in line in the order their takes were made. Asked for at launch, and after each scan of the models for one whose model was away or still coming.
@@ -143,15 +145,13 @@ extension AppModel {
             audioDuration: loaded.document.transcript.durationSeconds, naming: checkpoint.liveNaming ?? LiveSpeakerNaming(),
             recovery: recovery
         )
-        let launches = (checkpoint.launches ?? 0) + 1
-        let mayRun = untouched != nil && loaded.document.audioURL != nil && launches <= Self.livePassLaunchLimit
+        let mayRun = untouched != nil && loaded.document.audioURL != nil && (checkpoint.launches ?? 0) < Self.livePassLaunchLimit
         switch mayRun ? livePassStart(asked, spoken: loaded.document.transcript.language) : .never {
         case .later:
             return
         case .never:
             finishLiveLanding(of: pass, entry: entry, using: pass.live)
         case .now(let options):
-            changeRecoveryCheckpoint(recovery) { $0.launches = launches }
             pass.options = options
             ParolaLog.notice(.appRecovery, "a take's full transcription goes on from the last launch")
             livePassQueue.append(pass)
@@ -201,13 +201,15 @@ extension AppModel {
     }
 
     func pumpLivePasses() {
-        guard !quitPending, livePassTask == nil, takesAfterRecording.running == nil, !foregroundIsHeld, let next = livePassQueue.first else { return }
-        livePassQueue.removeFirst()
+        guard !quitPending, livePassTask == nil, takesAfterRecording.running == nil, !foregroundIsHeld, !livePassQueue.isEmpty else { return }
+        var next = livePassQueue.removeFirst()
+        if !next.hasStarted, let recovery = next.recovery { changeRecoveryCheckpoint(recovery) { $0.launches = ($0.launches ?? 0) + 1 } }
+        next.hasStarted = true
         runningLivePass = next
         livePassRun &+= 1
         let run = livePassRun
         livePassStates[next.entryID] = .running(nil)
-        livePassTask = Task { @MainActor [weak self] in
+        livePassTask = Task { @MainActor [weak self, next] in
             await self?.runLivePass(next, run: run)
         }
     }
@@ -240,8 +242,12 @@ extension AppModel {
         pumpWatchedLane()
     }
 
-    /// A quit: each pass's checkpoint stays, for the next launch to go on from.
+    /// A quit: each pass's checkpoint stays, for the next launch to go on from, and no longer counts this one.
     func dropAllLivePasses() {
+        for pass in livePassQueue + [runningLivePass].compactMap(\.self) where pass.hasStarted {
+            guard let recovery = pass.recovery else { continue }
+            changeRecoveryCheckpoint(recovery) { $0.launches = $0.launches.map { max(0, $0 - 1) } }
+        }
         livePassTask?.cancel()
         livePassTask = nil
         runningLivePass = nil
@@ -259,6 +265,8 @@ extension AppModel {
     }
 
     private func runLivePass(_ pass: LivePass, run: Int) async {
+        // The launch is counted on disk before anything that could bring Parola down.
+        await pendingRecoveryWrite?.value
         var engineFile: URL?
         defer { discardMeetingScratch([engineFile]) }
         do {
