@@ -325,6 +325,27 @@ struct EntryWindowSessionTests {
         #expect(session.playback.segments.isEmpty)
     }
 
+    @Test("an entry deleted and then restored shows again in its own window")
+    func restoredEntryShowsAgain() async throws {
+        let model = EntryWindowTestSupport.makeModel("windowsrestored")
+        let entry = try await EntryWindowTestSupport.seed(
+            model, texts: ["alpha"], speakers: [nil], audio: try EntryWindowTestSupport.silentAudioFile()
+        )
+        let session = await EntryWindowTestSupport.openSession(model, entry)
+
+        try await EntryWindowTestSupport.store(model).delete(entry.id)
+        await EntryWindowTestSupport.syncLibrary(model)
+        session.reloadIfEntryChanged()
+        await session.loadTask?.value
+        #expect(session.loadFailed)
+
+        try await EntryWindowTestSupport.store(model).restore(entry.id)
+        await EntryWindowTestSupport.syncLibrary(model)
+        session.reloadIfEntryChanged()
+        await session.loadTask?.value
+        #expect(session.transcript?.segments.map(\.text) == ["alpha"])
+    }
+
     @Test("an entry that is gone leaves an empty window instead of crashing")
     func missingEntryLoadsEmpty() async throws {
         let model = EntryWindowTestSupport.makeModel("windowsmissing")

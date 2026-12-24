@@ -125,7 +125,8 @@ final class EntryWindowSession {
         let shown = LibraryEntryDisplay.listTitle(for: entry, showsAITitle: model.settings.showAITitles)
         if shown != title { title = shown }
         refreshMirrors(favorites: entry.favoriteSegments, notes: entry.segmentNotes, assignments: entry.speakerAssignments, flags: entry.flags)
-        guard entry.updatedAt != appliedUpdatedAt else { return }
+        // An entry back from Recently Deleted is the one it was, date included.
+        guard loadFailed || entry.updatedAt != appliedUpdatedAt else { return }
         reload()
     }
 
