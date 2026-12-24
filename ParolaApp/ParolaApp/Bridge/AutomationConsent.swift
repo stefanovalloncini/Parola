@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import ParolaCore
 
-/// Whether programs on the bridge may record audio or use files and, in `links`, whether a link may start a recording. The answers live in memory and go when Parola quits.
+/// Whether programs on the bridge may record audio or use files, in `outside`, whether they may open an unfamiliar address or send to a new place and, in `links`, whether a link may start a recording. The answers live in memory and go when Parola quits.
 @MainActor
 @Observable
 final class AutomationConsent {
@@ -18,6 +18,8 @@ final class AutomationConsent {
         case file(String)
         /// The host an AI service would send audio or transcripts to.
         case service(String)
+        /// A link whose address can carry more than the page it names.
+        case address(String)
         /// Asked before any request, by a program that waits for the answer first.
         case ahead
         case link(LinkAction)
@@ -28,6 +30,7 @@ final class AutomationConsent {
             case .captions: "captions"
             case .file: "file"
             case .service: "service"
+            case .address: "address"
             case .ahead: "ahead"
             case .link(let action): "\(action.rawValue)Link"
             }
@@ -64,8 +67,14 @@ final class AutomationConsent {
     static let refusal = AutomationError.permission(
         "The user didn't allow automation to record or use files. Ask Again in Settings → MCP & Automation lets Parola ask them again."
     )
+    static let outsideRefusal = AutomationError.permission(
+        "The user didn't allow automation to open unfamiliar links or send to new places. Ask Again in Settings → MCP & Automation lets Parola ask them again."
+    )
     static let unanswered = AutomationError.timeout(
         "Parola is asking the user to allow automation to record or use files, and the question is still up. Call waitForAutomationConsent to wait for the answer, then send this request again."
+    )
+    static let outsideUnanswered = AutomationError.timeout(
+        "Parola is asking the user to allow automation to open an unfamiliar link or send to a new place, and the question is still up. Call waitForAutomationConsent to wait for the answer, then send this request again."
     )
 
     private enum Outcome {
@@ -91,17 +100,9 @@ final class AutomationConsent {
     /// The word only the desktop widgets' links carry.
     @ObservationIgnored var widgetLinkKey: @MainActor () -> String? = { DesktopWidgetStore.linkKey(in: DesktopWidgetStore.containerURL) }
     /// The same question for links, with an answer of its own: allowing a link opens nothing to programs on the bridge.
-    @ObservationIgnored private(set) lazy var links: AutomationConsent = {
-        let links = AutomationConsent(isEnforced: isEnforced, clock: clock)
-        links.asker = { [weak self] reason, answer in
-            guard let self else {
-                answer(.deny)
-                return {}
-            }
-            return self.asker(reason, answer)
-        }
-        return links
-    }()
+    @ObservationIgnored private(set) lazy var links = makeSeparate()
+    /// The same question for what would leave this Mac, with an answer of its own: a program allowed to record or use files can still send nothing to a place nobody has seen.
+    @ObservationIgnored private(set) lazy var outside = makeSeparate()
     @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private var dismissQuestion: Dismiss?
     @ObservationIgnored private var startOnAllow: (@MainActor () -> Void)?
@@ -112,7 +113,30 @@ final class AutomationConsent {
         self.clock = clock
     }
 
+    private func makeSeparate() -> AutomationConsent {
+        let separate = AutomationConsent(isEnforced: isEnforced, clock: clock)
+        separate.asker = { [weak self] reason, answer in
+            guard let self else {
+                answer(.deny)
+                return {}
+            }
+            return self.asker(reason, answer)
+        }
+        return separate
+    }
+
+    /// Asks where the reason belongs: `outside` for an address or a service, here for the rest.
     func authorise(_ reason: Reason, for command: AutomationCommand) async throws {
+        switch reason {
+        case .service, .address:
+            try await outside.obtain(reason, for: command, refusal: Self.outsideRefusal, unanswered: Self.outsideUnanswered)
+        default: try await obtain(reason, for: command, refusal: Self.refusal, unanswered: Self.unanswered)
+        }
+    }
+
+    private func obtain(
+        _ reason: Reason, for command: AutomationCommand, refusal: AutomationError, unanswered: AutomationError
+    ) async throws {
         if state == .askFirst, !asking {
             ParolaLog.notice(.appBridge, "bridge asks the user to allow \(reason) for \(command)")
             ask(reason)
@@ -122,16 +146,16 @@ final class AutomationConsent {
             return
         case .denied:
             ParolaLog.info(.appBridge, "bridge refused \(command): the user hasn't allowed \(reason)")
-            throw Self.refusal
+            throw refusal
         case .askFirst:
             switch await nextAnswer() {
             case .allowed:
                 return
             case .denied:
-                throw Self.refusal
+                throw refusal
             case .unanswered:
                 ParolaLog.notice(.appBridge, "bridge request \(command) timed out waiting for the user to allow \(reason)")
-                throw Self.unanswered
+                throw unanswered
             }
         }
     }
@@ -261,6 +285,14 @@ extension AutomationConsent.Reason {
     /// The file a string argument names, for a command that reads or writes there.
     static func file(named name: String, in args: AutomationArgs) -> Self? {
         (try? args.optionalString(name)).map { .file($0) }
+    }
+
+    /// The link in `url`, unless it is a plain page on a site people take links from.
+    @MainActor
+    static func unfamiliarLink(in args: AutomationArgs, model: AppModel) -> Self? {
+        guard model.features.isEnabled(.youtube), let text = try? args.string("url"),
+              let url = URL(string: text), url.isWebLink, !url.isPlainSitePage else { return nil }
+        return .address(url.absoluteString)
     }
 
     /// The first path of an array argument.

@@ -430,9 +430,9 @@ A file whose row names an online service starts with that name, as in `▶ a.wav
 
 ## Asking first
 
-A program running as your macOS user can read `~/Library/Caches/Parola/bridge.token`, so it can drive the bridge with Parola's own grants: the microphone, Mac and app audio, and the folders Parola can open. Before the bridge records, touches a file the caller names or sends transcripts to a new place, Parola asks the person at the Mac, once per launch.
+A program running as your macOS user can read `~/Library/Caches/Parola/bridge.token`, so it can drive the bridge with Parola's own grants: the microphone, Mac and app audio, and the folders Parola can open. Before the bridge records, touches a file the caller names, opens an unfamiliar link or sends transcripts to a new place, Parola asks the person at the Mac.
 
-Sixteen commands ask:
+Eighteen commands ask:
 
 | Asks to | Commands |
 |---|---|
@@ -440,21 +440,24 @@ Sixteen commands ask:
 | Read live captions | `getLiveCaptionsState`, whenever its reply would carry caption text (`partial`, `confirmedLines` or `displayedText` not empty). Nothing saves captions, so this is the one way another program could read what the microphone or a meeting app is saying while you run them |
 | Use a file | `transcribeFile`, `startBatch`, `addBatchFiles`, `dropFiles`, `exportWithSpec`, `exportAudio`, `exportDiagnostics` with a `path`, and `sendEntry` to an Obsidian folder (the folder its bookmark points at; the destination's `vaultPath` only when the bookmark no longer resolves) |
 | Send audio or transcripts to a host | `setAIServices`, when the rows add a service that sends off this Mac, or give one that exists another `kind`, `endpoint` or `transcriptionModel`, or a model that the Ollama on this Mac runs online. The question names the host (the endpoint's host for `custom` and `ollama`, the row's name for a server on this Mac, the provider for the others). Renaming, reordering, removing, changing a model or changing a row that stays on this Mac asks nothing. `setDestinations` asks the same when its list holds a webhook, an Obsidian REST address or Notion that no destination sends to yet |
+| Open an unfamiliar link | `transcribeYouTube` and `fetchYouTubeSubs`, unless the link is a plain page on YouTube, Vimeo, X, TikTok, SoundCloud, Facebook, Instagram, Twitch or Reddit: https, at most 250 characters, and only letters, digits and `-_~=&` in its query. The question shows the address, cut in the middle past 500 characters |
 
 `startBatch` and `addBatchFiles` name their first path in the question. Their `exportDir` raises no question of its own: one answer covers every file and folder until Parola quits.
 
+The last two rows have an answer of their own: a program allowed to record and use files still asks before it reaches a new place online.
+
 The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, words and snippets, or a change to the Send To list or the AI services that sends nothing new off this Mac, for a delivery to a webhook, Obsidian REST, Notion, Bear or Apple Notes already in the list, for anything that stays inside the library, or for stopping a capture.
 
-The first request that needs an answer puts an alert on screen: "Allow automation to record and use files?" Parola comes forward and the alert is a sheet on its main window, else on another titled window, else an app-modal alert. Don't Allow is the first button and the default, so a Return meant for another app can't approve it. Allow Until Quit is disabled for its first second on screen.
+The first request that needs an answer puts an alert on screen: "Allow automation to record and use files?", or "Allow automation to reach new places online?" for the last two rows. Parola comes forward and the alert is a sheet on its main window, else on another titled window, else an app-modal alert. Don't Allow is the first button and the default, so a Return meant for another app can't approve it. Allow Until Quit is disabled for its first second on screen.
 
 - **Allow Until Quit** lets that request and every later one run until Parola quits.
 - **Don't Allow** refuses the request with `PERMISSION` ("The user didn't allow automation to record or use files. Ask Again in Settings → MCP & Automation lets Parola ask them again."). Later requests get the same answer without a new question, until Parola quits or the person picks Ask Again.
 - Requests that arrive while the alert is up wait for the same answer and don't bring Parola forward again.
 - A request waits 25 s at most. If nobody has answered by then it fails with `TIMEOUT` ("Parola is asking the user to allow automation to record or use files, and the question is still up. Call waitForAutomationConsent to wait for the answer, then send this request again.") and the alert stays up, so the call can be repeated once the person has answered.
-- `waitForAutomationConsent` waits for the answer without a request of its own, for up to ten minutes. It puts up the same alert the first request would, worded for no file in particular ("A program using Parola's automation bridge wants to record audio and use files."), or waits on the one already up. An answer already given comes back at once and asks nothing. When its time runs out it replies `timedOut` and the alert stays up. A client that queues files sends it first, or after a `TIMEOUT`, and sends its request once the answer is `allowed`.
+- `waitForAutomationConsent` waits for the answer without a request of its own, for up to ten minutes. It puts up the same alert the first request would, worded for no file in particular ("A program using Parola's automation bridge wants to record audio and use files."), or waits on the one already up, whichever of the two that is. An answer already given comes back at once and asks nothing. When its time runs out it replies `timedOut` and the alert stays up. A client that queues files sends it first, or after a `TIMEOUT`, and sends its request once the answer is `allowed`.
 - Stopping the bridge closes the alert, refuses the requests waiting on it with `PERMISSION`, and goes back to asking.
 
-The answer is kept in memory only. Settings → MCP & Automation shows it in the "Recording and files" row, with Revoke after an Allow and Ask Again after a Don't Allow. Nothing over the bridge can give the answer: `answerAutomationConsent` is a test-mode command, and a Release build has no test mode.
+The answer is kept in memory only. Settings → MCP & Automation shows it in the "Recording and files" row, and the one for the last two rows in "New places online", with Revoke after an Allow and Ask Again after a Don't Allow. Nothing over the bridge can give the answer: `answerAutomationConsent` is a test-mode command, and a Release build has no test mode.
 
 In test mode nothing asks unless the launch passes `--ask-automation-consent`, and `waitForAutomationConsent` replies `allowed` at once. A test-mode launch never brings Parola forward for the question and never runs an app-modal alert: with a window to hang it on the question is a sheet, and with none `getState.automationConsent.asking` is true with no alert on screen until `answerAutomationConsent` answers it or the 25 s limit runs out. The same flag makes `record`, `meeting` and `dictate` links ask ([links.md](links.md#asking-first)), and `answerAutomationConsent` answers that question too; `getState.automationConsent` covers only the bridge's.
 

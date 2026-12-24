@@ -40,7 +40,8 @@ extension ParolaAutomationServer {
                 handler: { args, ctx in
                     let consent = ctx.model.automationConsent
                     let answer: AutomationConsent.Answer = try args.bool("allow") ? .allow : .deny
-                    let answered = consent.answerOpenQuestion(answer) || consent.links.answerOpenQuestion(answer)
+                    let answered = consent.answerOpenQuestion(answer) || consent.outside.answerOpenQuestion(answer)
+                        || consent.links.answerOpenQuestion(answer)
                     return .object(["answered": .bool(answered)])
                 }
             ),
@@ -59,7 +60,8 @@ extension ParolaAutomationServer {
                     guard (1...longest).contains(timeoutMs) else {
                         throw AutomationError.invalidArgs(field: "timeoutMs", reason: "must be between 1 and \(longest)")
                     }
-                    let consent = ctx.model.automationConsent
+                    let files = ctx.model.automationConsent
+                    let consent = files.outside.asking && !files.asking ? files.outside : files
                     let answer = await consent.waitForAnswer(within: .milliseconds(timeoutMs))
                     return .object(["answer": .string(answer.rawValue), "asking": .bool(consent.asking)])
                 }

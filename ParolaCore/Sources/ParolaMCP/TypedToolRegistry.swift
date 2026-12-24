@@ -180,7 +180,7 @@ public enum TypedToolRegistry {
             name: "parola_transcribe_youtube",
             bridgeCmd: "transcribeYouTube",
             annotations: .writes(network: true),
-            description: "Submit a link to the running app: a page on YouTube or another site, or a link straight to an audio or video file. The app downloads the audio, then transcribes.",
+            description: "Submit a link to the running app: a page on YouTube or another site, or a link straight to an audio or video file. The app downloads the audio, then transcribes. For a link that is not a plain page on a well-known site, Parola asks the user first.",
             properties: [
                 .string("url", description: "Link to a page, or to an audio or video file."),
             ],

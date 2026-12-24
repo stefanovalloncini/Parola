@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 final class AutomationConsentAlert {
     private static let pathLimit = 120
+    private static let addressLimit = 500
     private static let holdOnAllow: Duration = .seconds(1)
 
     private let alert: NSAlert
@@ -83,8 +84,11 @@ final class AutomationConsentAlert {
     }
 
     private static func title(for reason: AutomationConsent.Reason) -> String {
-        if case .link = reason { return String(localized: "Allow links to start recording?") }
-        return String(localized: "Allow automation to record and use files?")
+        switch reason {
+        case .link: String(localized: "Allow links to start recording?")
+        case .service, .address: String(localized: "Allow automation to reach new places online?")
+        case .audio, .captions, .file, .ahead: String(localized: "Allow automation to record and use files?")
+        }
     }
 
     private static func body(for reason: AutomationConsent.Reason) -> String {
@@ -98,6 +102,10 @@ final class AutomationConsentAlert {
             what = String(localized: "A program using Parola's automation bridge wants to use “\(displayed(path))”.")
         case .service(let host):
             what = String(localized: "A program using Parola's automation bridge wants to send your audio or transcripts to “\(displayed(host))”.")
+        case .address(let address):
+            let host = URL(string: address)?.host() ?? address
+            what = String(localized: "A program using Parola's automation bridge wants to open this link on “\(displayed(host))”. An address can carry text from your transcripts.")
+                + "\n\n" + displayed(address, upTo: addressLimit)
         case .ahead:
             what = String(localized: "A program using Parola's automation bridge wants to record audio and use files.")
         case .link(.record):
@@ -111,8 +119,13 @@ final class AutomationConsentAlert {
     }
 
     private static func consequence(for reason: AutomationConsent.Reason) -> String {
-        guard case .link(let action) = reason else {
-            return String(localized: "If you allow it, programs using the bridge can record audio, open or save files and change your AI services and Send To list until you quit Parola.")
+        let action: AutomationConsent.LinkAction
+        switch reason {
+        case .link(let asked): action = asked
+        case .service, .address:
+            return String(localized: "If you allow it, programs using the bridge can open any link and change where your transcripts go until you quit Parola.")
+        case .audio, .captions, .file, .ahead:
+            return String(localized: "If you allow it, programs using the bridge can record audio and open or save files until you quit Parola.")
         }
         let links = String(localized: "If you allow it, links can start recordings and dictation until you quit Parola.")
         guard action == .dictate else { return links }
@@ -120,10 +133,10 @@ final class AutomationConsentAlert {
     }
 
     /// The caller writes the path, so it shows as one line: a line break or a format character can't add text of its own to the question.
-    private static func displayed(_ path: String) -> String {
+    private static func displayed(_ path: String, upTo limit: Int = pathLimit) -> String {
         let flat = path.components(separatedBy: CharacterSet.controlCharacters.union(.newlines)).joined(separator: " ")
-        guard flat.count > pathLimit else { return flat }
-        let kept = pathLimit - 1
+        guard flat.count > limit else { return flat }
+        let kept = limit - 1
         let head = kept / 2
         return "\(flat.prefix(head))…\(flat.suffix(kept - head))"
     }

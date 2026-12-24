@@ -34,6 +34,17 @@ public extension URL {
         return suffixes.contains { host == $0 || host.hasSuffix(".\($0)") }
     }
 
+    /// True for a page as the sites people take links from write its address: https, short, and with nothing in the query
+    /// but plain parameters. A program may open one without a question; any other address can carry more than the page it names.
+    var isPlainSitePage: Bool {
+        guard scheme?.lowercased() == "https", user == nil, password == nil, port == nil, absoluteString.utf8.count <= 250,
+              isYtDlpSupported || isYouTubePlaylist else { return false }
+        let carried = [query(percentEncoded: false), fragment(percentEncoded: false)].compactMap(\.self).joined()
+        return carried.unicodeScalars.allSatisfy { scalar in
+            scalar.isASCII && (scalar.properties.isAlphabetic || scalar.properties.numericType != nil || "-_=&~".unicodeScalars.contains(scalar))
+        }
+    }
+
     /// True for an http(s) address with a host: the links a fetch can start from.
     var isWebLink: Bool {
         guard let scheme = scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }

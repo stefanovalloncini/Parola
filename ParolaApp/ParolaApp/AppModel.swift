@@ -2558,6 +2558,7 @@ final class AppModel {
 
     func stopAutomationBridge() {
         automationConsent.reset()
+        automationConsent.outside.reset()
         automationBridge?.stop()
         automationBridge = nil
         automationBridgeRunning = false

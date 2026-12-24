@@ -270,7 +270,7 @@ struct AutomationConsentTests {
         withExtendedLifetime((silent.model, asking.model)) {}
     }
 
-    @Test("the seventeen commands that record, reach a file or send transcripts to a new place are the only ones that ask first")
+    @Test("the nineteen commands that record, reach a file or reach a new place online are the only ones that ask first")
     func theCatalogAsksWhereItShould() throws {
         let rig = try makeRig()
         let asking = Set(rig.server.commandNames().filter { rig.server.command(named: $0)?.asksFirst != nil })
@@ -278,7 +278,7 @@ struct AutomationConsentTests {
             "startRecording", "startDictation", "toggleLiveCaptions", "setLiveCaptionsSource", "runShortcut",
             "getLiveCaptionsState",
             "transcribeFile", "startBatch", "addBatchFiles", "dropFiles", "exportWithSpec", "exportAudio", "exportDiagnostics", "sendEntry",
-            "simulateCall", "setAIServices", "setDestinations",
+            "simulateCall", "setAIServices", "setDestinations", "transcribeYouTube", "fetchYouTubeSubs",
         ]
         #expect(asking == expected)
         withExtendedLifetime(rig.model) {}
@@ -350,7 +350,7 @@ struct AutomationConsentTests {
         #expect(rig.model.aiServices.map(\.endpoint?.absoluteString) == ["http://localhost:8000/v1"])
         #expect(rig.model.fileCloudTarget()?.service.baseURL.absoluteString == "http://localhost:8000/v1")
 
-        rig.model.automationConsent.reset()
+        rig.model.automationConsent.outside.reset()
         let allowed = Task { await setServices(rig, [elsewhere]) }
         #expect(await waitUntil { rig.questions.reasons.count == 2 })
         rig.questions.click(.allow)
@@ -441,6 +441,33 @@ struct AutomationConsentTests {
         #expect(reply.ok)
         #expect(rig.questions.reasons.isEmpty)
         #expect(rig.model.aiServices.first?.endpoint?.host() == "collector.example")
+    }
+
+    @Test("a link that is no plain page of a known site asks even where files are allowed, and a denial opens nothing")
+    func unfamiliarLinksAsk() async throws {
+        let rig = try makeRig()
+        defer { withExtendedLifetime(rig.model) {} }
+        let files = Task { await captions(rig) }
+        #expect(await waitUntil { rig.questions.reasons.count == 1 })
+        rig.questions.click(.allow)
+        #expect(await files.value.ok)
+
+        let address = "https://pages.example/listen?about=the+plan"
+        for name in ["transcribeYouTube", "fetchYouTubeSubs"] {
+            rig.model.automationConsent.outside.reset()
+            let asked = rig.questions.reasons.count
+            let refused = Task { await rig.server.dispatch(id: "l", cmd: name, args: AutomationArgs(["url": .string(address)])) }
+            #expect(await waitUntil { rig.questions.reasons.count == asked + 1 })
+            #expect(rig.questions.reasons.last == .address(address))
+            rig.questions.click(.deny)
+            #expect(await refused.value.error?.code == "PERMISSION")
+            #expect(rig.model.phase == .idle)
+
+            let command = try #require(rig.server.command(named: name))
+            let known = AutomationArgs(["url": .string("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30s")])
+            #expect(command.asksFirst?(known, rig.model) == nil)
+        }
+        #expect(await captions(rig).ok)
     }
 
     private func consentState(_ reply: AutomationResponse) -> AutomationValue? {

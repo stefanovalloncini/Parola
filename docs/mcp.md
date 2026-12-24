@@ -181,7 +181,8 @@ folders.
 - Deleting an entry or a model and changing a setting stay off with
   `--allow-edits` too, also under the older `parola_app_*` names, which are still
   callable though `tools/list` leaves them out.
-- Links to web pages and Parola's own folders are not affected, and new
+- Parola's own folders are not affected, nor are links to web pages, though the app
+  [asks](test-bridge.md#asking-first) before it opens an unfamiliar one. New
   recordings still reach the library: `save` copies one in, and
   `parola_screenshot` writes to Parola's cache.
 
@@ -246,7 +247,7 @@ stops the wait.
 rises after each bridge command that changes app state. A change made in
 Parola's own window doesn't move it.
 
-App tools that record audio, read live captions, open or save a file you name or send transcripts to a new place (`parola_start_dictation`, `parola_transcribe_file`, `parola_start_batch`, `parola_add_batch_files`, and the `parola_app_*` or `parola_app_dispatch` calls for `startRecording`, `exportWithSpec`, `setDestinations` and the like) ask you in Parola first. The first one in a launch puts an alert in front of you: Allow Until Quit lets that call and every later one through until Parola quits, and Don't Allow refuses them until it does or until you pick Ask Again in Settings → MCP & Automation. A call that waits more than 25 s for that answer fails with a timeout and the alert stays up; `parola_app_dispatch` with `{"command": "waitForAutomationConsent", "args": {"timeoutMs": 600000}}` puts the alert up, or waits on the one already up, for up to ten minutes and says whether you allowed it. [test-bridge.md](test-bridge.md#asking-first) lists the commands that ask.
+App tools that record audio, read live captions, open or save a file you name, open an unfamiliar link or send transcripts to a new place (`parola_start_dictation`, `parola_transcribe_file`, `parola_start_batch`, `parola_add_batch_files`, and the `parola_app_*` or `parola_app_dispatch` calls for `startRecording`, `exportWithSpec`, `setDestinations` and the like) ask you in Parola first. The first one in a launch puts an alert in front of you: Allow Until Quit lets that call and every later one through until Parola quits, and Don't Allow refuses them until it does or until you pick Ask Again in Settings → MCP & Automation. Unfamiliar links and new places have a question and an answer of their own, so allowing files doesn't allow them. A link to a plain page on YouTube or another well-known site needs no answer. A call that waits more than 25 s for that answer fails with a timeout and the alert stays up; `parola_app_dispatch` with `{"command": "waitForAutomationConsent", "args": {"timeoutMs": 600000}}` puts the alert up, or waits on the one already up, for up to ten minutes and says whether you allowed it. [test-bridge.md](test-bridge.md#asking-first) lists the commands that ask.
 
 These fail with a clean error when the app isn't running. Call
 `parola_open_app` first; it launches the app and blocks until the bridge
@@ -533,7 +534,7 @@ mechanism: `enabledFeatures` doesn't list `ai`. Every other tool keeps working.
 still fails, the app is running with the automation bridge switched off —
 [test-bridge.md](test-bridge.md) covers the setting.
 
-**An app tool fails with `PERMISSION` or `TIMEOUT` and says the user didn't allow automation.** The tool records audio, reads live captions or uses a file, so Parola asks you first. `TIMEOUT` means the alert is still on screen: answer it in Parola and call the tool again. `PERMISSION` means it was answered Don't Allow, or the bridge was restarted while it was up. Settings → MCP & Automation → Recording and files → Ask Again lets Parola ask again. The answer lasts until Parola quits.
+**An app tool fails with `PERMISSION` or `TIMEOUT` and says the user didn't allow automation.** The tool records audio, reads live captions, uses a file or reaches a new place online, so Parola asks you first. `TIMEOUT` means the alert is still on screen: answer it in Parola and call the tool again. `PERMISSION` means it was answered Don't Allow, or the bridge was restarted while it was up. In Settings → MCP & Automation, Ask Again beside Recording and files, or beside New places online, lets Parola ask again. The answer lasts until Parola quits.
 
 **The client shows no tools at all.** Run the server by hand and look at
 stderr; it logs `parola-mcp listening on stdio` on startup. A crash on launch

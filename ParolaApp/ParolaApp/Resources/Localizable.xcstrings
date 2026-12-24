@@ -91561,31 +91561,176 @@
         }
       }
     },
-    "If you allow it, programs using the bridge can record audio, open or save files and change your AI services and Send To list until you quit Parola.": {
+    "Allow automation to reach new places online?": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola Audio aufnehmen, Dateien öffnen oder sichern und deine KI-Dienste und die Liste „Senden an“ ändern."
+            "value": "Der Automatisierung neue Ziele im Internet erlauben?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si lo permites, los programas que usan el bridge podrán grabar audio, abrir o guardar archivos y cambiar tus servicios de IA y la lista Enviar a hasta que salgas de Parola."
+            "value": "¿Permitir que la automatización acceda a sitios nuevos en internet?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront enregistrer de l'audio, ouvrir ou enregistrer des fichiers et modifier vos services d'IA et la liste Envoyer vers jusqu'à ce que vous quittiez Parola."
+            "value": "Autoriser l'automatisation à accéder à de nouveaux endroits en ligne ?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se lo consenti, i programmi che usano il bridge potranno registrare l'audio, aprire o salvare file e modificare i tuoi servizi AI e l'elenco Invia a finché non esci da Parola."
+            "value": "Consentire all'automazione di raggiungere posti nuovi online?"
+          }
+        }
+      }
+    },
+    "A program using Parola's automation bridge wants to open this link on “%@”. An address can carry text from your transcripts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Programm, das die Automatisierungs-Bridge von Parola nutzt, möchte diesen Link auf „%@“ öffnen. Eine Adresse kann Text aus deinen Transkripten enthalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programa que usa el bridge de automatización de Parola quiere abrir este enlace en “%@”. Una dirección puede llevar texto de tus transcripciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut ouvrir ce lien sur « %@ ». Une adresse peut contenir du texte de vos transcriptions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole aprire questo link su “%@”. Un indirizzo può contenere testo delle tue trascrizioni."
+          }
+        }
+      }
+    },
+    "If you allow it, programs using the bridge can open any link and change where your transcripts go until you quit Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola jeden Link öffnen und ändern, wohin deine Transkripte gehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo permites, los programas que usan el bridge podrán abrir cualquier enlace y cambiar adónde van tus transcripciones hasta que salgas de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront ouvrir n'importe quel lien et changer la destination de vos transcriptions jusqu'à ce que vous quittiez Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se lo consenti, i programmi che usano il bridge potranno aprire qualsiasi link e cambiare dove vanno le tue trascrizioni finché non esci da Parola."
+          }
+        }
+      }
+    },
+    "New places online": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Ziele im Internet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitios nuevos en internet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveaux endroits en ligne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posti nuovi online"
+          }
+        }
+      }
+    },
+    "When a program opens an unfamiliar link or changes where transcripts go.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn ein Programm einen unbekannten Link öffnet oder ändert, wohin Transkripte gehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando un programa abre un enlace desconocido o cambia adónde van las transcripciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand un programme ouvre un lien inconnu ou change la destination des transcriptions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando un programma apre un link sconosciuto o cambia dove vanno le trascrizioni."
+          }
+        }
+      }
+    },
+    "If you allow it, programs using the bridge can record audio and open or save files until you quit Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola Audio aufnehmen und Dateien öffnen oder sichern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo permites, los programas que usan el bridge podrán grabar audio y abrir o guardar archivos hasta que salgas de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront enregistrer de l'audio et ouvrir ou enregistrer des fichiers jusqu'à ce que vous quittiez Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se lo consenti, i programmi che usano il bridge potranno registrare l'audio e aprire o salvare file finché non esci da Parola."
           }
         }
       }
@@ -91880,31 +92025,31 @@
         }
       }
     },
-    "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, or opens or saves a file. Nothing outside this Mac can use it.": {
+    "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, opens or saves a file, or reaches a new place online. Nothing outside this Mac can use it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solange die Bridge an ist, kann jedes Programm, das du auf diesem Mac startest, sie verwenden. Deshalb fragt Parola, bevor eines aufnimmt oder eine Datei öffnet oder sichert. Von außerhalb dieses Mac geht das nicht."
+            "value": "Solange die Bridge an ist, kann jedes Programm, das du auf diesem Mac startest, sie verwenden. Deshalb fragt Parola, bevor eines aufnimmt, eine Datei öffnet oder sichert oder ein neues Ziel im Internet erreicht. Von außerhalb dieses Mac geht das nicht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con el bridge activado, cualquier programa que ejecutes en este Mac puede usarlo, así que Parola pregunta antes de que uno grabe, o abra o guarde un archivo. Nada fuera de este Mac puede usarlo."
+            "value": "Con el bridge activado, cualquier programa que ejecutes en este Mac puede usarlo, así que Parola pregunta antes de que uno grabe, abra o guarde un archivo, o acceda a un sitio nuevo en internet. Nada fuera de este Mac puede usarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand le bridge est activé, tout programme que vous lancez sur ce Mac peut l'utiliser ; Parola demande donc avant que l'un d'eux enregistre, ouvre ou sauvegarde un fichier. Rien hors de ce Mac ne peut l'utiliser."
+            "value": "Quand le bridge est activé, tout programme que vous lancez sur ce Mac peut l'utiliser ; Parola demande donc avant que l'un d'eux enregistre, ouvre ou sauvegarde un fichier, ou accède à un nouvel endroit en ligne. Rien hors de ce Mac ne peut l'utiliser."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finché il bridge è attivo, qualsiasi programma che avvii su questo Mac può usarlo, quindi Parola chiede prima che un programma registri, oppure apra o salvi un file. Nulla fuori da questo Mac può usarlo."
+            "value": "Finché il bridge è attivo, qualsiasi programma che avvii su questo Mac può usarlo, quindi Parola chiede prima che un programma registri, apra o salvi un file, o raggiunga un posto nuovo online. Nulla fuori da questo Mac può usarlo."
           }
         }
       }

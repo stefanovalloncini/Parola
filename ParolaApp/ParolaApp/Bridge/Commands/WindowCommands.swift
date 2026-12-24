@@ -242,6 +242,7 @@ extension ParolaAutomationServer {
                 args: [
                     .init(name: "url", kind: .string(), required: true, summary: "Link to a page, or to an audio or video file"),
                 ],
+                asksFirst: { args, model in .unfamiliarLink(in: args, model: model) },
                 handler: { args, ctx in
                     try ctx.require(.youtube)
                     let url = try args.string("url")
