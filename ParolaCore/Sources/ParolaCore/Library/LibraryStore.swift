@@ -907,7 +907,8 @@ public actor LibraryStore {
         conversationSpeakers: [String]? = nil,
         speakerCandidates: [SpeakerCandidate]? = nil,
         imported: ImportedEntry? = nil,
-        isFullTranscription: Bool = false
+        isFullTranscription: Bool = false,
+        isLiveText: Bool = false
     ) async throws -> LibraryEntry {
         let transcript = await Self.measuringUntranscribed(transcript, audio: audioSource)
         let name = uniqueEntryName(at: Date())
@@ -941,7 +942,8 @@ public actor LibraryStore {
                     conversationSpeakers: conversationSpeakers,
                     speakerCandidates: speakerCandidates,
                     imported: imported,
-                    isFullTranscription: isFullTranscription
+                    isFullTranscription: isFullTranscription,
+                    isLiveText: isLiveText
                 )
                 didWriteBundle?()
             }
@@ -1336,7 +1338,8 @@ public actor LibraryStore {
                 try await offActorThrowingIO { try PreviousTranscriptFile.write(replaced, in: bundleURL) }
                 stamp = PreviousTranscriptStamp(
                     modelName: manifest.modelName, language: manifest.language,
-                    transcribedAt: manifest.transcribedAt ?? manifest.createdAt
+                    transcribedAt: manifest.transcribedAt ?? manifest.createdAt,
+                    isLiveText: manifest.liveText == nil ? nil : true
                 )
             } catch {
                 ParolaLog.error(.library, "replaced transcript could not be kept", [.error: .error(error)])
@@ -1348,6 +1351,7 @@ public actor LibraryStore {
             manifest.language = transcript.language
             manifest.transcribedAt = transcribedAt
             manifest.previousTranscript = stamp
+            manifest.liveText = nil
         }
         try recacheEntry(at: bundleURL)
     }
@@ -1379,6 +1383,7 @@ public actor LibraryStore {
             manifest.language = stamp.language
             manifest.transcribedAt = stamp.transcribedAt == manifest.createdAt ? nil : stamp.transcribedAt
             manifest.previousTranscript = nil
+            manifest.liveText = stamp.isLiveText == true ? LiveTextStamp() : nil
         }
         PreviousTranscriptFile.remove(in: bundleURL)
         try recacheEntry(at: bundleURL)
@@ -1430,6 +1435,7 @@ public actor LibraryStore {
             manifest.modelName = modelName
             manifest.language = language
             manifest.fullTranscriptionWords = isFullTranscription ? manifest.wordCount : nil
+            manifest.liveText = nil
         }
         try recacheEntry(at: bundleURL)
     }
