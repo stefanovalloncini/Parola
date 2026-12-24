@@ -41,8 +41,11 @@ VERSION=$(grep -E 'MARKETING_VERSION:' ParolaiOS/project.yml | head -1 | sed -E 
 BUILD=$(git rev-list --count HEAD)
 DIST="dist/ios"
 ARCHIVE="$DIST/Parola-$VERSION-$BUILD.xcarchive"
-BUILD_FOLDER="${PAROLA_IOS_BUILD_FOLDER:-$HOME/Library/Developer/Xcode/DerivedData/Parola-iOS-release}"
 mkdir -p "$DIST"
+rm -rf "$ARCHIVE"
+# Some packages keep the path of their source in the app, so the build runs outside the home folder.
+BUILD_FOLDER=$(mktemp -d /private/tmp/parola-ios-release.XXXXXX)
+trap 'rm -rf "$BUILD_FOLDER"' EXIT
 
 if [ -n "$TEAM" ]; then
   SIGNING=(-allowProvisioningUpdates "DEVELOPMENT_TEAM=$TEAM" "CODE_SIGN_IDENTITY=Apple Development")
