@@ -12,6 +12,9 @@ final class DictationPermissions {
     private(set) var microphoneUndetermined: Bool
     private(set) var macActsOnGlobeKey: Bool
 
+    /// Asked, and the answer was no: the microphone opens all the same and hears nothing.
+    var microphoneRefused: Bool { settled && !microphoneAuthorized && !microphoneUndetermined }
+
     @ObservationIgnored var onAccessibilityGranted: (() -> Void)?
 
     @ObservationIgnored private let trustCheck: @Sendable () -> Bool

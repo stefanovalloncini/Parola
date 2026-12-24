@@ -1037,7 +1037,8 @@ final class DictationController {
                 guard let self, !Task.isCancelled, case .listening = state else { return }
                 let warns = watch.warns(lastSound: levelMeter?.lastSound, now: .now)
                 if warns, silenceWarning == nil {
-                    let message = Self.silenceMessage(microphone: await inputName(uid))
+                    let message = microphoneIsRefused
+                        ? String(localized: "Microphone access is off") : Self.silenceMessage(microphone: await inputName(uid))
                     guard !Task.isCancelled, case .listening = state else { return }
                     silenceWarning = message
                     speak(message, .medium)
@@ -1047,6 +1048,13 @@ final class DictationController {
                 if watch.heard { return }
             }
         }
+    }
+
+    /// Read afresh, since the answer to macOS's question may have come with this very press. A test host's own permission says nothing.
+    private var microphoneIsRefused: Bool {
+        guard let appModel, appModel.activeSideEffects.contains(.dictationHotkey) else { return false }
+        appModel.dictationPermissions.refresh()
+        return appModel.dictationPermissions.microphoneRefused
     }
 
     private func stopSilenceWatch() {
