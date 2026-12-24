@@ -108,6 +108,20 @@ struct IncrementalSpeakerLabelerTests {
         #expect(await labeler.labelSpeaker(for: makeSegment(), audioWindow: window[...], windowStartTime: 0, sampleRate: 16_000) == "Speaker 1")
     }
 
+    @Test("a short line goes to the nearest voice; only a longer one introduces somebody")
+    func shortLinesIntroduceNobody() async {
+        let script = EmbeddingScript([[1, 0.2, 0], [0, 0, 1], [0, 0, 1], [0, 0, 1]])
+        let labeler = IncrementalSpeakerLabeler { try script.next(for: $0) }
+        let window = [Float](repeating: 0.1, count: 16_000)
+        var labels: [String?] = []
+        for end in [0.6, 0.6, 3, 0.6] {
+            labels.append(await labeler.labelSpeaker(
+                for: makeSegment(end: end), audioWindow: window[...], windowStartTime: 0, sampleRate: 16_000
+            ))
+        }
+        #expect(labels == ["Speaker 1", "Speaker 1", "Speaker 2", "Speaker 2"])
+    }
+
     @Test("an unexpected sample rate skips embedding entirely")
     func wrongSampleRateSkips() async {
         let script = EmbeddingScript([[1, 0]])

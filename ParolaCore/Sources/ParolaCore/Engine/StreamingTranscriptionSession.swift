@@ -960,7 +960,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         let sampleRate = Double(WhisperKit.sampleRate)
         let batchStart = batch.windowStartSeconds
         let batchEnd = batchStart + Double(batch.audioWindow.count) / sampleRate
-        let windowPadding: Double = 0.5
+        let windowPadding = IncrementalSpeakerLabeler.padding
         let windowStartTime = max(batchStart, segment.start - windowPadding)
         let windowEndTime = min(batchEnd, segment.end + windowPadding)
         guard windowEndTime > windowStartTime else { return nil }

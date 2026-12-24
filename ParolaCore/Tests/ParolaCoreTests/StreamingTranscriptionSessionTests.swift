@@ -1363,8 +1363,8 @@ struct StreamingTranscriptionSessionTests {
         #expect(label == "Speaker 1")
         let call = labeler.calls.first
         #expect(labeler.calls.count == 1)
-        #expect(call?.windowStartTime == 1.5)
-        #expect(call?.samples == Array(ramp[(sampleRate / 2)..<(7 * sampleRate / 2)]))
+        #expect(call?.windowStartTime == 1.8)
+        #expect(call?.samples == Array(ramp[(4 * sampleRate / 5)..<(16 * sampleRate / 5)]))
         #expect(call?.sampleRate == Double(sampleRate))
     }
 

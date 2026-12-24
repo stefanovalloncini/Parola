@@ -3,8 +3,6 @@ import Foundation
 /// Names the speakers of a live meeting transcript, one confirmed segment at a time. Your side is decided at once from the
 /// take's levels; the others get a Speaker N from the incremental labeler, a moment later.
 public struct LiveMeetingSpeakers: Sendable {
-    private static let padding: TimeInterval = 0.5
-
     private let feed: LiveTakeFeed
     private let meLabel: String
     private let labeler: (any StreamingSpeakerLabeler)?
@@ -26,8 +24,9 @@ public struct LiveMeetingSpeakers: Sendable {
 
     /// The Speaker N for a segment over the take's audio around it, or nil when there is no labeler or too little audio.
     public func laterLabel(for segment: TranscriptSegment) async -> String? {
+        let padding = IncrementalSpeakerLabeler.padding
         guard let labeler,
-              let audio = feed.monoAudio(from: max(0, segment.start - Self.padding), to: segment.end + Self.padding)
+              let audio = feed.monoAudio(from: max(0, segment.start - padding), to: segment.end + padding)
         else { return nil }
         return await labeler.labelSpeaker(
             for: segment, audioWindow: audio.samples[...], windowStartTime: audio.start, sampleRate: Double(LiveTakeFeed.sampleRate)

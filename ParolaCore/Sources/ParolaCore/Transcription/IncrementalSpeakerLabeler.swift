@@ -8,6 +8,10 @@ import os
 public actor IncrementalSpeakerLabeler: StreamingSpeakerLabeler {
     static let minWindowSeconds: Double = 0.5
     static let maxWindowSamples = 160_000
+    /// How much of the audio around a line is heard with it: enough for a clipped word, too little for the next speaker.
+    static let padding: TimeInterval = 0.2
+    /// A line has to last this long to introduce somebody new; a shorter one goes to the nearest voice, since its print is a poor one.
+    static let introductionSeconds: TimeInterval = 2
 
     private let embedWindow: (ArraySlice<Float>) async throws -> [Float]
     private let finished: (@Sendable () -> Void)?
@@ -36,7 +40,7 @@ public actor IncrementalSpeakerLabeler: StreamingSpeakerLabeler {
         // FluidAudio's extractor buffer holds 10 s; longer input overruns it (see EmbeddingExtractor.fillWaveformBuffer).
         let window = audioWindow.prefix(Self.maxWindowSamples)
         guard let embedding = await embedUnlessCancelled(window) else { return nil }
-        return tracker.label(for: embedding)
+        return tracker.label(for: embedding, mayBeNew: segment.duration >= Self.introductionSeconds)
     }
 }
 
@@ -84,7 +88,7 @@ extension IncrementalSpeakerLabeler {
 }
 
 struct SpeakerCentroidTracker {
-    static let defaultMaxAssignmentDistance: Float = 0.65
+    static let defaultMaxAssignmentDistance: Float = 0.55
 
     let maxAssignmentDistance: Float
     private var centroids: [[Float]] = []
@@ -94,7 +98,7 @@ struct SpeakerCentroidTracker {
         self.maxAssignmentDistance = maxAssignmentDistance
     }
 
-    mutating func label(for embedding: [Float]) -> String? {
+    mutating func label(for embedding: [Float], mayBeNew: Bool = true) -> String? {
         guard isUsable(embedding) else { return nil }
         var best: (index: Int, distance: Float)?
         for (index, centroid) in centroids.enumerated() {
@@ -107,6 +111,7 @@ struct SpeakerCentroidTracker {
             absorb(embedding, into: best.index)
             return "Speaker \(best.index + 1)"
         }
+        if let best, !mayBeNew { return "Speaker \(best.index + 1)" }
         centroids.append(embedding)
         counts.append(1)
         return "Speaker \(centroids.count)"
