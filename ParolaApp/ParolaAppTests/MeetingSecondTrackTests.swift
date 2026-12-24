@@ -1947,6 +1947,8 @@ extension TranscriberMockSuites {
                 #expect(!levels.recent(levels.sampleCount).contains(0.8))
                 model.stopRecordingAndTranscribe()
                 #expect(model.takeMicTrackState == nil)
+                let ended = await waitUntil { !model.hasPendingTakeWork }
+                #expect(ended, "the run ends before its mock transcriber goes")
             }
         }
 
@@ -2879,12 +2881,15 @@ extension TranscriberMockSuites.MeetingSecondTrackTests {
             let notice = await waitForNotice(model)
             #expect(notice?.message == "\(Self.appID) stopped sending audio, so Parola stopped the recording.")
             #expect(model.takeStoppedOnItsOwn)
+            let ended = await waitUntil { !model.hasPendingTakeWork }
+            #expect(ended, "the run ends before its mock transcriber goes")
         }
     }
 
     @Test("a helper leaving while the app still plays keeps a take with no microphone recording, silently")
     func helperLeavesAppStillPlays() async throws {
         try await withMocksCleared([.audioSource, .transcriber]) {
+            await installMockTranscriber(segments: [(0, 1, "the app side")])
             let model = makeModel()
             let (tap, _) = try await appOnlyMeeting(model, withMic: false, objectsAfter: [7], outputting: [7])
 
@@ -2902,6 +2907,8 @@ extension TranscriberMockSuites.MeetingSecondTrackTests {
             let notice = await waitForNotice(model)
             #expect(notice?.message == "\(Self.appID) quit, so Parola stopped the recording.")
             #expect(model.takeStoppedOnItsOwn)
+            let ended = await waitUntil { !model.hasPendingTakeWork }
+            #expect(ended, "the run ends before its mock transcriber goes")
         }
     }
 

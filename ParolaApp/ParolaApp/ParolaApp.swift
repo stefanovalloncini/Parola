@@ -111,6 +111,7 @@ struct ParolaApp: App {
         let isTestHost = TestHostSandbox.isTestHost(ProcessInfo.processInfo.environment)
         LiveAudioSourceFactory.refuseRealMicrophone(isTestHost)
         LiveAudioSourceFactory.refuseRealSystemAudio(isTestHost)
+        RealDownloads.refuse(isTestHost)
         ModelStore.sharedFreeSpaceOverride = bootstrap.freeSpace
         LibraryStore.sharedLibraryOverride = bootstrap.library
         let m = AppModel(bootstrap: bootstrap)

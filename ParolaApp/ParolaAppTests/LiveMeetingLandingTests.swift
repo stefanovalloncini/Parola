@@ -480,6 +480,8 @@ extension TranscriberMockSuites {
                 let linked = await waitUntil { (try? await model.library.load(entry.id).entry.speakerAssignments) == ["Anna": anna.id] }
                 #expect(linked)
                 await gate.open()
+                let ended = await waitUntil { model.livePassStates[entry.id] == nil && model.runningLivePass == nil }
+                #expect(ended, "the full pass ends before its mock transcriber goes")
             }
         }
 

@@ -52,7 +52,8 @@ extension TranscriberMockSuites {
             let audio = try makeTakeWAV("finishing-take-back")
             defer { try? FileManager.default.removeItem(at: audio) }
             try await withMocksCleared([.audioSource, .transcriber]) {
-                await installMockTranscriber(segments: [(0, 1, "the last take")], gate: MockTranscriberGate())
+                let engine = MockTranscriberGate()
+                await installMockTranscriber(segments: [(0, 1, "the last take")], gate: engine)
                 let model = makeRecordingModel("start-taken-back")
                 await model.pinModel("openai_whisper-tiny")
                 model.settings.useStreaming = false
@@ -70,6 +71,9 @@ extension TranscriberMockSuites {
                 #expect(next.isCancelled)
                 #expect(model.recording == nil || model.recording?.takeID == last)
                 #expect(model.liveSource == nil)
+                await engine.open()
+                let ended = await waitUntil { !model.hasPendingTakeWork }
+                #expect(ended, "the last take's run ends before its mock transcriber goes")
                 model.dropAllTakesAfterRecording()
                 await model.discardTake()
             }

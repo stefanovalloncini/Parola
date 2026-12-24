@@ -117,6 +117,7 @@ Code that works without a window goes in the package: engines, storage, formats,
 - Every `@unchecked Sendable` has a comment next to it saying why it is safe. `@preconcurrency import` is used only for WhisperKit, SpeakerKit and FluidAudio.
 - Errors thrown by the core carry English text, which the CLI and the MCP server show as they are. The app words them for people in `Shared/FailureText.swift`.
 - The engine seams have mocks in the core, such as `MockTranscriberRegistry`, `MockLanguageModelStore` and `MockAudioSourceRegistry`. Tests install them directly; a test-mode app installs them through the bridge's mock commands.
+- The host of the Mac app's tests refuses the real microphone, the Mac's audio (`LiveAudioSourceFactory`) and real downloads (`RealDownloads`). A test that starts a transcription waits for its end, or the run goes on without its mock and fails there.
 
 ## Trimming an entry's audio
 

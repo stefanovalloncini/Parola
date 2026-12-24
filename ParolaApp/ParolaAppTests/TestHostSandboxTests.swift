@@ -27,6 +27,19 @@ struct TestHostSandboxTests {
         #expect(host.apiKeyStore is InMemoryAPIKeyStore)
     }
 
+    @Test("the host never downloads a model: one that isn't installed fails at once and says why",
+          arguments: ["openai_whisper-tiny", "nvidia_parakeet-tdt-0.6b-v3"])
+    func downloadsAreRefused(model: String) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "parola-refused-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ModelStore(modelsDirectory: folder)
+
+        let error = await #expect(throws: ParolaError.self) { _ = try await store.download(variant: model) }
+
+        #expect("\(try #require(error))".contains("tests never download"))
+        #expect(!store.isInstalled(model))
+    }
+
     @Test("a setting the host writes lands in its own suite, never in the app's own defaults domain")
     func hostSettingsStayOutOfTheAppDomain() throws {
         let hostSuite = try #require(ManagedConfiguration.userSettingsStore)

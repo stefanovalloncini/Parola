@@ -223,6 +223,7 @@ extension TranscriberMockSuites {
                 let notice = try #require(await waitForNotice(model))
                 #expect(notice.message == "Couldn't start live captions")
                 #expect(notice.tone == .failure)
+                #expect(await landedEntry(model) != nil, "the run ends before its mock transcriber goes")
             }
         }
 
@@ -243,6 +244,7 @@ extension TranscriberMockSuites {
                 let notice = try #require(await waitForNotice(model))
                 #expect(notice.message == "Couldn't start live captions")
                 #expect(notice.tone == .failure)
+                #expect(await landedEntry(model) != nil, "the run ends before its mock transcriber goes")
             }
         }
 
@@ -266,6 +268,7 @@ extension TranscriberMockSuites {
                 let notice = try #require(await waitForNotice(model))
                 #expect(notice.message == "Couldn't start live captions")
                 #expect(notice.tone == .failure)
+                #expect(await landedEntry(model) != nil, "the run ends before its mock transcriber goes")
             }
         }
 
