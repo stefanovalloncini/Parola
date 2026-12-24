@@ -341,6 +341,34 @@ extension TranscriberMockSuites {
             }
         }
 
+        @Test("words still being typed when the pass comes in count as an edit, so the live text stays with them")
+        func typingBeatsThePass() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installMockTranscriber(segments: [(0, 1, "full pass words")], gate: gate)
+                let model = makeModel()
+                try await stopLiveTake(model, session: ScriptedLiveSession(), lines: ["live words"])
+                let entry = try #require(await landedEntry(model))
+                await waitUntil { model.runningLivePass?.entryID == entry.id }
+                _ = try await model.openEntry(entry.id)
+                let segment = try #require(model.transcript?.segments.first)
+                model.isEditingTranscriptText = true
+                model.transcriptTextFlush = TranscriptTextFlush(owner: ObjectIdentifier(model)) {
+                    _ = model.commitTranscriptText(
+                        entryID: entry.id, runs: [TranscriptTextRun(segmentID: segment.id, text: "my own words", paragraph: 0, speaker: segment.speaker)],
+                        layout: TranscriptParagraphBuilder.Options(showsSpeakers: false), actionName: "Typing"
+                    )
+                }
+                await gate.open()
+
+                let settled = await waitUntil { model.livePassStates[entry.id] == nil && model.runningLivePass == nil }
+                #expect(settled)
+                #expect(model.transcript?.segments.first?.text == "my own words")
+                await model.flushPendingTranscriptSave()
+                #expect(try await storedTexts(model, entry.id) == ["my own words"])
+            }
+        }
+
         @Test("Stop on the full pass is final: the live text stays marked and no launch goes on with it")
         func stoppedPassIsNotTakenUp() async throws {
             try await withMocksCleared(.transcriber) {

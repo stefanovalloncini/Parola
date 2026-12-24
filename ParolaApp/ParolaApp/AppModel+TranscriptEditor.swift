@@ -42,6 +42,17 @@ extension AppModel {
         basis: [TranscriptSegment]? = nil, resume: TranscriptTextReconcile.Resume? = nil
     ) -> TranscriptTextReconcile.Outcome? {
         guard entryID == selectedEntryID, var t = transcript else { return nil }
+        var runs = runs
+        if let basis, basis != t.segments {
+            guard let moved = Self.moved(runs, from: basis, to: t.segments) else {
+                exportNotice = ExportNotice(
+                    message: String(localized: "The transcript changed while you were typing. Your last words aren't in it."),
+                    failures: [], folder: nil, tone: .failure
+                )
+                return nil
+            }
+            runs = moved
+        }
         let resume = basis == t.segments ? resume : nil
         guard var outcome = TranscriptTextReconcile.apply(segments: t.segments, runs: runs, layout: layout, resume: resume) else { return nil }
         outcome.segments = Self.keepingOneSegment(outcome.segments, from: t.segments)
@@ -65,6 +76,22 @@ extension AppModel {
 }
 
 extension AppModel {
+    /// Text typed on `old` for the segments that took its place: nil when one of them no longer says the same, else with the speakers they have now.
+    nonisolated static func moved(
+        _ runs: [TranscriptTextRun], from old: [TranscriptSegment], to new: [TranscriptSegment]
+    ) -> [TranscriptTextRun]? {
+        let ids = Set(runs.map(\.segmentID))
+        let before = Dictionary(old.lazy.filter { ids.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let now = Dictionary(new.lazy.filter { ids.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var moved = runs
+        for index in runs.indices {
+            guard let was = before[runs[index].segmentID] else { continue }
+            guard let current = now[was.id], current.text == was.text, current.start == was.start else { return nil }
+            if runs[index].speaker == was.speaker { moved[index].speaker = current.speaker }
+        }
+        return moved
+    }
+
     // Text deleted down to nothing leaves one blank segment over the old span, so the editor keeps a paragraph to type into.
     nonisolated static func keepingOneSegment(_ segments: [TranscriptSegment], from old: [TranscriptSegment]) -> [TranscriptSegment] {
         func hasText(_ segment: TranscriptSegment) -> Bool { !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

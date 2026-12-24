@@ -342,6 +342,7 @@ extension AppModel {
             return
         }
         let current: EntryEdits?
+        if selectedEntryID == pass.entryID { isEditingTranscriptText = false }
         if selectedEntryID == pass.entryID, let open = transcript {
             current = EntryEdits(
                 segments: open.segments, favorites: selectedEntryFavorites,

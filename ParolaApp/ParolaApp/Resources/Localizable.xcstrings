@@ -36573,6 +36573,35 @@
         }
       }
     },
+    "The transcript changed while you were typing. Your last words aren't in it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Transkript hat sich beim Tippen geändert. Deine letzten Wörter stehen nicht darin."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcripción cambió mientras escribías. Tus últimas palabras no están en ella."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La transcription a changé pendant que vous écriviez. Vos derniers mots n'y figurent pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La trascrizione è cambiata mentre scrivevi. Le tue ultime parole non ci sono."
+          }
+        }
+      }
+    },
     "Edit Transcript": {
       "extractionState": "manual",
       "localizations": {
