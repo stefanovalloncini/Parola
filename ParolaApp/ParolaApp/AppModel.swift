@@ -5097,7 +5097,7 @@ final class AppModel {
             if let first = meter.firstReadingAt {
                 markTakeCapturing(take, at: Self.date(of: first))
             } else if let start = captureStart, start.takeID == take.id, start.at.duration(to: .now) >= Self.firstBufferWait {
-                markTakeCapturing(take, at: Self.date(of: start.at))
+                markTakeCapturing(take, at: Self.date(of: meter.keepsTimeFrom ?? start.at))
             }
         }
         // Read even while nothing is kept, so a peak from before a pause or a silence never lands after it.
