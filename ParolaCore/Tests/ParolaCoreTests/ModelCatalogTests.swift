@@ -216,6 +216,14 @@ struct ModelCatalogLookupTests {
         #expect(id == "apple-speech-analyzer")
     }
 
+    @Test("where the system can't run Apple Speech, no list offers it and no default falls back to it")
+    func appleSpeechIsNotOfferedWhereItCannotRun() {
+        let apple = "apple-speech-analyzer"
+        #expect(ModelCatalog.defaultModelID(appleSpeechRuns: false, isInstalled: { $0 == apple }) == ModelCatalog.fallbackModelID)
+        #expect(!ModelCatalog.isListed(apple, installed: true, appleSpeechRuns: false))
+        #expect(ModelCatalog.isListed(apple, installed: true, appleSpeechRuns: true))
+    }
+
     @Test("defaultModelID skips an installed model the allowlist excludes")
     func defaultSkipsDisallowedInstalledModel() {
         let config = makeConfig(["allowedEngines": ["apple-speech"]])

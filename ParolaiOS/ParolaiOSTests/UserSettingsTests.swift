@@ -29,10 +29,10 @@ struct UserSettingsTests {
     func firstRunMemoryRule() {
         let config = ManagedConfiguration(plistOverride: [:])
         let small = UserSettings(defaults: freshDefaults())
-        small.preselectFirstRunModel(configuration: config, physicalMemory: UInt64(5.7 * Double(1 << 30)))
+        small.preselectFirstRunModel(configuration: config, memory: UInt64(5.7 * Double(1 << 30)))
         let big = UserSettings(defaults: freshDefaults())
         let before = big.modelName
-        big.preselectFirstRunModel(configuration: config, physicalMemory: UInt64(7.45 * Double(1 << 30)))
+        big.preselectFirstRunModel(configuration: config, memory: UInt64(7.45 * Double(1 << 30)))
         #expect(small.modelName == UserSettings.smallPhoneModelID)
         #expect(ModelCatalog.canStream(id: small.modelName, for: .take))
         #expect(big.modelName == before)
@@ -44,9 +44,18 @@ struct UserSettingsTests {
         defaults.set("openai_whisper-large-v3_turbo", forKey: "selectedModel")
         let settings = UserSettings(defaults: defaults)
         settings.preselectFirstRunModel(
-            configuration: ManagedConfiguration(plistOverride: [:]), physicalMemory: 4 << 30
+            configuration: ManagedConfiguration(plistOverride: [:]), memory: 4 << 30
         )
         #expect(settings.modelName == "openai_whisper-large-v3_turbo")
+    }
+
+    @Test("settings from another phone's backup don't bring a model this one can't hold")
+    func restoredModelFits() {
+        let turbo = "openai_whisper-large-v3_turbo"
+        let defaults = freshDefaults()
+        defaults.set(turbo, forKey: "selectedModel")
+        #expect(UserSettings(defaults: defaults, memory: UInt64(5.7 * Double(1 << 30))).modelName == UserSettings.smallPhoneModelID)
+        #expect(UserSettings(defaults: defaults, memory: UInt64(7.45 * Double(1 << 30))).modelName == turbo)
     }
 
     @Test("confirming the onboarding choice stores it")
@@ -54,7 +63,7 @@ struct UserSettingsTests {
         let defaults = freshDefaults()
         let settings = UserSettings(defaults: defaults)
         settings.preselectFirstRunModel(
-            configuration: ManagedConfiguration(plistOverride: [:]), physicalMemory: 4 << 30
+            configuration: ManagedConfiguration(plistOverride: [:]), memory: 4 << 30
         )
         settings.confirmModelChoice()
         #expect(UserSettings(defaults: defaults).modelName == UserSettings.smallPhoneModelID)

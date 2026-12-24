@@ -21276,31 +21276,31 @@
         }
       }
     },
-    "A step up from tiny/base": {
+    "More accurate than Tiny and Base": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine Stufe über Tiny und Base"
+            "value": "Genauer als Tiny und Base"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un paso por encima de Tiny y Base"
+            "value": "Más preciso que Tiny y Base"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un cran au-dessus de Tiny et Base"
+            "value": "Plus précis que Tiny et Base"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un passo sopra Tiny e Base"
+            "value": "Più preciso di Tiny e Base"
           }
         }
       }

@@ -1,15 +1,20 @@
 import Foundation
 import ParolaCore
 
-/// The two models the model page shows as cards: the person's own pick, then the catalog's recommended one that can record a take.
+/// The two models the model page shows as cards: the person's own pick, then the recommended one.
 enum OnboardingModelChoices {
-    static func recommended(in catalog: [ModelVariant]) -> ModelVariant? {
-        catalog.first { $0.category == .recommended && ModelCatalog.canStream(id: $0.id, for: .take) }
+    /// The catalog's recommended model that can record a take, or Whisper Small on a phone without the memory for it.
+    static func recommended(in catalog: [ModelVariant], memory: UInt64? = ModelCatalog.deviceMemory) -> ModelVariant? {
+        catalog.first {
+            $0.category == .recommended && ModelCatalog.canStream(id: $0.id, for: .take) && $0.runs(withMemory: memory ?? .max)
+        } ?? catalog.first { $0.id == UserSettings.smallPhoneModelID }
     }
 
     /// Card one is the selection whatever its engine, so the page shows what Continue keeps and opening it changes nothing; with the recommended one selected, the earlier pick or the smallest Whisper.
-    static func cards(selected: String, firstRunPick: String, catalog: [ModelVariant]) -> [ModelVariant] {
-        let recommended = recommended(in: catalog)
+    static func cards(
+        selected: String, firstRunPick: String, catalog: [ModelVariant], memory: UInt64? = ModelCatalog.deviceMemory
+    ) -> [ModelVariant] {
+        let recommended = recommended(in: catalog, memory: memory)
         let light = [selected, firstRunPick, ModelCatalog.fallbackModelID]
             .lazy
             .filter { $0 != recommended?.id }

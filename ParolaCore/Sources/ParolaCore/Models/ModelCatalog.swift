@@ -1,5 +1,8 @@
 import Foundation
 import FluidAudio
+#if os(iOS)
+import Speech
+#endif
 import os
 
 public enum ModelCatalog {
@@ -53,6 +56,7 @@ public enum ModelCatalog {
             speedTier: .fast,
             qualityTier: .best,
             expectedDecoderLayers: 4,
+            minimumMemoryBytes: largeWhisperMemoryBytes,
             badges: ["Multilingual", "Recommended"]
         ),
         ModelVariant(
@@ -171,7 +175,7 @@ public enum ModelCatalog {
         ModelVariant(
             id: "openai_whisper-small",
             displayName: "Whisper Small",
-            tagline: "A step up from tiny/base",
+            tagline: "More accurate than Tiny and Base",
             engineID: .whisperKit,
             sizeBytes: 480_000_000,
             downloadSource: whisperKitSource("openai_whisper-small"),
@@ -204,6 +208,7 @@ public enum ModelCatalog {
             speedTier: .fast,
             qualityTier: .better,
             languageScope: .only(["en"]),
+            minimumMemoryBytes: largeWhisperMemoryBytes,
             badges: ["English"]
         )
     ]
@@ -221,6 +226,35 @@ public enum ModelCatalog {
         )
     }
 
+    /// Midway between a phone with 6 GB (about 5.7 GiB reported) and one with 8 GB (about 7.45 GiB).
+    public static let smallPhoneMemoryBytes: UInt64 = 13 << 29
+
+    /// A large Whisper held over 4 GB while a batch ran on a Mac, and iOS ends an app well before it has all of a phone's memory.
+    #if os(iOS)
+    private static let largeWhisperMemoryBytes: Int64? = Int64(smallPhoneMemoryBytes)
+    #else
+    private static let largeWhisperMemoryBytes: Int64? = nil
+    #endif
+
+    /// The memory the lists go by when their caller names none: the iPhone's or iPad's own; a Mac's lists name it themselves.
+    public static var deviceMemory: UInt64? {
+        #if os(iOS)
+        ProcessInfo.processInfo.physicalMemory
+        #else
+        nil
+        #endif
+    }
+
+    /// Whether the system can run Apple Speech here. Asked on iPhone and iPad only: an iPhone 11 can't, and no Simulator can.
+    public static var appleSpeechRunsHere: Bool {
+        #if os(iOS)
+        guard #available(iOS 26.0, *) else { return false }
+        return SpeechTranscriber.isAvailable
+        #else
+        return true
+        #endif
+    }
+
     /// Last-resort model when nothing better is known: smallest multilingual Whisper.
     public static let fallbackModelID = "openai_whisper-tiny"
 
@@ -231,15 +265,17 @@ public enum ModelCatalog {
 
     /// The model to use when the caller doesn't name one: the managed default if set, else the
     /// first allowed `.recommended` variant that's actually installed (catalogue order, so Turbo
-    /// wins over Apple Speech when both are installed), else Apple Speech — it needs no download.
+    /// wins over Apple Speech when both are installed), else Apple Speech — it needs no download. Where the system can't
+    /// run Apple Speech, the smallest Whisper stands in for it.
     public static func defaultModelID(
         configuration: ManagedConfiguration = .shared,
+        appleSpeechRuns: Bool = ModelCatalog.appleSpeechRunsHere,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> String {
         if let managed = configuration.defaultModel, variant(id: managed) != nil {
             return managed
         }
-        let allowed = configuration.filterAllowed(all)
+        let allowed = configuration.filterAllowed(all).filter { appleSpeechRuns || $0.engineID != .appleSpeech }
         let recommended = allowed.filter { $0.category == .recommended }
         if let installed = recommended.first(where: { isInstalled($0.id) }) {
             return installed.id
@@ -247,6 +283,7 @@ public enum ModelCatalog {
         if allowed.contains(where: { $0.id == AppleSpeechTranscriber.syntheticModelID }) {
             return AppleSpeechTranscriber.syntheticModelID
         }
+        if !appleSpeechRuns, allowed.contains(where: { $0.id == fallbackModelID }) { return fallbackModelID }
         return allowed.first?.id ?? fallbackModelID
     }
 
@@ -390,7 +427,8 @@ public enum ModelCatalog {
     private static func liveDefault(configuration: ManagedConfiguration, isInstalled: (String) -> Bool) -> String {
         let id = defaultModelID(configuration: configuration, isInstalled: isInstalled)
         guard readsFilesOnly(id: id) else { return id }
-        return variant(id: AppleSpeechTranscriber.syntheticModelID) != nil ? AppleSpeechTranscriber.syntheticModelID : fallbackModelID
+        let hasAppleSpeech = appleSpeechRunsHere && variant(id: AppleSpeechTranscriber.syntheticModelID) != nil
+        return hasAppleSpeech ? AppleSpeechTranscriber.syntheticModelID : fallbackModelID
     }
 
     /// Entries kept for people who already downloaded them, and on iPhone and iPad the models not yet tried on one;
@@ -401,10 +439,13 @@ public enum ModelCatalog {
     public static let hiddenUnlessInstalled: Set<String> = [parakeetV2ID, parakeetV3ID]
     #endif
 
-    /// With `memory`, a model this Mac lacks the memory for is left out too, until it is installed. A managed default is always listed.
+    /// With `memory`, a model the device lacks the memory for is left out too, until it is installed. A managed default is always listed.
+    /// Apple Speech, which always counts as installed, is left out where the system can't run it.
     public static func isListed(
-        _ id: String, installed: Bool, memory: UInt64? = nil, configuration: ManagedConfiguration = .shared
+        _ id: String, installed: Bool, memory: UInt64? = ModelCatalog.deviceMemory, configuration: ManagedConfiguration = .shared,
+        appleSpeechRuns: Bool = ModelCatalog.appleSpeechRunsHere
     ) -> Bool {
+        if id == AppleSpeechTranscriber.syntheticModelID, !appleSpeechRuns { return false }
         if installed { return true }
         if hiddenUnlessInstalled.contains(id), configuration.defaultModel != id { return false }
         guard let memory, let variant = variant(id: id) else { return true }
@@ -415,7 +456,7 @@ public enum ModelCatalog {
     public static func listedVariants(
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
-        memory: UInt64? = nil,
+        memory: UInt64? = ModelCatalog.deviceMemory,
         added: [ModelVariant] = ModelCatalog.added
     ) -> [ModelVariant] {
         configuration.filterAllowed(all).filter {
@@ -432,7 +473,7 @@ public enum ModelCatalog {
     ) -> [ModelVariant] {
         configuration.filterAllowed(all).filter { variant in
             let installed = isInstalled(variant.id)
-            return isListed(variant.id, installed: installed, configuration: configuration)
+            return isListed(variant.id, installed: installed, memory: nil, configuration: configuration)
                 && !isListed(variant.id, installed: installed, memory: memory, configuration: configuration)
         }
     }
@@ -455,8 +496,8 @@ public enum ModelCatalog {
     }
 
     /// A model that can handle `language`, to offer when the selected one can't. Prefers a
-    /// drop-in on the same engine, an installed one first, then the recommended model, then anything that fits. An entry
-    /// kept only for those who have it is offered only where it is installed.
+    /// drop-in on the same engine, an installed one first, then the recommended model, then anything that fits. Only models
+    /// the lists offer too.
     public static func variantSupporting(
         language: String,
         preferring engineID: EngineID? = nil,
@@ -465,7 +506,7 @@ public enum ModelCatalog {
     ) -> ModelVariant? {
         let candidates = configuration.filterAllowed(all).filter {
             staticCapabilities(for: $0)?.supportedLanguages.allows(language) == true
-                && (!hiddenUnlessInstalled.contains($0.id) || isInstalled($0.id))
+                && isListed($0.id, installed: isInstalled($0.id), configuration: configuration)
         }
         return candidates.first { $0.engineID == engineID && $0.category == .recommended }
             ?? candidates.first { $0.engineID == engineID && isInstalled($0.id) }
@@ -499,7 +540,7 @@ public enum ModelCatalog {
         language: String?,
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
-        memory: UInt64? = nil
+        memory: UInt64? = ModelCatalog.deviceMemory
     ) -> [ModelVariant] {
         groupedForPicker(configuration: configuration, isInstalled: isInstalled, memory: memory).flatMap(\.1).filter {
             canStream(id: $0.id, for: .dictation)
@@ -513,7 +554,7 @@ public enum ModelCatalog {
         language: String,
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool,
-        memory: UInt64? = nil
+        memory: UInt64? = ModelCatalog.deviceMemory
     ) -> [ModelVariant] {
         guard staticCapabilities(forID: model)?.supportedLanguages.allows(language) == false else { return [] }
         let speaking = dictationVariants(language: language, configuration: configuration, isInstalled: isInstalled, memory: memory)
@@ -523,7 +564,7 @@ public enum ModelCatalog {
     public static func groupedForPicker(
         configuration: ManagedConfiguration = .shared,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) },
-        memory: UInt64? = nil,
+        memory: UInt64? = ModelCatalog.deviceMemory,
         added: [ModelVariant] = ModelCatalog.added
     ) -> [(ModelCategory, [ModelVariant])] {
         let listed = listedVariants(configuration: configuration, isInstalled: isInstalled, memory: memory, added: added)

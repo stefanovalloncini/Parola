@@ -50,6 +50,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - You can name one turn, merge two speakers, and delete a recording's audio but keep its transcript.
 - A red microphone in the library records with one tap, and the Lock Screen shows the last line heard.
 - Live Captions work with Parakeet and Apple Speech too, and go on after a call.
+- Only models your iPhone has the memory for are offered. With 6 GB, Whisper Small is the recommended one.
 - The app is in Spanish, French and German too.
 - Siri and Shortcuts ask for the unlock before they read or change transcripts. Actions that couldn't run there are gone, and the dictation keyboard is left out for now.
 - A recording stops and says why when the iPhone is full, and waits when the microphone goes away. One with words missing is transcribed again from its audio.

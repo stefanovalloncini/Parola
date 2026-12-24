@@ -113,8 +113,8 @@ public struct ModelVariant: Sendable, Hashable, Identifiable, Codable {
     /// `config.json`. Set it where a repo folder could plausibly hold a different model than its
     /// name suggests; a directory that disagrees reads as needing a fresh download.
     public let expectedDecoderLayers: Int?
-    /// Memory the model needs to run well. The lists that offer downloads leave it out on a Mac with less; one already
-    /// downloaded still runs there, only slowly.
+    /// Memory the model needs to run well. The lists that offer downloads leave it out on a device with less; one already
+    /// downloaded is still listed there.
     public let minimumMemoryBytes: Int64?
     public let badges: [String]
 
@@ -148,7 +148,7 @@ public struct ModelVariant: Sendable, Hashable, Identifiable, Codable {
         self.badges = badges
     }
 
-    /// False on a Mac whose `memory` is under ``minimumMemoryBytes``.
+    /// False on a device whose `memory` is under ``minimumMemoryBytes``.
     public func runs(withMemory memory: UInt64) -> Bool {
         minimumMemoryBytes.map { memory >= UInt64($0) } ?? true
     }

@@ -20,7 +20,7 @@ struct AppModelModelsTests {
         model.refreshModelList()
         await model.modelListTask?.value
         #expect(model.availableModels.isEmpty == false)
-        #expect(model.availableModels == ModelStore.shared.listedCatalog())
+        #expect(Set(model.availableModels) == Set(ModelStore.shared.listedCatalog()))
         #expect(
             !model.availableModels.contains { $0.name == "nvidia_parakeet-tdt-0.6b-v2" && !$0.isInstalled },
             "the earlier Parakeet is offered only once installed"
@@ -38,6 +38,20 @@ struct AppModelModelsTests {
             configuration: unmanaged, isInstalled: { $0 == "cohere_transcribe-2.0-nano" }, added: []
         ).map(\.id)
         #expect(installed.contains("cohere_transcribe-2.0-nano"))
+    }
+
+    @Test("a phone with 6 GB is offered no model it can't hold")
+    func smallPhoneList() {
+        func listed(_ gigabytes: Double) -> Set<String> {
+            Set(ModelCatalog.listedVariants(
+                configuration: ManagedConfiguration(plistOverride: [:]), isInstalled: { _ in false },
+                memory: UInt64(gigabytes * Double(1 << 30)), added: []
+            ).map(\.id))
+        }
+        let large: Set = ["openai_whisper-large-v3_turbo", "openai_whisper-large-v3", "distil-whisper_distil-large-v3"]
+        #expect(listed(5.7).isDisjoint(with: large))
+        #expect(listed(5.7).contains(UserSettings.smallPhoneModelID))
+        #expect(listed(7.45).intersection(large) == ["openai_whisper-large-v3_turbo", "distil-whisper_distil-large-v3"])
     }
 
     @Test("an unknown selected model falls back to the default")
@@ -79,6 +93,6 @@ struct AppModelModelsTests {
         model.refreshModelList()
         await model.modelListTask?.value
         try await Task.sleep(for: .milliseconds(300))
-        #expect(model.availableModels == full)
+        #expect(Set(model.availableModels) == Set(full))
     }
 }

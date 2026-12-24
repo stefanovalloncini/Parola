@@ -16,11 +16,21 @@ extension AppModel {
     }
 
     private func installModelList(_ listed: [ModelInfo]) {
-        availableModels = listed
+        availableModels = Self.inOrder(listed)
         if !availableModels.contains(where: { $0.name == settings.modelName }) {
             settings.modelName = UserSettings.defaultModelID()
         }
         refreshModelStorage(for: listed.filter(\.isInstalled).map(\.name))
+    }
+
+    /// The recommended model, then the others from the most to the least accurate, with the English-only ones last.
+    static func inOrder(_ models: [ModelInfo]) -> [ModelInfo] {
+        let recommended = OnboardingModelChoices.recommended(in: ModelCatalog.all)?.id
+        func rank(_ model: ModelInfo) -> (Int, Int, Int) {
+            let quality = ModelCatalog.variant(id: model.name)?.qualityTier ?? .good
+            return (model.name == recommended ? 0 : model.isMultilingual ? 1 : 2, -quality.rawValue, -(model.approximateSizeBytes ?? 0))
+        }
+        return models.map { ($0, rank($0)) }.sorted { $0.1 < $1.1 }.map(\.0)
     }
 
     private func refreshModelStorage(for installed: [String]) {
@@ -100,7 +110,7 @@ extension AppModel {
     /// Goes on with what was coming down when the app was closed, unless that would ask about a limited connection out of nowhere.
     func resumeUnfinishedDownloads() {
         guard settings.onboardingComplete else { return }
-        for id in downloadLane.unfinishedAtQuit where ModelCatalog.shippedVariant(id: id) != nil {
+        for id in downloadLane.unfinishedAtQuit where ModelCatalog.shippedVariant(id: id) != nil && ModelCatalog.isListed(id, installed: false) {
             Task { if await !downloadGate.asksFirst(for: id) { downloadModel(id) } }
         }
         Task { if await !downloadLane.isMetered() { speakerModels.resumeUnfinished() } }

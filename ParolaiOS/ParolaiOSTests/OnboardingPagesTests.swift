@@ -57,13 +57,13 @@ struct OnboardingPagesTests {
     private let base = "openai_whisper-base"
     private let turbo = "openai_whisper-large-v3_turbo"
 
-    private func cards(selected: String, firstRunPick: String) -> [String] {
-        OnboardingModelChoices.cards(selected: selected, firstRunPick: firstRunPick, catalog: ModelCatalog.all).map(\.id)
+    private func cards(selected: String, firstRunPick: String, memory: UInt64 = 8 << 30) -> [String] {
+        OnboardingModelChoices.cards(selected: selected, firstRunPick: firstRunPick, catalog: ModelCatalog.all, memory: memory).map(\.id)
     }
 
     @Test("the recommended card is the catalog's recommended model that can record a take")
     func recommendedCardRecords() throws {
-        let recommended = try #require(OnboardingModelChoices.recommended(in: ModelCatalog.all))
+        let recommended = try #require(OnboardingModelChoices.recommended(in: ModelCatalog.all, memory: 8 << 30))
         #expect(recommended.id == turbo)
         #expect(ModelCatalog.canStream(id: recommended.id, for: .take))
     }
@@ -74,10 +74,11 @@ struct OnboardingPagesTests {
         #expect(cards(selected: pick, firstRunPick: pick) == [tiny, turbo])
     }
 
-    @Test("on a small phone, card one is Whisper Small")
+    @Test("a small phone is recommended Whisper Small, never the model that needs more memory than it has")
     func smallPhoneCards() {
         let small = UserSettings.smallPhoneModelID
-        #expect(cards(selected: small, firstRunPick: small) == [small, turbo])
+        #expect(cards(selected: small, firstRunPick: small, memory: 6 << 30) == [tiny, small])
+        #expect(OnboardingModelChoices.recommended(in: ModelCatalog.all, memory: 6 << 30)?.id == small)
     }
 
     @Test("with the recommended model installed and picked, card one falls back to the smallest Whisper")

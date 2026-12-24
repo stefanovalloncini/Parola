@@ -41,9 +41,13 @@ final class UserSettings {
     var appearance: AppTheme { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
     var generatesCardMetadata: Bool { didSet { defaults.set(generatesCardMetadata, forKey: "generateCardMetadata") } }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, memory: UInt64? = ModelCatalog.deviceMemory) {
         self.defaults = defaults
-        modelName = defaults.string(forKey: "selectedModel") ?? Self.defaultModelID()
+        // Settings restored from another phone's backup can name a model this one has no memory for.
+        let stored = defaults.string(forKey: "selectedModel").flatMap { id in
+            ModelCatalog.isListed(id, installed: ModelStore.shared.isInstalled(id), memory: memory) ? id : nil
+        }
+        modelName = stored ?? Self.defaultModelID(memory: memory)
         languageRaw = defaults.string(forKey: "selectedLanguageRaw") ?? ""
         translate = defaults.bool(forKey: "translate")
         wordTimestamps = defaults.object(forKey: "wordTimestamps") == nil ? true : defaults.bool(forKey: "wordTimestamps")
@@ -54,16 +58,22 @@ final class UserSettings {
         generatesCardMetadata = defaults.object(forKey: "generateCardMetadata") == nil ? true : defaults.bool(forKey: "generateCardMetadata")
     }
 
-    /// Core's default, as long as it can run a live take: iOS records only through the streaming session.
+    /// Core's default, as long as it can run a live take: iOS records only through the streaming session. A small phone gets Whisper Small instead.
     static func defaultModelID(
         configuration: ManagedConfiguration = .shared,
+        memory: UInt64? = ModelCatalog.deviceMemory,
         isInstalled: (String) -> Bool = { ModelStore.shared.isInstalled($0) }
     ) -> String {
         let id = ModelCatalog.defaultModelID(
             for: TranscriptionOptions(), configuration: configuration, isInstalled: isInstalled
         )
-        return ModelCatalog.canStream(id: id, for: .take) ? id : ModelCatalog.fallbackModelID
+        if ModelCatalog.canStream(id: id, for: .take), id != ModelCatalog.fallbackModelID || configuration.defaultModel == id,
+           ModelCatalog.isListed(id, installed: isInstalled(id), memory: memory, configuration: configuration) { return id }
+        return isSmallPhone(memory) && configuration.filterAllowed(ModelCatalog.all).contains { $0.id == smallPhoneModelID }
+            ? smallPhoneModelID : ModelCatalog.fallbackModelID
     }
+
+    private static func isSmallPhone(_ memory: UInt64?) -> Bool { memory.map { $0 < ModelCatalog.smallPhoneMemoryBytes } ?? false }
 
     /// The model a recording runs on: the picked one, or, when that can't record, a Whisper model already on the phone, else the default.
     func takeModel(
@@ -79,19 +89,16 @@ final class UserSettings {
             ?? Self.defaultModelID(configuration: configuration, isInstalled: isInstalled)
     }
 
-    /// Midway between a 6 GB phone (about 5.7 GiB reported) and an 8 GB one (about 7.45 GiB).
-    static let smallPhoneMemoryBytes: UInt64 = 13 << 29
-    static let smallPhoneModelID = "openai_whisper-small"
+    nonisolated static let smallPhoneModelID = "openai_whisper-small"
 
     var hasStoredModelPick: Bool { defaults.object(forKey: "selectedModel") != nil }
 
     /// Preselects Whisper Small on a small phone, only while nothing is stored and no managed default applies.
     func preselectFirstRunModel(
         configuration: ManagedConfiguration = .shared,
-        physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
+        memory: UInt64? = ModelCatalog.deviceMemory
     ) {
-        guard !hasStoredModelPick, configuration.defaultModel == nil,
-              physicalMemory < Self.smallPhoneMemoryBytes else { return }
+        guard !hasStoredModelPick, configuration.defaultModel == nil, Self.isSmallPhone(memory) else { return }
         modelName = Self.smallPhoneModelID
     }
 
