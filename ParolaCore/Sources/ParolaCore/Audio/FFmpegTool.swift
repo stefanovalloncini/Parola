@@ -24,13 +24,16 @@ enum FFmpegTool {
         return true
     }
 
+    /// Writes silence for sound that starts late or breaks off, as in a screen recording: the engines' decoder skips such a stretch, and every line after it would come too early.
+    private static let keepsTime = ["-af", "aresample=async=1:first_pts=0"]
+
     /// Re-encodes the first audio stream as AAC in an m4a file.
     static func convertToM4A(
         _ input: URL, to output: URL, using ffmpeg: String, budget: Duration, clock: any Clock<Duration>
     ) async throws -> Ending {
         try await run(
             ffmpeg,
-            ["-nostdin", "-y", "-v", "error", "-i", input.path, "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", "160k", output.path],
+            ["-nostdin", "-y", "-v", "error", "-i", input.path, "-map", "0:a:0", "-vn"] + keepsTime + ["-c:a", "aac", "-b:a", "160k", output.path],
             budget: budget,
             clock: clock
         )
@@ -44,7 +47,7 @@ enum FFmpegTool {
         for encoder in ["aac_at", "aac"] {
             ending = try await run(
                 ffmpeg,
-                ["-nostdin", "-y", "-v", "error", "-i", input.path, "-map", "0:a:0", "-vn", "-c:a", encoder, "-b:a", "\(bitrate)", output.path],
+                ["-nostdin", "-y", "-v", "error", "-i", input.path, "-map", "0:a:0", "-vn"] + keepsTime + ["-c:a", encoder, "-b:a", "\(bitrate)", output.path],
                 budget: budget,
                 clock: clock
             )

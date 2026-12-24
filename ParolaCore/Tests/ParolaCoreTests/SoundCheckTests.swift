@@ -66,11 +66,11 @@ struct SoundCheckTests {
         return url
     }
 
-    private func run(_ file: URL, on engine: FirstChannelEngine, in folder: URL) async throws -> Transcript {
+    private func run(_ file: URL, on engine: FirstChannelEngine, in folder: URL, ffmpeg: String? = nil) async throws -> Transcript {
         let registry = EngineRegistry()
         await registry.register(engineID: .appleSpeech, capabilities: .whisperKitDefaults) { _ in engine }
         let session = TranscriptionSession(
-            modelStore: ModelStore(modelsDirectory: folder), registry: registry, fileReadClock: ContinuousClock(), ffmpegPath: { nil }
+            modelStore: ModelStore(modelsDirectory: folder), registry: registry, fileReadClock: ContinuousClock(), ffmpegPath: { ffmpeg }
         )
         return try await session.transcribe(source: FileAudioSource(url: file), options: TranscriptionOptions(model: "apple-speech-analyzer", language: "en"))
     }
@@ -144,6 +144,27 @@ struct SoundCheckTests {
         let engine = FirstChannelEngine()
 
         _ = try await run(file, on: engine, in: folder)
+
+        let halves = await engine.halves
+        #expect(halves[0] < 0.01 && halves[1] > 0.05, "\(halves)")
+        #expect(abs(await engine.seconds - 6) < 0.2)
+    }
+
+    @Test("sound that starts late in a file ffmpeg converts keeps its place too", .enabled(if: MediaConversion.ffmpegPath() != nil))
+    func lateStartThroughFFmpeg() async throws {
+        let folder = try scratch()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let ffmpeg = try #require(MediaConversion.ffmpegPath())
+        let tone = try MultiTrackFixtures.ordinary("tone.m4a", in: folder, tone: 440)
+        let file = folder.appendingPathComponent("late.mkv")
+        let made = try await ToolProcess.run(
+            ffmpeg, ["-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:r=25:d=6", "-itsoffset", "3", "-i", tone.path, "-c:v", "mpeg4", "-c:a", "copy", file.path],
+            environment: ProcessInfo.processInfo.environment, budget: .seconds(20), clock: ContinuousClock()
+        )
+        #expect(made.ending == .exited(0))
+        let engine = FirstChannelEngine()
+
+        _ = try await run(file, on: engine, in: folder, ffmpeg: ffmpeg)
 
         let halves = await engine.halves
         #expect(halves[0] < 0.01 && halves[1] > 0.05, "\(halves)")
