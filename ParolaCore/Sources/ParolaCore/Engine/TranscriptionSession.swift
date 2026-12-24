@@ -457,6 +457,7 @@ public actor TranscriptionSession {
 
     /// The tracks picked by hand when the file has them, else what a player plays.
     private func playedTracks(of url: URL, chosen: CMPersistentTrackID?) async throws -> PlayedTracks {
+        if let whole = try await joinedCopy(of: url) { return PlayedTracks(copy: whole, readsChosen: false) }
         guard let chosen else { return PlayedTracks(copy: try await playedTracksCopy(of: url), readsChosen: false) }
         guard let choice = await AudioTrackChoice.choose(for: url, chosen: chosen, deadline: fileReadDeadline, clock: fileReadClock) else {
             ParolaLog.notice(.models, "the file has no audio track by the id picked; it is read as a player plays it")
@@ -464,6 +465,31 @@ public actor TranscriptionSession {
         }
         let copy = try await tracksCopy(of: url, as: choice)
         return PlayedTracks(copy: copy, readsChosen: copy != nil || choice == .asIs)
+    }
+
+    /// A copy of MP3 files joined into one that plays past the first; nil for any other file, and when the copy couldn't be made.
+    private func joinedCopy(of url: URL) async throws -> TracksCopy? {
+        let looked = await BoundedFileRead.run(deadline: fileReadDeadline, clock: fileReadClock) { JoinedMP3.shortHeader(in: url) }
+        try Task.checkCancellation()
+        guard case .done(let header?) = looked else { return nil }
+        let folder = try ConvertScratch.make()
+        let base = folder.appendingPathComponent(url.deletingPathExtension().lastPathComponent), counted = base.appendingPathExtension("mp3")
+        do {
+            try await LoudnessPeaks.bounded(deadline: FileReadDeadline.forReading(url), clock: fileReadClock) { stop in
+                try JoinedMP3.write(url, without: header, to: counted, stop: stop)
+            }
+            let tracks = await AudioTrackList.load(from: counted, deadline: fileReadDeadline, clock: fileReadClock).map(\.id)
+            let made = try await AudioTrackCopy.make(of: counted, tracks: tracks, to: base, passthrough: false, clock: fileReadClock)
+            if let seconds = await copyDuration(made.url) {
+                ParolaLog.notice(.models, "a file of several MP3s joined is read past the first", [.audioSeconds: .seconds(seconds)])
+                return TracksCopy(url: made.url, heardByPlayer: false, seconds: seconds)
+            }
+        } catch {
+            try Task.checkCancellation()
+            ParolaLog.error(.models, "joined MP3 files could not be copied; only the first is read", [.error: .error(error)])
+        }
+        ConvertScratch.discard(holding: base)
+        return nil
     }
 
     /// The engines decode a file's first audio track; a copy of the tracks a player plays when those differ.

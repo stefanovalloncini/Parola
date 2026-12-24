@@ -169,4 +169,28 @@ struct SoundCheckTests {
         #expect(abs((transcript.durationSeconds ?? 0) - 4) < 0.1)
         #expect(try Data(contentsOf: file) == data, "the person's file is left as it is")
     }
+
+    @Test("MP3 files joined into one are read past the first, whose header names its own length alone")
+    func joinedMP3() async throws {
+        let folder = try scratch()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // 128 kbit/s mono frames of silence, 1,152 samples each; the first holds the encoder's header.
+        let silent = Data([0xFF, 0xFB, 0x90, 0xC4]) + Data(count: 413)
+        func file(frames: Int) -> Data {
+            func number(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).bigEndian) { Data($0) } }
+            var header = silent
+            header.replaceSubrange(21..<37, with: Data("Info".utf8) + number(3) + number(frames) + number((frames + 1) * silent.count))
+            return header + (0..<frames).reduce(into: Data()) { all, _ in all.append(silent) }
+        }
+        let one = folder.appendingPathComponent("one.mp3"), two = folder.appendingPathComponent("two.mp3")
+        try file(frames: 200).write(to: one)
+        try (file(frames: 200) + file(frames: 200)).write(to: two)
+        #expect(JoinedMP3.shortHeader(in: one) == nil)
+        let engine = FirstChannelEngine()
+
+        let transcript = try await run(two, on: engine, in: folder)
+
+        #expect(abs(await engine.seconds - 400 * 1_152 / 44_100) < 0.3)
+        #expect(abs((transcript.durationSeconds ?? 0) - 400 * 1_152 / 44_100) < 0.3)
+    }
 }
