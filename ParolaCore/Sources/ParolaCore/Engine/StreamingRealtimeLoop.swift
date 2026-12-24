@@ -805,14 +805,17 @@ actor StreamingRealtimeLoop {
         let decodeStarted = ContinuousClock.now
         decoding = true
         defer { decoding = false }
+        // WhisperKit reports from low-priority tasks: one that runs after the result would put words already confirmed up again.
+        let reports = OSAllocatedUnfairLock(initialState: true)
         let result = try await Self.$decodedFrom.withValue(offsetSeconds) {
-            try await decoder.transcribe(decoded, options) { [options] progress in
+            defer { reports.withLock { $0 = false } }
+            return try await decoder.transcribe(decoded, options) { [options] progress in
                 if yieldsToFinalFlush, self.stopInterruptsDecode() {
                     stopSignal.withLock { $0.interruptedDecode = true }
                     return false
                 }
                 if emitProgressPartials {
-                    onPartial(progress.text.trimmingCharacters(in: .whitespaces))
+                    reports.withLock { if $0 { onPartial(progress.text.trimmingCharacters(in: .whitespaces)) } }
                 }
                 return Self.shouldStopEarly(
                     progress: progress,

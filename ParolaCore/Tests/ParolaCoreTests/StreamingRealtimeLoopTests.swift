@@ -304,6 +304,47 @@ struct StreamingRealtimeLoopTests {
         _ = await runTask.outcome()
     }
 
+    // WhisperKit reports progress from low-priority tasks of its own, so on a busy Mac the last report comes after the result.
+    @Test("progress reported after its decode has ended is dropped, or a dictation would type its words twice")
+    func lateProgressIsDropped() async throws {
+        let capture = FakeCapture()
+        let recorder = EventRecorder()
+        let late = OSAllocatedUnfairLock<[@Sendable (TranscriptionProgress) -> Bool?]>(initialState: [])
+        var config = StreamingRealtimeLoop.Configuration()
+        config.useVAD = false
+        let loop = StreamingRealtimeLoop(
+            configuration: config,
+            decodingOptions: DecodingOptions(),
+            dependencies: .init(
+                requestPermission: { true },
+                startCapture: { capture.install($0) },
+                stopCapture: { capture.markStopped() },
+                transcribe: { _, _, callback in
+                    _ = callback(TranscriptionProgress(timings: TranscriptionTimings(), text: "See you", tokens: []))
+                    late.withLock { $0.append(callback) }
+                    return TranscriptionResult(text: "", segments: [segment(0, 2, "See you at seven.")], language: "en", timings: TranscriptionTimings())
+                },
+                tick: { try await Task.sleep(nanoseconds: 1_000_000) }
+            ),
+            onPartial: { recorder.recordPartial($0) },
+            onEnergy: { _ in },
+            onConfirmed: { recorder.recordBatch($0) }
+        )
+        let runTask = LoopRun(loop)
+        let installedWait = await eventually { capture.installed }
+        #expect(installedWait)
+        capture.push(seconds: 2, value: 0.5)
+        let decoded = await eventually { recorder.partials.contains("See you") }
+        #expect(decoded)
+
+        await loop.stop()
+        _ = await runTask.outcome()
+        #expect(recorder.batches.flatMap { $0.segments.map(\.text) } == ["See you at seven."])
+        for report in late.withLock({ $0 }) { _ = report(TranscriptionProgress(timings: TranscriptionTimings(), text: "late words", tokens: [])) }
+
+        #expect(!recorder.partials.contains("late words"))
+    }
+
     @Test("restarting the capture stops it and starts it again once, and the audio after it reaches the same window")
     func restartBringsTheCaptureBackIntoTheSameRun() async throws {
         let (loop, capture, script, _) = makeLoop(responses: [])
