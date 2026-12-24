@@ -18,14 +18,18 @@ public enum ChapterPlacement {
         guard !spoken.isEmpty else { return [:] }
         var openings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
         for chapter in chapters.sorted(by: { $0.start < $1.start }) {
-            guard var index = segmentIndex(for: chapter.start, in: spoken) else { continue }
-            if chapter.start == chapter.start.rounded(), spoken[index].start < chapter.start,
-               index + 1 < spoken.count, spoken[index + 1].start.rounded(.down) == chapter.start {
-                index += 1
-            }
+            guard let index = openingIndex(at: chapter.start, in: spoken) else { continue }
             openings[spoken[index].id, default: []].append(chapter.id)
         }
         return openings
+    }
+
+    /// Which of the spoken segments a chapter with this start opens.
+    static func openingIndex(at start: Double, in spoken: [TranscriptSegment]) -> Int? {
+        guard let index = segmentIndex(for: start, in: spoken) else { return nil }
+        let beginsInItsSecond = start == start.rounded() && spoken[index].start < start
+            && index + 1 < spoken.count && spoken[index + 1].start.rounded(.down) == start
+        return beginsInItsSecond ? index + 1 : index
     }
 
     /// The first segment whose end is past `time`, by binary search over segments in time order.

@@ -128,16 +128,21 @@ public actor SummaryService {
         var drafts: [SummaryDraft] = []
         var leftOut: [Range<Double>] = []
         var failure: (any Error)?
+        func draft(of piece: Transcript, part: TranscriptWindows.Part?) async throws -> SummaryDraft {
+            var draft = try await SummaryService.asking(asks.part, SummaryService.buildPrompt(for: piece, options: options, part: part))
+            draft.chapters = ChapterLines.settled(draft.chapters, on: piece.segments)
+            return draft
+        }
         for (index, piece) in pieces.enumerated() {
             let part = pieces.count > 1 ? parts[index] : nil
             do {
-                drafts.append(try await SummaryService.asking(asks.part, SummaryService.buildPrompt(for: piece, options: options, part: part)))
+                drafts.append(try await draft(of: piece, part: part))
             } catch where SummaryService.gaveNoSummary(error) {
                 failure = error
                 // Half of a refused part usually holds nothing the model minds, and half of one it ran on about needs a shorter answer.
                 for half in SummaryService.halves(of: piece) {
                     do {
-                        drafts.append(try await SummaryService.asking(asks.part, SummaryService.buildPrompt(for: half, options: options, part: part)))
+                        drafts.append(try await draft(of: half, part: part))
                     } catch where SummaryService.gaveNoSummary(error) {
                         if let start = half.segments.first?.start, let end = half.segments.map(\.end).max(), end > start {
                             leftOut.append(start..<end)
