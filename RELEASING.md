@@ -31,9 +31,20 @@ Sparkle is wired up. The hooks live in `ParolaApp/project.yml` (`SUFeedURL`, `SU
 
    This requires the repo (or at least its Releases) to be **public**. Each release carries two assets: the notarized DMG and a cumulative `appcast.xml` listing every shipped `<item>`. Sparkle reads `appcast.xml` from the most recent release; each `<enclosure url>` points at that version's DMG (`…/releases/download/vX.Y.Z/Parola-X.Y.Z.dmg`).
 
+5. **Signed feed**. `SURequireSignedFeed` makes the app refuse an `appcast.xml` that isn't signed with the same key, or was changed afterwards; Sparkle starts only if `SUVerifyUpdateBeforeExtraction` is on beside it. `--ship` signs the feed and checks it. After any change by hand, sign it again: `./scripts/sign-update.sh appcast.xml`. While the feed is refused, Check for Updates… says that it is improperly signed, and the daily check says nothing. After 20 days of that, Sparkle reads the feed anyway, without its texts and links, so that a lost key can be replaced; the update itself must still carry a valid signature, the key's or the Developer ID's.
+
 ## Before a release
 
 `scripts/check.sh` runs against fakes, so part of the app is only checked by hand. Build a signed copy with `./scripts/release.sh` (without `--ship`), install it from the DMG on a Mac with real audio hardware, and go through this list. Anything that fails here either gets fixed or ships switched off.
+
+Before the first release, and after a change to signing, let Apple check that copy too, while no version is tagged yet. Apple can hold a new developer's first upload for days, and the copy you try is then the one people will get:
+
+```sh
+xcrun notarytool submit dist/Parola-X.Y.Z.dmg --keychain-profile parola-notarize --wait
+xcrun stapler staple dist/Parola-X.Y.Z.dmg
+```
+
+The first command has to end with `status: Accepted`. For any other status, `xcrun notarytool log <id> --keychain-profile parola-notarize` names each file and the reason.
 
 **Recording**
 
@@ -104,22 +115,19 @@ git push --follow-tags origin main
 ./scripts/release.sh --ship          # archive → export → signature checks → DMG → notarize → staple → sign-update → appcast.xml
 ```
 
-`--ship` builds the tagged commit only. It stops before notarizing if a program in the app is not signed the way Apple asks, if a file holds your home folder's path or your e-mail address (`scripts/check-release.sh`), or if the Sparkle key is the wrong one. It publishes nothing: the last commands it prints do.
+`--ship` builds the tagged commit only. It asks Apple's notary service first whether this Mac may use it, so a wrong password shows before the build and not after it. It stops before notarizing if a program in the app is not signed the way Apple asks, if a file holds your home folder's path or your e-mail address (`scripts/check-release.sh`), or if the Sparkle key is the wrong one. It publishes nothing: the last commands it prints do. If it stops, see [If it stops halfway](#if-it-stops-halfway).
 
 There is a second way through the script, for a release without that certificate: see [the next section](#without-a-developer-id-certificate).
+
+Pushing the tag also runs `.github/workflows/release.yml`, which refuses the tag if it
+disagrees with the version in source or `CHANGELOG.md` has no section for it. It does
+not build, sign or notarize; CI holds no certificates.
 
 How the version is chosen, what the `Release:` trailer does, and why 1.0.0 is
 explicit: [docs/versioning.md](docs/versioning.md). Check the plan first with
 `./scripts/bump.sh --dry-run`.
 
-The `--ship` flag runs the full pipeline. Without it, `release.sh` stops after building the signed DMG. By hand, the steps are:
-
-```sh
-./scripts/release.sh                 # builds and checks dist/Parola-X.Y.Z.dmg
-xcrun notarytool submit dist/Parola-X.Y.Z.dmg --keychain-profile parola-notarize --wait
-xcrun stapler staple dist/Parola-X.Y.Z.dmg
-./scripts/sign-update.sh dist/Parola-X.Y.Z.dmg
-```
+Without `--ship`, `release.sh` stops after building and checking the signed DMG.
 
 `--ship` also writes the release into `appcast.xml`, creating the file on the first
 run and inserting later releases above the previous ones. Each item looks like this:
@@ -146,6 +154,8 @@ so putting the marketing version there makes every install look newer than the f
 and no update is ever offered. `sparkle:shortVersionString` is what users see.
 The description holds the opening lines of the version's section in `CHANGELOG.md`; the update window shows them.
 
+The signature of the whole feed is in a comment at its end. Before it adds an item, `--ship` checks that the feed is still as the last release signed it.
+
 Commit the updated `appcast.xml`, then publish it alongside the DMG:
 
 ```sh
@@ -155,9 +165,30 @@ gh release create vX.Y.Z dist/Parola-X.Y.Z.dmg appcast.xml --verify-tag --title 
 
 `dist/notes-X.Y.Z.md` is the version's section of `CHANGELOG.md`; `--ship` writes it. Keep `dist/Parola-X.Y.Z.xcarchive`: a crash report from that version can only be read with it.
 
-Because `SUFeedURL` points at `releases/latest/download/appcast.xml`, existing installs pick up the new version on their next Sparkle check.
+Because `SUFeedURL` points at `releases/latest/download/appcast.xml`, existing installs pick up the new version on their next Sparkle check. Every release needs `appcast.xml` among its files: a latest release without it leaves installed copies with no feed to read.
 
-After the first release only: set `released` to `true` in `site/src/data/links.ts` and deploy the site, so its button downloads the app instead of pointing to the source.
+After the first release only:
+
+- Set `released` to `true` in `site/src/data/links.ts`, run `pnpm gate` and deploy the site (`site/README.md`), so its button leads to the download instead of the source.
+- Take out the sentences that say there is no release yet: "Install" in `README.md` and "Supported versions" in `SECURITY.md`.
+
+## If it stops halfway
+
+Nothing is public until `gh release create` has run, so every step before it can be repeated.
+
+| It stopped | What is left | Go on with |
+|---|---|---|
+| In `bump.sh`, before the commit | Nothing: the version is put back | Fix the cause, run `bump.sh` again |
+| While building, signing or making the DMG | Parts in `dist/`, which the next run clears | `./scripts/release.sh --ship` |
+| While sending to Apple or waiting, also after Control-C or a restart | The finished DMG and Apple's number for it, in `dist/` | `./scripts/release.sh --resume`. It builds nothing and sends nothing twice. If Apple lost the upload, take the second line out of `dist/ship-X.Y.Z.txt` first, and it is sent again |
+| Apple said Invalid | The log, printed on the screen. The tag stays | Fix it, run `bump.sh` for the next version |
+| While stapling, or at the Sparkle key | The DMG, accepted by Apple. `appcast.xml` is as it was | `./scripts/release.sh --resume` |
+| After `appcast.xml` got its item, before you published | A changed `appcast.xml` | The commands `--ship` printed; `dist/notes-X.Y.Z.md` is there |
+| In `gh release create` | At most a draft that only you see | Delete the draft on GitHub, run the command again |
+
+The first run asks two things on the screen, right at its start: whether `codesign` may use the certificate's key (type your login password, choose Always Allow) and whether the terminal may control the Finder, which lays out the disk image. If create-dmg stops, eject the disk image it may have left open in the Finder and run the script again.
+
+A release that turns out to be broken is never replaced under the same number: installed copies compare build numbers and would not see it. Fix it and release the next patch version. To stop more people from getting the broken one meanwhile, mark the previous release as latest on GitHub (`gh release edit vX.Y.Z --latest`): the site's button and the update feed both follow the latest release.
 
 ## Without a Developer ID certificate
 
@@ -198,15 +229,12 @@ Once the signed DMG is published on the release, `scripts/cask.sh` turns it into
 ./scripts/cask.sh X.Y.Z              # uses dist/Parola-X.Y.Z.dmg, or downloads the published one
 ```
 
-It refuses a DMG that is not stapled, fills `packaging/homebrew/parola.rb.template` with the version and the DMG's SHA-256, and writes `dist/parola.rb`. Then, on a Mac or account you can spare:
+It refuses a DMG that is not stapled, fills `packaging/homebrew/parola.rb.template` with the version and the DMG's SHA-256, and writes `dist/parola.rb`.
 
-```sh
-brew audit --cask --new ./dist/parola.rb
-brew install --cask ./dist/parola.rb
-```
+Homebrew takes a cask only from a tap, never from a file. homebrew-cask accepts an app its own developer submits once the repository has 225 stars, or 90 forks or watchers, and is 30 days old, so Parola starts in a tap of its own, the repository `stefanovalloncini/homebrew-parola`.
 
-Both steps are the maintainer's: submit `dist/parola.rb` to homebrew-cask as `Casks/p/parola.rb`, or serve it from a `stefanovalloncini/homebrew-parola` tap. `zap` removes the downloaded models and tools, caches, preferences and extension containers, and leaves the library, dictation history, prompts, people and voices in place on purpose. Once it is in, the cask's `livecheck` follows the GitHub releases and Sparkle keeps installed copies current (`auto_updates true`).
+1. Put `dist/parola.rb` in that repository as `Casks/parola.rb` and push it.
+2. `brew tap stefanovalloncini/parola`, then `brew audit --cask --online stefanovalloncini/parola/parola`.
+3. On a Mac or account you can spare: `brew install --cask stefanovalloncini/parola/parola`. That is also the command for everyone else.
 
-Pushing the tag also runs `.github/workflows/release.yml`, which refuses the tag if it
-disagrees with the version in source or `CHANGELOG.md` has no section for it. It does
-not build, sign or notarize — CI holds no certificates.
+`zap` removes the downloaded models and tools, caches, preferences and extension containers, and leaves the library, dictation history, prompts, people and voices in place on purpose. The cask's `livecheck` follows the GitHub releases and Sparkle keeps installed copies current (`auto_updates true`). Each release needs the new version and checksum in the tap.

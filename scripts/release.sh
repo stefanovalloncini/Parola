@@ -2,6 +2,7 @@
 # Build a release .dmg of Parola, signed with the Developer ID certificate.
 # Default: archive, sign, check, package the DMG. The remaining steps print at the end.
 # With --ship: also notarize, staple, sign the Sparkle update, and add the item to appcast.xml.
+# With --resume: goes on with a --ship that stopped after the DMG was built.
 # With --preview: the same, signed with a certificate of our own. Nothing is notarized, and macOS asks people to allow it.
 # See RELEASING.md for the full release ritual.
 
@@ -10,6 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SHIP=0
+RESUME=0
 PREVIEW=0
 VERSION=""
 IDENTITY=""
@@ -17,12 +19,13 @@ NOTARY_PROFILE="parola-notarize"
 for arg in "$@"; do
   case "$arg" in
     --ship) SHIP=1 ;;
+    --resume) SHIP=1; RESUME=1 ;;
     --preview) PREVIEW=1 ;;
     --identity=*) IDENTITY="${arg#--identity=}" ;;
     --notary-profile=*) NOTARY_PROFILE="${arg#--notary-profile=}" ;;
     -h|--help)
       cat <<EOF
-Usage: scripts/release.sh [VERSION] [--preview] [--ship] [--identity=<name or SHA-1>]
+Usage: scripts/release.sh [VERSION] [--preview] [--ship | --resume] [--identity=<name or SHA-1>]
                           [--notary-profile=<keychain-profile>]
 
 Without --ship the script stops after building a signed DMG and prints the
@@ -30,6 +33,9 @@ remaining manual steps. With --ship the script runs the full pipeline:
 
   archive → sign → check → DMG → notarize (--wait) → staple →
   sign-update → append the release to appcast.xml.
+
+--resume goes on with a --ship that stopped after its DMG was built, because Apple took
+too long or the network went away. It builds nothing and sends nothing twice.
 
 It signs with the Developer ID Application certificate in the keychain.
 --preview signs with a certificate of our own instead, "Parola Preview" unless
@@ -92,6 +98,15 @@ if [ "$PREVIEW" -eq 0 ]; then
   fi
 fi
 
+DIST="dist"
+ARCHIVE="$DIST/Parola-$VERSION.xcarchive"
+CONTENTS="$DIST/Parola-$VERSION"
+APP_PATH="$CONTENTS/Parola.app"
+DMG="$DIST/Parola-$VERSION.dmg"
+SPARKLE_TOOLS="$DIST/sparkle-bin"
+# What --resume needs to know: the commit and certificate the DMG was made with, then Apple's number for it.
+PROGRESS="$DIST/ship-$VERSION.txt"
+
 if [ "$SHIP" -eq 1 ]; then
   # Builds rewrite Package.resolved, so its changes don't count.
   if [ "$(git describe --tags --exact-match --match "v$VERSION" 2>/dev/null)" != "v$VERSION" ] \
@@ -103,6 +118,21 @@ if [ "$SHIP" -eq 1 ]; then
     echo "✘ appcast.xml already has an item for $VERSION. Remove it before re-releasing."
     exit 1
   fi
+  if [ "$RESUME" -eq 1 ] && { [ ! -f "$DMG" ] || [ ! -d "$APP_PATH" ] \
+    || [ "$(sed -n 1p "$PROGRESS" 2>/dev/null)" != "$(git rev-parse HEAD) $IDENTITY" ]; }; then
+    echo "✘ $DIST has no finished DMG of this commit and certificate to go on with. Run --ship."
+    exit 1
+  fi
+  if [ "$PREVIEW" -eq 0 ]; then
+    echo "▶ Checking that Apple's notary service lets this Mac in…"
+    if ! ANSWER=$(xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" --output-format json 2>&1); then
+      tail -5 <<<"$ANSWER"
+      echo "✘ It doesn't, with the profile \"$NOTARY_PROFILE\". Without a network, try again later. For a wrong"
+      echo "  password, store it again (RELEASING.md, One-time setup). For an agreement, accept it on"
+      echo "  developer.apple.com/account."
+      exit 1
+    fi
+  fi
 fi
 
 echo "▶ Parola $VERSION, signed by \"$IDENTITY_NAME\""
@@ -110,77 +140,93 @@ if [ "$PREVIEW" -eq 1 ]; then
   echo "  A preview: Apple does not check it, and macOS stops people from opening it until they allow it."
 fi
 
-DIST="dist"
-ARCHIVE="$DIST/Parola-$VERSION.xcarchive"
-CONTENTS="$DIST/Parola-$VERSION"
-DMG="$DIST/Parola-$VERSION.dmg"
+build_dmg() {
+  mkdir -p "$DIST"
+  rm -rf "$ARCHIVE" "$CONTENTS" "$DMG" "$PROGRESS" "$SPARKLE_TOOLS"
+  mkdir "$CONTENTS"
 
-mkdir -p "$DIST"
-rm -rf "$ARCHIVE" "$CONTENTS" "$DMG"
-mkdir "$CONTENTS"
+  # Some packages keep the path of their source in the app, so the build runs outside the home folder.
+  BUILD_FOLDER=$(mktemp -d /private/tmp/parola-release.XXXXXX)
+  trap 'rm -rf "$BUILD_FOLDER"' EXIT
 
-# Some packages keep the path of their source in the app, so the build runs outside the home folder.
-BUILD_FOLDER=$(mktemp -d /private/tmp/parola-release.XXXXXX)
-trap 'rm -rf "$BUILD_FOLDER"' EXIT
-
-echo "▶ Regenerating Xcode project…"
-(cd ParolaApp && xcodegen generate >/dev/null)
-
-echo "▶ Archiving (log in $DIST/archive.log)…"
-# Signed to run locally: sign-app.sh signs every part afterwards, the same way for both kinds of certificate.
-xcodebuild \
-  -project ParolaApp/ParolaApp.xcodeproj \
-  -scheme ParolaApp \
-  -configuration Release \
-  -destination 'generic/platform=macOS' \
-  -derivedDataPath "$BUILD_FOLDER" \
-  -archivePath "$ARCHIVE" \
-  ARCHS=arm64 \
-  CODE_SIGN_STYLE=Manual \
-  CODE_SIGN_IDENTITY=- \
-  CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
-  archive > "$DIST/archive.log" 2>&1 || {
-    grep -E "error:|✘" "$DIST/archive.log" | sort -u | head -20
-    echo "✘ Archive failed. The whole log is in $DIST/archive.log."
+  # Both questions macOS may ask come now, while somebody is here, and not after the build.
+  echo "▶ Trying the certificate and the Finder (if macOS asks, allow both)…"
+  cp /usr/bin/true "$DIST/try-signing"
+  if ! codesign --force --timestamp --sign "$IDENTITY" "$DIST/try-signing"; then
+    echo "✘ This certificate can't sign now. Without a network, Apple's time stamp is missing too: try again."
     exit 1
-  }
+  fi
+  if ! osascript -e 'tell application "Finder" to get name of startup disk' >/dev/null; then
+    echo "✘ The Finder lays out the disk image, and this terminal may not control it. Allow it in"
+    echo "  System Settings › Privacy & Security › Automation."
+    exit 1
+  fi
 
-APP_PATH="$CONTENTS/Parola.app"
-ditto "$ARCHIVE/Products/Applications/Parola.app" "$APP_PATH"
-echo "▶ Built $APP_PATH"
+  echo "▶ Regenerating Xcode project…"
+  (cd ParolaApp && xcodegen generate >/dev/null)
 
-HELPER_PROCESS="$APP_PATH/Contents/XPCServices/ParolaHelper.xpc"
-if [ ! -d "$HELPER_PROCESS" ] || [ -e "$HELPER_PROCESS/Contents/Frameworks" ]; then
-  echo "✘ The app's ParolaHelper.xpc is missing or carries its own frameworks. The app's build phase"
-  echo "  (scripts/thin-helper.sh) drops them; its output is in $DIST/archive.log."
-  exit 1
-fi
+  echo "▶ Archiving (log in $DIST/archive.log)…"
+  # Signed to run locally: sign-app.sh signs every part afterwards, the same way for both kinds of certificate.
+  xcodebuild \
+    -project ParolaApp/ParolaApp.xcodeproj \
+    -scheme ParolaApp \
+    -configuration Release \
+    -destination 'generic/platform=macOS' \
+    -derivedDataPath "$BUILD_FOLDER" \
+    -archivePath "$ARCHIVE" \
+    ARCHS=arm64 \
+    CODE_SIGN_STYLE=Manual \
+    CODE_SIGN_IDENTITY=- \
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+    archive > "$DIST/archive.log" 2>&1 || {
+      grep -E "(^|: )(fatal )?error: |✘" "$DIST/archive.log" | sort -u | head -20
+      echo "✘ Archive failed. The whole log is in $DIST/archive.log."
+      exit 1
+    }
 
-echo "▶ Signing every part of the app…"
-scripts/sign-app.sh "$APP_PATH" "$IDENTITY" "$TEAM_ID"
+  ditto "$ARCHIVE/Products/Applications/Parola.app" "$APP_PATH"
+  echo "▶ Built $APP_PATH"
 
-echo "▶ Checking the bundled command-line tools…"
-if ! scripts/check-helpers.sh "$APP_PATH"; then
-  echo "✘ The app's Contents/Helpers lacks a working parola or parola-mcp. The Release build phase"
-  echo "  (scripts/build-helpers.sh) builds them; its output is in $DIST/archive.log."
-  exit 1
-fi
+  HELPER_PROCESS="$APP_PATH/Contents/XPCServices/ParolaHelper.xpc"
+  if [ ! -d "$HELPER_PROCESS" ] || [ -e "$HELPER_PROCESS/Contents/Frameworks" ]; then
+    echo "✘ The app's ParolaHelper.xpc is missing or carries its own frameworks. The app's build phase"
+    echo "  (scripts/thin-helper.sh) drops them; its output is in $DIST/archive.log."
+    exit 1
+  fi
 
-HOW_TO_OPEN=()
-if [ "$PREVIEW" -eq 1 ]; then
-  cp packaging/how-to-open.txt "$CONTENTS/How to Open.txt"
-  HOW_TO_OPEN=(--icon "How to Open.txt" 270 300)
-fi
+  echo "▶ Signing every part of the app…"
+  scripts/sign-app.sh "$APP_PATH" "$IDENTITY" "$TEAM_ID"
 
-echo "▶ Checking the signatures, and that nothing private is inside…"
-scripts/check-release.sh "$CONTENTS" "$TEAM_ID"
+  echo "▶ Checking the bundled command-line tools…"
+  if ! scripts/check-helpers.sh "$APP_PATH"; then
+    echo "✘ The app's Contents/Helpers lacks a working parola or parola-mcp. The Release build phase"
+    echo "  (scripts/build-helpers.sh) builds them; its output is in $DIST/archive.log."
+    exit 1
+  fi
 
-# Finder sets the window's layout, so the first run asks whether the terminal may control it.
-create-dmg --volname "Parola $VERSION" --window-size 540 400 --icon-size 96 \
-  --icon "Parola.app" 160 170 --hide-extension "Parola.app" --app-drop-link 380 170 \
-  ${HOW_TO_OPEN[@]+"${HOW_TO_OPEN[@]}"} "$DMG" "$CONTENTS"
-if [ "$PREVIEW" -eq 0 ]; then
-  codesign --force --timestamp --identifier app.parola.ParolaApp.dmg --sign "$IDENTITY" "$DMG"
+  HOW_TO_OPEN=()
+  if [ "$PREVIEW" -eq 1 ]; then
+    cp packaging/how-to-open.txt "$CONTENTS/How to Open.txt"
+    HOW_TO_OPEN=(--icon "How to Open.txt" 270 300)
+  fi
+
+  echo "▶ Checking the signatures, and that nothing private is inside…"
+  scripts/check-release.sh "$CONTENTS" "$TEAM_ID"
+
+  create-dmg --volname "Parola $VERSION" --window-size 540 400 --icon-size 96 \
+    --icon "Parola.app" 160 170 --hide-extension "Parola.app" --app-drop-link 380 170 \
+    ${HOW_TO_OPEN[@]+"${HOW_TO_OPEN[@]}"} "$DMG" "$CONTENTS"
+  if [ "$PREVIEW" -eq 0 ]; then
+    codesign --force --timestamp --identifier app.parola.ParolaApp.dmg --sign "$IDENTITY" "$DMG"
+  fi
+  ditto "$BUILD_FOLDER/SourcePackages/artifacts/sparkle/Sparkle/bin" "$SPARKLE_TOOLS"
+}
+
+if [ "$RESUME" -eq 1 ]; then
+  echo "▶ Going on with $DMG"
+else
+  build_dmg
+  if [ "$SHIP" -eq 1 ]; then echo "$(git rev-parse HEAD) $IDENTITY" > "$PROGRESS"; fi
 fi
 
 if [ "$SHIP" -eq 0 ]; then
@@ -198,25 +244,59 @@ fi
 
 echo
 echo "▶ Checking the Sparkle key…"
-export SPARKLE_BIN="$BUILD_FOLDER/SourcePackages/artifacts/sparkle/Sparkle/bin"
+export SPARKLE_BIN="$SPARKLE_TOOLS"
 ./scripts/sign-update.sh --check-key
+if [ -f appcast.xml ] && ! ./scripts/sign-update.sh --verify appcast.xml; then
+  echo "✘ appcast.xml changed since the last release signed it, and this one would sign the change too."
+  echo "  Compare it with the one on the last release. If the change is yours, sign it first:"
+  echo "  ./scripts/sign-update.sh appcast.xml"
+  exit 1
+fi
+
+notary() {
+  local command="$1"
+  shift
+  xcrun notarytool "$command" "$@" --keychain-profile "$NOTARY_PROFILE"
+}
 
 if [ "$PREVIEW" -eq 0 ]; then
-  echo "▶ Notarizing $DMG via $NOTARY_PROFILE (this can take a few minutes)…"
-  if ! xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait; then
-    echo "✘ Notarization failed. Inspect the submission log:"
-    echo "    xcrun notarytool history --keychain-profile $NOTARY_PROFILE"
-    exit 1
+  SUBMISSION=$(sed -n 2p "$PROGRESS")
+  if [ -z "$SUBMISSION" ]; then
+    echo "▶ Sending $DMG to Apple…"
+    SUBMISSION=$(notary submit "$DMG" --output-format json | plutil -extract id raw -o - - 2>/dev/null) || {
+      echo "✘ It didn't get there. The DMG is ready: go on with ./scripts/release.sh --resume"
+      exit 1
+    }
+    echo "$SUBMISSION" >> "$PROGRESS"
   fi
 
+  echo "▶ Waiting for Apple's check of $SUBMISSION (minutes as a rule; Control-C is safe, --resume goes on)…"
+  notary wait "$SUBMISSION" --timeout 1h || true
+  # wait and submit end well whatever Apple decided, so the decision is asked for.
+  STATUS=$(notary info "$SUBMISSION" --output-format json | plutil -extract status raw -o - - 2>/dev/null) || STATUS=""
+  case "$STATUS" in
+    Accepted) ;;
+    ""|"In Progress")
+      echo "✘ Apple hasn't answered yet, or can't be reached. Nothing is lost: go on later with ./scripts/release.sh --resume"
+      exit 1
+      ;;
+    *)
+      notary log "$SUBMISSION" || true
+      echo "✘ Apple said $STATUS; the log above names each file and why. Nothing was published."
+      echo "  After a fix, scripts/bump.sh makes the next version: a tag that is on GitHub stays as it is."
+      exit 1
+      ;;
+  esac
+
   echo "▶ Stapling notarization ticket…"
-  if ! xcrun stapler staple "$DMG"; then
-    echo "✘ stapler failed. The DMG is notarized but offline installs will see Gatekeeper warnings."
+  # The ticket can take a moment to appear after the answer.
+  if ! xcrun stapler staple "$DMG" && ! { sleep 60; xcrun stapler staple "$DMG"; }; then
+    echo "✘ stapler failed. Apple accepted the DMG: go on in a few minutes with ./scripts/release.sh --resume"
     exit 1
   fi
 
   if ! spctl --assess --type execute --verbose "$APP_PATH" 2>&1; then
-    echo "✘ Gatekeeper still rejects the app post-notarization. Aborting."
+    echo "✘ Gatekeeper still rejects the app after notarizing. Aborting."
     exit 1
   fi
 fi
@@ -268,7 +348,10 @@ $SUMMARY
 APPCAST
 )
 
-APPCAST_FILE="appcast.xml"
+# Written and signed in dist/, so a stop here leaves the feed as it was.
+APPCAST_FILE="$DIST/appcast.xml"
+rm -f "$APPCAST_FILE"
+[ ! -f appcast.xml ] || cp appcast.xml "$APPCAST_FILE"
 ITEM_MARKER="<!-- New items go directly below this line, newest first. -->"
 
 if [ ! -f "$APPCAST_FILE" ]; then
@@ -307,6 +390,11 @@ if ! grep -qF "<title>Version $VERSION</title>" "$APPCAST_FILE"; then
   exit 1
 fi
 
+# Installed copies refuse a feed without this signature, or one changed after it.
+./scripts/sign-update.sh "$APPCAST_FILE"
+mv "$APPCAST_FILE" appcast.xml
+APPCAST_FILE="appcast.xml"
+
 echo
 if [ "$PREVIEW" -eq 1 ]; then
   { cat packaging/how-to-open.txt; echo; cat "$NOTES"; } > "$NOTES.tmp" && mv "$NOTES.tmp" "$NOTES"
@@ -314,7 +402,8 @@ if [ "$PREVIEW" -eq 1 ]; then
 else
   echo "✓ $DMG is notarized and signed for Sparkle (build $BUILD)."
 fi
-echo "✓ Added the $VERSION item to $APPCAST_FILE. Nothing is published yet."
+echo "✓ Added the $VERSION item to $APPCAST_FILE and signed it. Nothing is published yet."
+echo "  Any later change to $APPCAST_FILE needs ./scripts/sign-update.sh $APPCAST_FILE again."
 echo
 echo "Next:"
 echo "  git add $APPCAST_FILE && git commit -m \"appcast: $VERSION\" && git push"
