@@ -7,6 +7,12 @@ The iPhone and iPad app carries the same version. `bump.sh` writes it into
 `ParolaiOS/project.yml` beside the Mac's, and the release workflow rejects a tag
 that any `project.yml` disagrees with.
 
+The App Store asks two things of these numbers: a version higher than the last one it approved, and a build
+number it hasn't seen for that version. `bump.sh` gives both. If an upload has to be repeated for the same version,
+archive a later commit with `CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD)` on the `xcodebuild` line and leave
+`project.yml` alone. The Mac's build number is then lower than the iPhone's, which nothing compares; the next release
+passes both.
+
 ## Where the numbers live
 
 | Number | Source | Looks like |
@@ -83,6 +89,8 @@ scripts/bump.sh 1.0.0
 5. Regenerates both Xcode projects with `xcodegen`.
 6. Runs `swift build`, `swift test`, and an `xcodebuild` build of the macOS app.
 7. Commits as `release vX.Y.Z` and creates the annotated tag `vX.Y.Z`.
+
+If a step fails, it puts the version and the changelog back, so the next run starts clean.
 
 It never pushes. `git push --follow-tags origin main` is yours to run.
 

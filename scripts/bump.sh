@@ -83,7 +83,8 @@ if [ "$DRY_RUN" -eq 0 ] && ! command -v xcodegen >/dev/null 2>&1; then
 fi
 
 if [ "$DRY_RUN" -eq 0 ]; then
-  if ! git diff --quiet || ! git diff --cached --quiet; then
+  # Builds rewrite Package.resolved, so its changes don't count.
+  if ! git diff --quiet HEAD -- . ':(exclude)ParolaCore/Package.resolved'; then
     echo "✘ Working tree is dirty. Commit or stash first."
     git status --short
     exit 1
@@ -234,6 +235,17 @@ if [ "$DERIVED" -eq 1 ] && [ "$ASSUME_YES" -eq 0 ]; then
   esac
 fi
 
+CHANGED=(ParolaCore/Sources/ParolaCore/Parola.swift "${PROJECTS[@]}" CHANGELOG.md)
+put_back() {
+  local status=$?
+  [ "$status" -ne 0 ] || return 0
+  git reset -q -- "${CHANGED[@]}"
+  git checkout -q -- "${CHANGED[@]}"
+  for yml in "${PROJECTS[@]}"; do (cd "$(dirname "$yml")" && xcodegen generate >/dev/null) || true; done
+  echo "✘ Stopped. The version is $CURRENT again, and nothing is committed or tagged."
+}
+trap put_back EXIT
+
 sed -i '' "s/public static let version = \"[^\"]*\"/public static let version = \"$NEW\"/" \
   ParolaCore/Sources/ParolaCore/Parola.swift
 
@@ -248,8 +260,6 @@ for yml in "${PROJECTS[@]}"; do
   NEW_IN_FILE=$(grep -E 'MARKETING_VERSION:' "$yml" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
   if [ "$NEW_IN_FILE" != "$NEW" ]; then
     echo "✘ sed did not update MARKETING_VERSION in $yml (it still shows $NEW_IN_FILE)."
-    echo "  Reverting changes."
-    git checkout -- ParolaCore/Sources/ParolaCore/Parola.swift "${PROJECTS[@]}"
     exit 1
   fi
 done
@@ -296,12 +306,9 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
   fi
 fi
 
-git add \
-  ParolaCore/Sources/ParolaCore/Parola.swift \
-  "${PROJECTS[@]}" \
-  CHANGELOG.md
-
+git add "${CHANGED[@]}"
 git commit -m "release v$NEW"
+trap - EXIT
 git tag -a "v$NEW" -m "Parola $NEW"
 
 cat <<EOF
