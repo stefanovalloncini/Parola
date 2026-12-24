@@ -86,6 +86,7 @@ struct LiveCaptionsSheet: View {
         }
         .presentationDetents([.medium, .large])
         .cellularDownloadPrompt(model.downloadGate)
+        .keepsScreenAwake(state.isActive)
         .task {
             model.liveCaptionsTeardown = { await endForTake() }
             observeInput()
@@ -101,7 +102,7 @@ struct LiveCaptionsSheet: View {
             if phase == .background {
                 stop()
             } else if phase == .active, session == nil, state.error == nil {
-                Task { await start() }
+                Task { await startAgain() }
             }
         }
     }
@@ -149,6 +150,14 @@ struct LiveCaptionsSheet: View {
         guard state.isActive else { return }
         stop()
         Task { await start() }
+    }
+
+    /// Listens again with the lines shown so far.
+    private func startAgain() async {
+        var earlier = state
+        earlier.keepPartialAsLine()
+        await start()
+        if session != nil { state.continuing(after: earlier) }
     }
 
     private func start() async {
@@ -249,13 +258,9 @@ struct LiveCaptionsSheet: View {
         inputRestart?.cancel()
         inputRestart = Task {
             guard (try? await Task.sleep(for: .milliseconds(500))) != nil, let ending = detach() else { return }
-            var earlier = state
-            earlier.keepPartialAsLine()
             await finish(ending, releasingAudio: false, discarding: true)
-            await start()
-            if session != nil {
-                state.continuing(after: earlier)
-            } else if Task.isCancelled, !model.coordinator.hasTake {
+            await startAgain()
+            if session == nil, Task.isCancelled, !model.coordinator.hasTake {
                 // Closed while the microphone was away: nobody else lets go of the audio session.
                 RecordingAudioSession().deactivate(keepingPlayback: model.playback.isOutputActive)
             }
