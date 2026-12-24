@@ -140,6 +140,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - Transcript ▸ Detect Speakers… finds out who is talking in a transcript without speakers. It says Again only after that.
 - At the usual window size a transcript's Share button is in the toolbar. Format and Ask AI are under … beside it.
 - Right-click a wrong word and choose Edit Segment to correct its line.
+- The empty Library says what Microphone and System Audio are for, and Dictations names the key to hold.
 
 ### Fixed
 

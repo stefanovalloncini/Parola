@@ -85098,6 +85098,93 @@
         }
       }
     },
+    "For lectures and voice notes: what is said in the room.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Vorlesungen und Sprachnotizen: was im Raum gesagt wird."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para clases y notas de voz: lo que se dice en la sala."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour les cours et les notes vocales : ce qui se dit dans la pièce."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per lezioni e note vocali: quello che si dice nella stanza."
+          }
+        }
+      }
+    },
+    "For calls: what your Mac plays, and your voice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Anrufe: was der Mac abspielt, und deine Stimme."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para llamadas: lo que suena en el Mac y tu voz."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour les appels : ce que lit votre Mac, et votre voix."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per le chiamate: quello che suona il Mac, e la tua voce."
+          }
+        }
+      }
+    },
+    "For calls and videos: what your Mac plays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Anrufe und Videos: was der Mac abspielt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para llamadas y vídeos: lo que suena en el Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour les appels et les vidéos : ce que lit votre Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per chiamate e video: quello che suona il Mac."
+          }
+        }
+      }
+    },
     "parola-mcp isn't bundled in this build.": {
       "extractionState": "manual",
       "localizations": {
@@ -96515,6 +96602,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le dettature fatte in qualsiasi app di questo Mac compaiono qui."
+          }
+        }
+      }
+    },
+    "Hold %@ in any app and speak. Let go, and the text goes in where you're typing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte in einer beliebigen App %@ gedrückt und sprich. Beim Loslassen wird der Text dort eingefügt, wo du schreibst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén pulsado %@ en cualquier app y habla. Al soltarlo, el texto entra donde estás escribiendo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenez %@ dans n'importe quelle app et parlez. Au relâchement, le texte s'insère là où vous écrivez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuto %@ in qualsiasi app e parla. Quando lo lasci, il testo entra dove stai scrivendo."
+          }
+        }
+      }
+    },
+    "Press %@ in any app and speak. Press it again, and the text goes in where you're typing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drücke in einer beliebigen App %@ und sprich. Drücke noch einmal, und der Text wird dort eingefügt, wo du schreibst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa %@ en cualquier app y habla. Púlsalo otra vez y el texto entra donde estás escribiendo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyez sur %@ dans n'importe quelle app et parlez. Appuyez de nouveau, et le texte s'insère là où vous écrivez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premi %@ in qualsiasi app e parla. Premilo di nuovo e il testo entra dove stai scrivendo."
           }
         }
       }

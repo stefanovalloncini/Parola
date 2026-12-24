@@ -47,8 +47,8 @@ enum IntakeSummary {
     }
 
     /// What the header's capsule says: the summary, with the engine's name kept short.
-    static func chipParts(for model: AppModel) -> [String] {
-        var parts = parts(for: model)
+    static func chipParts(for model: AppModel, spellsOutAuto: Bool = false) -> [String] {
+        var parts = parts(for: model, spellsOutAuto: spellsOutAuto)
         if !parts.isEmpty { parts[0] = compactModelLabel(parts[0]) }
         return parts
     }
@@ -121,12 +121,12 @@ extension IntakeSettingsButton {
             HStack(spacing: DS.Spacing.tight) {
                 Image(systemName: "waveform")
                     .accessibilityHidden(true)
-                Text(verbatim: (model.map(IntakeSummary.chipParts(for:)) ?? parts).joined(separator: " · "))
+                Text(verbatim: (model.map { IntakeSummary.chipParts(for: $0) } ?? parts).joined(separator: " · "))
                     .lineLimit(1)
             }
         case .quiet:
             HStack(spacing: 3) {
-                Text(verbatim: (model.map(IntakeSummary.chipParts(for:)) ?? parts).joined(separator: " · "))
+                Text(verbatim: (model.map { IntakeSummary.chipParts(for: $0, spellsOutAuto: true) } ?? parts).joined(separator: " · "))
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .accessibilityHidden(true)

@@ -5,6 +5,8 @@ struct EmptyStateView<Actions: View>: View {
     let systemImage: String
     let title: LocalizedStringKey?
     var message: LocalizedStringKey?
+    /// A quieter second line, for what matters after the message.
+    var note: LocalizedStringKey?
     @ViewBuilder let actions: Actions
     private let hasActions: Bool
 
@@ -12,11 +14,13 @@ struct EmptyStateView<Actions: View>: View {
         systemImage: String,
         title: LocalizedStringKey?,
         message: LocalizedStringKey? = nil,
+        note: LocalizedStringKey? = nil,
         @ViewBuilder actions: () -> Actions
     ) {
         self.systemImage = systemImage
         self.title = title
         self.message = message
+        self.note = note
         self.actions = actions()
         self.hasActions = Actions.self != EmptyView.self
     }
@@ -38,6 +42,12 @@ struct EmptyStateView<Actions: View>: View {
                 if let message {
                     Text(message)
                         .foregroundStyle(DS.Color.secondaryText)
+                }
+                if let note {
+                    Text(note)
+                        .font(DS.Font.secondary)
+                        .foregroundStyle(DS.Color.secondaryText)
+                        .padding(.top, DS.Spacing.tight)
                 }
             } actions: {
                 if hasActions {

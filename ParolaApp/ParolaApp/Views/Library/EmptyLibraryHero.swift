@@ -19,6 +19,15 @@ struct EmptyLibraryHero: View {
         source == .microphone ? "⌘N" : "⌥⌘N"
     }
 
+    /// What the chosen source hears, for someone who has never met the words System Audio.
+    static func whatItRecords(_ source: AppModel.RecordSource, withMicrophone: Bool) -> LocalizedStringKey {
+        switch source {
+        case .microphone: "For lectures and voice notes: what is said in the room."
+        case .systemAudio where withMicrophone: "For calls: what your Mac plays, and your voice."
+        case .systemAudio: "For calls and videos: what your Mac plays."
+        }
+    }
+
     static func dropPrompt(offersRecording: Bool, bundle: Bundle = .main) -> String {
         offersRecording
             ? String(localized: "or drop audio and video anywhere", bundle: bundle)
@@ -36,6 +45,11 @@ struct EmptyLibraryHero: View {
                     sourcePicker
                         .padding(.top, 18)
                 }
+                Text(Self.whatItRecords(source, withMicrophone: model.settings.meetingRecordsMicrophone))
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .padding(.top, 10)
+                    .axLeaf("SourceNote")
             }
             IntakeSettingsButton(style: .quiet, leaf: "Settings")
                 .padding(.top, source == nil ? 0 : 10)

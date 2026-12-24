@@ -320,12 +320,23 @@ struct DictationHistoryPage: View {
         }
     }
 
+    /// The key as it is set, once dictation is on and there is one to press.
+    private var howToDictate: LocalizedStringKey {
+        let settings = model.settings
+        guard settings.dictationEnabled else { return "Speak, and Parola types it in the app you're using." }
+        let key = HotkeyDisplay.description(keyCode: settings.dictationKeyCode, modifiers: settings.dictationModifierFlags)
+        return settings.dictationMode == .toggle
+            ? "Press \(key) in any app and speak. Press it again, and the text goes in where you're typing."
+            : "Hold \(key) in any app and speak. Let go, and the text goes in where you're typing."
+    }
+
     private var emptyState: some View {
         let actions = LibraryListContent.emptyActions(for: .dictation, features: model.features)
         return EmptyStateView(
             systemImage: "keyboard",
             title: "No Dictations Yet",
-            message: model.settings.dictationHistoryRetention == .forever
+            message: howToDictate,
+            note: model.settings.dictationHistoryRetention == .forever
                 ? "Dictations you make anywhere on this Mac appear here."
                 : "Dictations you make anywhere on this Mac appear here for \(model.settings.dictationHistoryRetention.span ?? "")."
         ) {
