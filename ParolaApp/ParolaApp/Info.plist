@@ -171,8 +171,12 @@
 	<string>https://github.com/stefanovalloncini/Parola/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>p/i0mWAGVCjGm+oJTSWjZXE1Rep8qTsJHEd1k30OlBU=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

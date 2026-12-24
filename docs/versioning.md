@@ -127,4 +127,7 @@ adds each release to it. Two fields matter and they are not interchangeable:
 Putting the marketing version in `sparkle:version` makes every installed copy look
 newer than the feed, and the update is silently never offered.
 
+The feed is signed, and the app refuses it unsigned or changed. After an edit by hand, run
+`scripts/sign-update.sh appcast.xml`.
+
 See [RELEASING.md](../RELEASING.md) for the rest of the release ritual.

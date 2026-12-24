@@ -2,6 +2,7 @@
 # Fails if something in a release may not leave this Mac or would be refused by Apple's notary service.
 # Usage: scripts/check-release.sh <folder with Parola.app> [team ID]
 # Every program: hardened runtime, secure timestamp, no get-task-allow, signed by the team (or by one certificate, without a team).
+# The app: accepts only a signed update feed.
 # Every file: no home folder path, no e-mail address of this Mac's owner, no mark of where it was downloaded.
 set -uo pipefail
 
@@ -14,6 +15,11 @@ fail() { echo "✘ $1" >&2; status=1; }
 authority() { codesign -dvv "$1" 2>&1 | sed -n 's/^Authority=//p' | head -1; }
 signer="$(authority "$app")"
 [ -n "$signer" ] || fail "Parola.app is not signed with a certificate"
+
+# Without the second key Sparkle doesn't start, and nobody who has this version ever gets another.
+for key in SURequireSignedFeed SUVerifyUpdateBeforeExtraction; do
+  [ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist" 2>/dev/null)" = true ] || fail "Parola.app: $key is not on"
+done
 
 programs=0
 while IFS= read -r -d '' file; do

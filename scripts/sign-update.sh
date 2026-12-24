@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Signs a Sparkle update with the developer's EdDSA private key.
+# Signs a Sparkle update with the developer's EdDSA private key. In the update feed, an .xml file, the signature goes into the file.
 # The tool comes with the Sparkle package Xcode downloads; SPARKLE_BIN names another copy of its bin folder.
 # --check-key only checks that the private key in the keychain belongs to SUPublicEDKey in project.yml.
+# --verify <feed> checks that nobody changed the feed since it was signed.
 
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
-  echo "Usage: $0 <path-to-dmg-or-zip> | --check-key"
+  echo "Usage: $0 <path-to-dmg-or-zip-or-feed> | --check-key | --verify <feed>"
   exit 1
 fi
 
@@ -58,5 +59,12 @@ if [ "$ASSET" = --check-key ]; then
   exit 0
 fi
 
+if [ "$ASSET" = --verify ]; then
+  "$SIGN_UPDATE" --verify "${2:?usage: $0 --verify <feed>}"
+  echo "✓ $2 is as it was signed."
+  exit 0
+fi
+
 echo "▶ Signing $ASSET with $SIGN_UPDATE"
 "$SIGN_UPDATE" "$ASSET"
+if [[ "$ASSET" == *.xml ]]; then "$SIGN_UPDATE" --verify "$ASSET"; fi
