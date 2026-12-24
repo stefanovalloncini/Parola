@@ -20,7 +20,7 @@ If a transcription is long, keep an eye on the battery: when it's low, iOS may s
 
 ## Read and ask
 
-Tap a time to play from there. Hold a line to copy it, star it, or name its speaker. The sparkles menu has **Summarize** and the other prompts, and beside it is Chat. Both use Apple Intelligence on the device, so they need an iPhone or iPad that has it.
+Tap a time to play from there. Hold a line to copy it, star it, or name its speaker. The sparkles menu has **Summarize** and the other prompts, and beside it is Chat. Both use Apple Intelligence on the device. On an iPhone or iPad without it, such as an iPhone 12, neither is there. You can still read a summary or a chat that came with a transcript from the Mac.
 
 ## What it doesn't do
 
@@ -31,4 +31,8 @@ Tap a time to play from there. Hold a line to copy it, star it, or name its spea
 - **There are no folders.** Labels do that job.
 - **It can't dictate into other apps.**
 
-It has fewer [speech models](speech-models.md) to choose from than the Mac. Do the first download on Wi-Fi.
+## Models and storage
+
+It has fewer [speech models](speech-models.md) to choose from than the Mac, and it offers only those your iPhone or iPad has the memory for. With 6 GB of memory, as in an iPhone 12 Pro, Whisper Small is the one to take. Do the first download on Wi-Fi.
+
+Your recordings are on the device and in its backups, nowhere else. If you delete the app, you delete them too.
