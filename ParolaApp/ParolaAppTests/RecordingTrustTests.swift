@@ -1080,6 +1080,26 @@ extension TranscriberMockSuites {
             #expect(!AppModel.isImportableTake(micTake, modified: cutoff.addingTimeInterval(-60), takesSince: cutoff))
         }
 
+        @Test("takes from around a wrong clock come back: one dated next year, and one made after the first sweep was")
+        func sweepBringsBackTakesOfAWrongClock() async throws {
+            let library = makeTempLibraryURL("sweep-clock")
+            let inflight = library.appendingPathComponent("inflight", isDirectory: true)
+            let recovery = library.appendingPathComponent("recovery", isDirectory: true)
+            for folder in [inflight, recovery] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+            let nextYear = Date().addingTimeInterval(365 * 86_400)
+            try ISO8601DateFormatter().string(from: nextYear)
+                .write(to: recovery.appendingPathComponent("take-import-cutoff"), atomically: true, encoding: .utf8)
+            let ahead = try makeTakeWAV("ahead", seconds: 1, in: inflight, prefix: "parola-recording")
+            let mic = try makeTakeWAV("mic", seconds: 1.2, in: inflight, prefix: "parola-mic")
+            try FileManager.default.setAttributes([.modificationDate: nextYear], ofItemAtPath: ahead.path)
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-3 * 86_400)], ofItemAtPath: mic.path)
+
+            let model = makeModel(libraryURL: library)
+            await model.inflightSweep?.value
+
+            #expect(await model.library.list().count == 2)
+        }
+
         @Test("the sweep brings back a take that never reached the library and drops copies of saved ones")
         func sweepImportsOrphanedTakes() async throws {
             let library = makeTempLibraryURL("sweep-import")

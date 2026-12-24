@@ -590,7 +590,8 @@ extension AppModel {
             let url = URL(fileURLWithPath: path)
             guard isInflightFile(url),
                   let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return false }
-            return modified > now.addingTimeInterval(-2 * 60)
+            // A date still to come was set by a clock that was wrong, not by a write going on now.
+            return abs(now.timeIntervalSince(modified)) < 2 * 60
         }
     }
 
@@ -1193,7 +1194,8 @@ extension AppModel {
         let format = ISO8601DateFormatter()
         if let text = try? String(contentsOf: marker, encoding: .utf8),
            let date = format.date(from: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            return date
+            // Set while the clock ran ahead, it would turn every microphone take until that day into scratch.
+            return date > Date() ? .distantPast : date
         }
         let now = Date()
         try? FileManager.default.createDirectory(at: recoveryDirectoryURL, withIntermediateDirectories: true)
@@ -1223,9 +1225,10 @@ extension AppModel {
             .filter { file in
                 guard !keeping.contains(file.url.resolvingSymlinksInPath().path) else { return false }
                 guard !RecordingScratch.takeNames(pairedWith: file.url).contains(where: names.contains) else { return false }
-                let quiet: TimeInterval = isImportableTake(file.url, modified: file.modified, takesSince: cutoff) || isMeetingScratch(file.url)
-                    ? 10 * 60 : 48 * 3600
-                return file.modified < now.addingTimeInterval(-quiet)
+                let isTake = isImportableTake(file.url, modified: file.modified, takesSince: cutoff)
+                let quiet: TimeInterval = isTake || isMeetingScratch(file.url) ? 10 * 60 : 48 * 3600
+                // A take dated ahead was recorded while the clock was wrong; waiting for that day would hide it until then.
+                return file.modified < now.addingTimeInterval(-quiet) || (isTake && file.modified > now.addingTimeInterval(quiet))
             }
             .map(\.url)
     }
