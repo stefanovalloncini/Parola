@@ -6,6 +6,7 @@ struct RunningText: View {
     let phase: TranscriptionCoordinator.Phase
     let progress: FileRunProgress
     let stop: () -> Void
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.large) {
@@ -18,6 +19,11 @@ struct RunningText: View {
                 Text("You can leave this page while it is written.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if let note = model.backgroundRuns.foregroundOnlyNote {
+                    Text(verbatim: note)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 Button("Stop", action: stop)
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)

@@ -228,8 +228,19 @@ struct TranscriptDetailView: View {
             if let running = model.runningPrompt, running.entryID == entryID {
                 WorkCapsule(stop: { model.stopPrompt() }) { Text("Working on “\(running.name)”…") }
             } else if model.coordinator.transcribingEntryID == loaded.entry.id, !Self.isUntranscribed(loaded.document) {
-                WorkCapsule(stop: { model.coordinator.cancelFileTranscription() }) {
-                    RunWords(phase: model.coordinator.phase, progress: model.coordinator.progress)
+                VStack(spacing: DS.Spacing.small) {
+                    WorkCapsule(stop: { model.coordinator.cancelFileTranscription() }) {
+                        RunWords(phase: model.coordinator.phase, progress: model.coordinator.progress)
+                    }
+                    if let note = model.backgroundRuns.foregroundOnlyNote {
+                        Text(verbatim: note)
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, DS.Spacing.medium)
+                            .padding(.vertical, DS.Spacing.small)
+                            .glassEffect(.regular, in: .rect(cornerRadius: DS.Radius.card))
+                            .padding(.horizontal, DS.Layout.screenMargin)
+                    }
                 }
             }
         }
@@ -376,7 +387,6 @@ struct TranscriptDetailView: View {
                 Button { showingSpeakers = true } label: { Label("Speakers…", systemImage: "person.2") }
             }
             if loaded.document.audioURL != nil, !Self.isUntranscribed(loaded.document) {
-                Divider()
                 Button { confirmingTranscribeAgain = true } label: { Label("Transcribe Again", systemImage: "waveform") }
                     .disabled(model.coordinator.isOccupied)
             }
