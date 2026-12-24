@@ -14,7 +14,6 @@ import CoreAudio
 public actor MicAudioSource: LiveAudioSource {
     private static let tapChunksPerMinuteAt48kHz = 700
     private static let maxBufferedTapChunks = 3 * tapChunksPerMinuteAt48kHz
-    private static let longestFilledGap: Duration = .seconds(30)
     private var engine: (any MicInputEngine)?
     private let hardware: MicHardware
     /// The input the capture opens: the one it started on, until a switch moves it for the rest of the take.
@@ -60,7 +59,10 @@ public actor MicAudioSource: LiveAudioSource {
     private var inputName: String?
     private var endHandler: (@Sendable () -> Void)?
     private var inputHandler: (@Sendable (MicInputChange) -> Void)?
-    private var lastWrittenEnd: ContinuousClock.Instant?
+    private var lastWrittenEnd: ContinuousClock.Instant? {
+        didSet { asleepAtLastEnd = hardware.asleep() }
+    }
+    private var asleepAtLastEnd: Duration = .zero
     /// The engine the last written buffer came from; the first buffer of another one is where a restart's gap is filled.
     private var writtenEngine: Int?
     private var engineCount = 0
@@ -69,8 +71,6 @@ public actor MicAudioSource: LiveAudioSource {
     /// When the last written buffer's last sample was captured, or when it arrived if it carries no capture time, for the mute
     /// of what its converter still held.
     private var lastCapturedEnd: ContinuousClock.Instant?
-    /// A switch fills its gap however long it was, as one that brought an ended capture back can be minutes.
-    private var fillsLongGap = false
     /// Take time between the last written buffer and a pause, which the pause would otherwise cut out of the take.
     private var carriedGap: Duration?
     /// The next buffer is the first since a resume. A tap's buffers don't end where a pause does, so it is lined up with the take's clock.
@@ -137,7 +137,7 @@ public actor MicAudioSource: LiveAudioSource {
         session?.writer.setPaused(paused)
         guard !paused else {
             // A pause is a cut in the take, not a gap to fill; what the take ran past the last written buffer before it stays.
-            if let last = lastWrittenEnd { carriedGap = (carriedGap ?? .zero) + last.duration(to: hardware.now()) }
+            if let last = lastWrittenEnd { carriedGap = (carriedGap ?? .zero) + takeTime(from: last, to: hardware.now()) }
             lastWrittenEnd = nil
             quietTicks = 0
             waitingTicks = 0
@@ -222,7 +222,6 @@ public actor MicAudioSource: LiveAudioSource {
         writtenEngine = nil
         converters = [:]
         lastCapturedEnd = nil
-        fillsLongGap = false
         carriedGap = nil
         linesUpNextBuffer = false
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
@@ -295,7 +294,6 @@ public actor MicAudioSource: LiveAudioSource {
         restarting = true
         defer { restarting = false }
         ended = false
-        fillsLongGap = true
         if await bringUp(deviceUID, exact: true, attempts: watch.attempts, watch: watch) {
             preferredDeviceUID = deviceUID
             settleAfterSwitch(revived: wasEnded)
@@ -800,11 +798,10 @@ public actor MicAudioSource: LiveAudioSource {
         if box.engine != writtenEngine {
             if let previous = writtenEngine { flushConverter(of: previous, into: current) }
             converters = converters.filter { $0.key >= box.engine }
-            if let last = lastWrittenEnd { writeSilence(lasting: last.duration(to: box.arrivedAt) - length, into: current) }
-            fillsLongGap = false
+            if let last = lastWrittenEnd { writeSilence(lasting: takeTime(from: last, to: box.arrivedAt) - length, into: current) }
             writtenEngine = box.engine
         } else if linesUpNextBuffer, let last = lastWrittenEnd {
-            let missed = last.duration(to: box.arrivedAt) - length
+            let missed = takeTime(from: last, to: box.arrivedAt) - length
             guard missed > .zero - length else { return }
             if missed > .zero {
                 current.writer.writeSilence(missed, format: current.outputFormat)
@@ -858,9 +855,14 @@ public actor MicAudioSource: LiveAudioSource {
 
     /// The stretch a restart lost is written as silence, so what follows stays where it was said on the take's clock and against a meeting's other side.
     private func writeSilence(lasting gap: Duration, into current: Session) {
-        guard gap > .milliseconds(50), fillsLongGap || gap < Self.longestFilledGap else { return }
+        guard gap > .milliseconds(50) else { return }
         ParolaLog.notice(.audioCapture, "filled the microphone's restart gap with silence", [.elapsed: .duration(gap)])
         current.writer.writeSilence(gap, format: current.outputFormat)
+    }
+
+    /// What a take counts between two moments: the Mac's sleep is no part of it.
+    private func takeTime(from last: ContinuousClock.Instant, to moment: ContinuousClock.Instant) -> Duration {
+        last.duration(to: moment) - (hardware.asleep() - asleepAtLastEnd)
     }
 
     public func prepare() async throws -> URL {

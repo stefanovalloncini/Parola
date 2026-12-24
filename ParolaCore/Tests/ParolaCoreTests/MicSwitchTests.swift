@@ -369,6 +369,34 @@ struct MicSwitchTests {
         #expect(abs(written - frames(take)) <= 160, "\(take) s of take: \(written) frames")
     }
 
+    @Test("an input that is out for over a minute and comes back by itself leaves the file as long as the take, less the Mac's sleep",
+          .timeLimit(.minutes(1)), arguments: [0, 600])
+    func longOutageIsFilled(slept: Int) async throws {
+        let clock = TestClock()
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.useManualTime()
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = watchedMic(file: file, on: hardware, clock: clock)
+        try await mic.start()
+        let first = try #require(hardware.latest)
+        await deliverWrittenSecond(from: first, on: hardware, to: mic)
+        await look(clock)
+
+        hardware.sleep(.seconds(slept))
+        hardware.advance(.seconds(68))
+        first.move(to: MicInputSignature(deviceID: 77, sampleRate: 48_000, channels: 1))
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: first.changeObject)
+        await drive(clock, "the restart to open its engine") { hardware.engines.count == 2 }
+        let back = try #require(hardware.latest)
+        await pollUntil("the capture to own the new input") { await mic.owns(back) }
+        deliverSecond(from: back, on: hardware)
+        _ = try await mic.prepare()
+
+        let written = Int(try AVAudioFile(forReading: file).length)
+        #expect(abs(written - frames(70)) <= 800, "1 s, the 68 s it was out, 1 s: \(written) frames")
+    }
+
     @Test("a capture that ended during a pause and is brought back later fills from the resume", .timeLimit(.minutes(1)))
     func endedDuringAPauseFillsFromTheResume() async throws {
         let clock = TestClock()

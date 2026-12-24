@@ -169,6 +169,7 @@ The changes you are most likely to notice:
 - The recording page's buttons light up under the pointer. Pause, Mute, Mark and Notes share one bar, with Stop beside it and Discard as a small trash button.
 - Join & Record, on an upcoming meeting with a call link, opens the call and starts recording once the call starts, with the event's title and guests. Record stays there for a call Parola can't see.
 - Copy Notice for Participants, in the Recording menu and the menu bar item during a call, copies a line for the call's chat that says you are recording.
+- A microphone that drops out of a recording for more than half a minute and comes back by itself no longer puts your words too early. The time it was away is kept as silence, so in a meeting your side stays in step with the other one.
 
 ### Transcription
 - Transcribe Link takes several links at once, one per line or separated by spaces, and so do a paste and a drop in the main window. They go into the Queue in order, each under its page's title, and one that fails doesn't stop the others. A full disk, a missing yt-dlp or a site's bot check holds the Queue until you resume it. The sheet says how many links it found, what isn't one, and how many you already have. A drop skips the ones you already have, unless Settings ▸ General says to transcribe them again.
