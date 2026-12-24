@@ -278,6 +278,17 @@ struct CardMetadataServiceTests {
         #expect(calls.all == ["structured"])
     }
 
+    @Test("a title is asked for in the recording's language by name, unless the words and the transcript disagree")
+    func languageIsNamed() {
+        let words = "Una nota prima che mi dimentichi: il video si apre sulla scrivania vuota."
+
+        #expect(CardMetadataService.writtenLanguage(of: words, heard: "it") == "it")
+        #expect(CardMetadataService.writtenLanguage(of: words, heard: "it-IT") == "it")
+        #expect(CardMetadataService.writtenLanguage(of: words, heard: "en") == nil)
+        #expect(CardMetadataService.textInstructions(.init(), language: "it").contains("in Italian"))
+        #expect(CardMetadataService.jsonInstructions(.init(), language: "it").contains("in Italian"))
+    }
+
     @Test("asking again for fresh wording samples the JSON fallback as freely as the structured card")
     func freshWordingOptions() {
         guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
