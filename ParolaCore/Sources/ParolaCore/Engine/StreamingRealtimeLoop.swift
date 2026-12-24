@@ -140,6 +140,9 @@ actor StreamingRealtimeLoop {
         }
     }
 
+    /// What a load throws when the person wants no model: the run ends as one that gave up waiting for it.
+    struct ModelDeclined: Error {}
+
     enum Outcome: Sendable {
         case stopped
         case cancelled
@@ -147,7 +150,7 @@ actor StreamingRealtimeLoop {
         case failed(any Error)
         /// Capture was up when the model failed to load, so nothing was decoded.
         case modelFailed(any Error)
-        /// A stop gave up waiting for the model, so the take has its audio and no transcript.
+        /// A stop gave up waiting for the model, or the person wanted none, so the take has its audio and no transcript.
         case stoppedWithoutModel
     }
 
@@ -310,7 +313,7 @@ actor StreamingRealtimeLoop {
                 isRunning = false
                 stopCapture()
                 if Task.isCancelled { return .cancelled }
-                return gaveUpOnModel ? .stoppedWithoutModel : .modelFailed(error)
+                return gaveUpOnModel || error is ModelDeclined ? .stoppedWithoutModel : .modelFailed(error)
             }
         }
         decoderReadySignal.yield()

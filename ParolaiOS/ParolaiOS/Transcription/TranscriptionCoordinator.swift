@@ -37,8 +37,10 @@ final class TranscriptionCoordinator {
     private(set) var takeMarkers: [TimeInterval] = []
     private(set) var notes: NotesDraft
     private(set) var captureIsUp = false
-    /// The take's model could not be downloaded, so it records on without words.
+    /// The take's model could not be downloaded, or the person put the download off, so it records on without words.
     private(set) var modelIsMissing = false
+    private(set) var downloadIsPutOff = false
+    @ObservationIgnored private var downloadQuestion: Task<Bool, Never>?
     private(set) var savedTakes = 0
     private(set) var interruptionNote: String?
     private(set) var transcribingEntryID: LibraryEntry.ID?
@@ -691,6 +693,7 @@ final class TranscriptionCoordinator {
         takeFileFailure = nil
         captureIsUp = false
         modelIsMissing = false
+        downloadIsPutOff = false
         sessionStarted = false
         liveSegments = []
         liveLineTidier = makeLiveLineTidier()
@@ -721,11 +724,15 @@ final class TranscriptionCoordinator {
         let writeFailed: @Sendable (String) -> Void = { [weak self] reason in
             Task { @MainActor in self?.takeFileFailed(reason, generation: generation) }
         }
+        let mayFetch: @Sendable () async -> Bool = { [weak self] in
+            await self?.mayFetchModel(model, generation: generation) ?? false
+        }
         streamingTask = Task {
             await session.whenDownloadFails(downloadFailed)
             await endLiveCaptions?()
             guard takeIsStillStarting(generation) else { return }
             await session.whenWriteFails(writeFailed)
+            await session.askBeforeModel(mayFetch)
             guard await requestMicrophonePermission() else {
                 streamingSession = nil
                 stopObservingAudioSession()
@@ -735,15 +742,6 @@ final class TranscriptionCoordinator {
             }
             guard takeIsStillStarting(generation) else { return }
             do {
-                if let downloadGate {
-                    let allowed = await downloadGate.allowsDownload(of: model)
-                    guard takeIsStillStarting(generation) else { return }
-                    if !allowed {
-                        cancelRecording()
-                        phase = .idle
-                        return
-                    }
-                }
                 try audioSession.activate()
                 Task {
                     await session.levelMeter.waitForAudio(seconds: 0, noAudioLimit: .seconds(5))
@@ -819,10 +817,23 @@ final class TranscriptionCoordinator {
         return false
     }
 
-    private func recordOnWithoutModel(_ generation: Int) {
+    private func recordOnWithoutModel(_ generation: Int, downloadIsPutOff isPutOff: Bool = false) {
         guard takeIsLive(generation) else { return }
         modelIsMissing = true
+        downloadIsPutOff = isPutOff
         phase = .recording
+    }
+
+    /// Asked while the take records, so nothing said meanwhile is lost. A stop takes the question back, and the take has no words.
+    private func mayFetchModel(_ model: String, generation: Int) async -> Bool {
+        guard let downloadGate, await downloadGate.asksFirst(for: model) else { return true }
+        guard takeIsLive(generation) else { return false }
+        let question = Task { await downloadGate.allowsDownload(of: model) }
+        downloadQuestion = question
+        let answer = await withTaskCancellationHandler { await question.value } onCancel: { question.cancel() }
+        let mayFetch = answer && !question.isCancelled
+        if !mayFetch { recordOnWithoutModel(generation, downloadIsPutOff: true) }
+        return mayFetch
     }
 
     private func publishActivity(elapsed: Double? = nil) {
@@ -1067,6 +1078,7 @@ final class TranscriptionCoordinator {
     func stopRecording() {
         guard let session = streamingSession else { return }
         savingTime[recordingGeneration] = BackgroundTime(named: "Save the recording")
+        downloadQuestion?.cancel()
         checkpointTask?.cancel()
         checkpointTask = nil
         if !liveSegments.isEmpty || !takeMarkers.isEmpty { takeCheckpoint?.save(segments: liveSegments, markers: takeMarkers) }
@@ -1089,6 +1101,7 @@ final class TranscriptionCoordinator {
     func cancelRecording() {
         endTake(recordingGeneration, outcome: .discarded)
         cancelledGeneration = recordingGeneration
+        downloadQuestion?.cancel()
         checkpointTask?.cancel()
         checkpointTask = nil
         resetPause()

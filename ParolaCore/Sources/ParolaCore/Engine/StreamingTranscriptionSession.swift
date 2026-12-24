@@ -81,6 +81,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
     private var inputHandler: (@Sendable (MicInputChange) -> Void)?
     private var writeFailedHandler: (@Sendable (String) -> Void)?
     private var downloadFailedHandler: (@Sendable () -> Void)?
+    private var mayFetchModel: (@Sendable () async -> Bool)?
     /// Finished by a stop, which a take holding on past a failed download waits for.
     private var stopHeard: AsyncStream<Void>.Continuation?
     nonisolated let persistAudio: Bool
@@ -221,6 +222,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
         let fetch = fetchModel
         let holdsOnFailedDownload = persistAudio ? stopped : nil
         let downloadFailed = downloadFailedHandler
+        let mayFetchModel = mayFetchModel
 
         let capture = captureFor(source)
         deniedText = capture.deniedText
@@ -253,6 +255,11 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
                     interruptStart: capture.interruptStart,
                     whenCaptureEnds: Self.endRegistration(of: capture),
                     model: .loading { [weak self] in
+                        if let stopped = holdsOnFailedDownload, let mayFetchModel, await !mayFetchModel() {
+                            for await _ in stopped {}
+                            try Task.checkCancellation()
+                            throw StreamingRealtimeLoop.ModelDeclined()
+                        }
                         try await Self.fetch(
                             modelName, with: fetch, progress: downloadProgress, holdingUntil: holdsOnFailedDownload,
                             whenHolding: downloadFailed
@@ -677,6 +684,10 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     public func whenDownloadFails(_ handler: @escaping @Sendable () -> Void) async {
         downloadFailedHandler = handler
+    }
+
+    public func askBeforeModel(_ mayFetch: @escaping @Sendable () async -> Bool) async {
+        mayFetchModel = mayFetch
     }
 
     /// Only a microphone take restarts: Mac audio carries on over a sleep and one that ended by itself is told as it is today.

@@ -175,6 +175,35 @@
         }
       }
     },
+    "Recording without words, because the model isn’t downloaded. You can transcribe it later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufnahme ohne Text, weil das Modell nicht heruntergeladen ist. Du kannst sie später transkribieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación sin texto, porque el modelo no está descargado. Podrás transcribirla más tarde."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement sans texte, car le modèle n'est pas téléchargé. Vous pourrez le transcrire plus tard."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazione senza testo, perché il modello non è scaricato. Potrai trascriverla più tardi."
+          }
+        }
+      }
+    },
     "The recording ended while it was paused. What was recorded is in your library.": {
       "extractionState": "manual",
       "localizations": {

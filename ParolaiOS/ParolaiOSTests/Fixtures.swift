@@ -2,6 +2,10 @@ import Foundation
 @testable import Parola
 import ParolaCore
 
+final class MeteredPath: DownloadPathMonitoring {
+    let isExpensiveOrConstrained = true
+}
+
 enum Fixtures {
     static func makeTranscript() -> Transcript {
         let words0 = [

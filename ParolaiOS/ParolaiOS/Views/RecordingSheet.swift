@@ -261,7 +261,9 @@ struct RecordingSheet: View {
                 }
                 if saysItCanBeLeft, showingNotes { leaveNote.fixedSize(horizontal: false, vertical: true) }
                 if coordinator.modelIsMissing, !isFinishing {
-                    Text("The model couldn’t be downloaded. The recording goes on, and you can transcribe it later.")
+                    Text(coordinator.downloadIsPutOff
+                        ? "Recording without words, because the model isn’t downloaded. You can transcribe it later."
+                        : "The model couldn’t be downloaded. The recording goes on, and you can transcribe it later.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

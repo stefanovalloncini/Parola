@@ -727,6 +727,34 @@ struct StreamingCaptureFirstTests {
         try? FileManager.default.removeItem(at: audio)
     }
 
+    @Test("a take whose model isn't wanted records on and finishes with its audio and no model")
+    func declinedModelKeepsRecording() async throws {
+        let mic = StandInMic()
+        let fetches = Awaitable(0)
+        let asked = Awaitable(0)
+        let session = try Self.session(cache: .probing(CacheProbe()), mic: mic, persistAudio: true) { _, _ in fetches.increment() }
+        await session.askBeforeModel {
+            asked.increment()
+            return false
+        }
+        let starting = GuardedTask { try await session.start(options: TranscriptionOptions(model: Self.tiny)) }
+        await asked.wait(atLeast: 1, "the take to ask for its model")
+
+        mic.speak(seconds: 1)
+        #expect(!mic.captureStopped.fired, "a no leaves the take recording")
+        await session.stop()
+
+        var finished: Transcript?
+        for await event in try #require(try await starting.value("the start to return")) {
+            if case .finished(let transcript) = event { finished = transcript }
+        }
+        let audio = try #require(finished?.sourceURL)
+        #expect(finished?.modelName == "")
+        #expect(try AVAudioFile(forReading: audio).length == 17_600)
+        #expect(fetches.value == 0)
+        try? FileManager.default.removeItem(at: audio)
+    }
+
     @Test("audio captured before the model is ready is transcribed once it loads")
     func earlyAudioIsTranscribed() async throws {
         let probe = CacheProbe()

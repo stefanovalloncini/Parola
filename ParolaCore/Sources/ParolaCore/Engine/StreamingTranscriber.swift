@@ -37,6 +37,9 @@ public protocol StreamingTranscriber: Sendable {
     /// Calls `handler` when the model's download fails and the take records on without it; `start` throws the failure once the take is stopped.
     /// Set before `start`.
     func whenDownloadFails(_ handler: @escaping @Sendable () -> Void) async
+    /// Asked once the take records, before its model is fetched. After a no the take that keeps its audio records on without words
+    /// and finishes with no model name. Set before `start`.
+    func askBeforeModel(_ mayFetch: @escaping @Sendable () async -> Bool) async
 }
 
 /// A start that ended before anything was decoded, because the capture never came up or its permission was refused; `text` is the sentence a `.failed` event carries.
@@ -62,6 +65,7 @@ public extension StreamingTranscriber {
     func whenInputChanges(_ handler: @escaping @Sendable (MicInputChange) -> Void) async {}
     func whenWriteFails(_ handler: @escaping @Sendable (String) -> Void) async {}
     func whenDownloadFails(_ handler: @escaping @Sendable () -> Void) async {}
+    func askBeforeModel(_ mayFetch: @escaping @Sendable () async -> Bool) async {}
 }
 
 public enum StreamingTranscriberFactory {

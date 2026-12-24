@@ -19,6 +19,7 @@ private actor LoadingSession: StreamingTranscriber {
     private var stopWaiters: [CheckedContinuation<Void, Never>] = []
     private(set) var loading = false
     private(set) var cancelCalls = 0
+    private var mayFetch: (@Sendable () async -> Bool)?
 
     private let stopWaitsForLoad: Bool
 
@@ -34,6 +35,7 @@ private actor LoadingSession: StreamingTranscriber {
         downloadProgress: (@Sendable (Double) -> Void)?
     ) async throws -> AsyncStream<StreamingEvent> {
         loading = true
+        if let mayFetch { _ = await mayFetch() }
         if !released { await withCheckedContinuation { gate = $0 } }
         if cancelCalls > 0 { throw CancellationError() }
         switch load {
@@ -61,6 +63,8 @@ private actor LoadingSession: StreamingTranscriber {
     }
 
     func recordingAudioURL() async -> URL? { audio }
+
+    func askBeforeModel(_ mayFetch: @escaping @Sendable () async -> Bool) async { self.mayFetch = mayFetch }
 
     func release() {
         released = true
@@ -106,6 +110,38 @@ struct RecordingModelLoadTests {
         #expect(coord.phase == .finishing)
         await session.release()
         try await pollUntil { coord.phase == .idle }
+    }
+
+    @Test("Not Now to the download, or a stop before the answer, leaves the take recording and its audio saved", .timeLimit(.minutes(1)), arguments: [true, false])
+    func putOffDownloadRecordsOn(answers: Bool) async throws {
+        let audio = try TestAudio.writeWav(
+            samples: 16_000, named: "parola-recording-\(UUID().uuidString).wav", in: FileManager.default.temporaryDirectory
+        )
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let session = LoadingSession(
+            load: .finishes(Transcript(segments: [], language: "auto", modelName: "", sourceURL: audio)), audio: audio
+        )
+        let (coord, library) = try makeCoordinator(session: session)
+        let gate = CellularDownloadGate(path: MeteredPath(), isInstalled: { _ in false })
+        coord.downloadGate = gate
+
+        coord.startRecording()
+        try await pollUntil { gate.pending != nil }
+        #expect(await session.loading, "the take records while the question stands")
+        if answers {
+            gate.answer(false)
+            try await pollUntil { coord.modelIsMissing }
+            #expect(coord.downloadIsPutOff)
+            #expect(coord.phase == .recording)
+        }
+        coord.stopRecording()
+        try await pollUntil { gate.pending == nil }
+        await session.release()
+
+        try await pollUntil { !coord.hasTake && coord.phase == .idle }
+        let entry = try #require(await library.list().first)
+        #expect(entry.modelName.isEmpty)
+        #expect(entry.manifest.audioFilename != nil)
     }
 
     @Test("Cancel after Finish during the load cancels the waiting session and leaves nothing behind", .timeLimit(.minutes(1)))

@@ -187,10 +187,6 @@ struct TranscriptionCoordinatorTests {
         #expect(FileManager.default.fileExists(atPath: picked.path), "the user's file stays where it was")
     }
 
-    private final class MeteredPath: DownloadPathMonitoring {
-        let isExpensiveOrConstrained = true
-    }
-
     private func pickedCopy(named name: String) throws -> URL {
         let copy = TranscriptionCoordinator.importCopyURL(for: URL(filePath: "/tmp/\(name).wav"))
         try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
