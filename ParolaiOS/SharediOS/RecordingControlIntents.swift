@@ -7,7 +7,7 @@ enum RecordingPerformers {
     static var startTake: (() async throws -> Void)?
     static var stopTake: (() async -> Void)?
     static var pauseTake: (() -> Void)?
-    static var resumeTake: (() -> Void)?
+    static var resumeTake: (() async -> Void)?
     static var markMoment: (() -> Void)?
 
     static func installed<Hook>(_ hook: Hook?, named name: String) throws -> Hook {
@@ -70,7 +70,7 @@ struct ResumeTakeIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        try RecordingPerformers.installed(RecordingPerformers.resumeTake, named: "resume")()
+        try await RecordingPerformers.installed(RecordingPerformers.resumeTake, named: "resume")()
         return .result()
     }
 }

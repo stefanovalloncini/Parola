@@ -21,6 +21,7 @@ extension AppModel {
             guard !backgroundRuns.isForeground() else { return }
             runNotifier.post(RunNotification(title: "Parola", body: body, entryID: nil))
         }
+        coordinator.setPauseNotice = { [runNotifier] in runNotifier.setPauseNotice($0) }
     }
 
     /// A recording started from a control would wait, microphone off, for a download question nobody can see.

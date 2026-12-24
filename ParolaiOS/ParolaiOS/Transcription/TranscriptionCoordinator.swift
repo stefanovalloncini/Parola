@@ -126,6 +126,9 @@ final class TranscriptionCoordinator {
     @ObservationIgnored var onNotesSaved: (@MainActor ((any Error)?) -> Void)?
     /// Told what became of a take, for a notification when Parola isn't on screen to show it.
     @ObservationIgnored var postTakeNotice: (@MainActor (String) -> Void)?
+    /// Sets the notice that a take is still paused, to be shown in a minute even while iOS holds the app, or takes it back with nil.
+    @ObservationIgnored var setPauseNotice: (@MainActor (String?) -> Void)?
+    @ObservationIgnored private var pauseNoticeIsSet = false
     @ObservationIgnored var audioSession: any RecordingAudioSessioning = RecordingAudioSession()
     @ObservationIgnored var isPlaybackRunning: @MainActor () -> Bool = { false }
     @ObservationIgnored var notificationCenter: NotificationCenter = .default
@@ -181,28 +184,41 @@ final class TranscriptionCoordinator {
 
     var levelMeter: LevelMeter? { (streamingSession ?? finishingSession)?.levelMeter }
 
-    func setPaused(_ paused: Bool) {
-        guard paused != isPaused, let session = streamingSession else { return }
+    @discardableResult
+    func setPaused(_ paused: Bool) -> Task<Void, Never>? {
+        guard paused != isPaused, let session = streamingSession else { return nil }
         pauseEpoch &+= 1
         isPaused = paused
         guard !paused else {
             publishActivity()
-            Task { await session.setPaused(true) }
-            return
+            return Task { await session.setPaused(true) }
         }
+        withdrawPauseNotice()
         pausedByInterruption = false
         interruptionNote = nil
         let restarts = captureNeedsRestart
         let generation = recordingGeneration
         let epoch = pauseEpoch
-        Task {
+        return Task {
             if restarts {
-                let reopened = await reopenCapture(of: session)
-                guard epoch == pauseEpoch, generation == recordingGeneration, streamingSession != nil else { return }
+                let time = BackgroundTime(named: "Resume the recording")
+                defer { time.end() }
+                let isWanted = { [self] in epoch == pauseEpoch && generation == recordingGeneration && streamingSession != nil }
+                var reopened = await reopenCapture(of: session)
+                var tries = 1
+                while !reopened, tries < Self.captureRestartAttempts, isWanted() {
+                    try? await Task.sleep(for: captureRestartWait)
+                    guard isWanted() else { return }
+                    reopened = await reopenCapture(of: session)
+                    tries += 1
+                }
+                guard isWanted() else { return }
                 guard reopened else {
+                    let note = String(localized: "Couldn’t turn the microphone back on. Tap play to try again.")
                     isPaused = true
-                    interruptionNote = String(localized: "Couldn’t turn the microphone back on. Tap play to try again.")
+                    interruptionNote = note
                     publishActivity()
+                    postTakeNotice?(note)
                     return
                 }
                 captureNeedsRestart = false
@@ -248,7 +264,14 @@ final class TranscriptionCoordinator {
         return true
     }
 
+    private func withdrawPauseNotice() {
+        guard pauseNoticeIsSet else { return }
+        pauseNoticeIsSet = false
+        setPauseNotice?(nil)
+    }
+
     private func resetPause() {
+        withdrawPauseNotice()
         pausedByInterruption = false
         captureNeedsRestart = false
         interruptionNote = nil
@@ -842,6 +865,7 @@ final class TranscriptionCoordinator {
         for waiter in waiting { waiter.continuation.resume(returning: text) }
         savingTime.removeValue(forKey: take)?.end()
         guard activityTake == take else { return }
+        withdrawPauseNotice()
         activityTake = nil
         activityLevelTask?.cancel()
         activityLevelTask = nil
@@ -936,14 +960,23 @@ final class TranscriptionCoordinator {
             captureNeedsRestart = true
             guard !isPaused else { return }
             pausedByInterruption = true
-            interruptionNote = String(localized: "Paused by a call or another app. Tap play to go on.")
+            let note = String(localized: "Paused by a call or another app. Tap play to go on.")
+            interruptionNote = note
             setPaused(true)
+            // Not every interruption is said to end, and iOS holds the app meanwhile.
+            pauseNoticeIsSet = true
+            setPauseNotice?(note)
         case .ended:
             let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
             ParolaLog.notice(.audioCapture, "audio session interruption ended")
             guard pausedByInterruption else { return }
             // Without its word iOS leaves the microphone off, and nobody whose phone is in a pocket would know.
-            if options.contains(.shouldResume) { setPaused(false) } else if let interruptionNote { postTakeNotice?(interruptionNote) }
+            if options.contains(.shouldResume) {
+                setPaused(false)
+            } else if let interruptionNote {
+                withdrawPauseNotice()
+                postTakeNotice?(interruptionNote)
+            }
         @unknown default:
             break
         }

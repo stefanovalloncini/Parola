@@ -153,6 +153,50 @@ struct RecordingInterruptionTests {
         #expect(rig.session.calls.withLock { $0.stops + $0.cancels } == 0)
     }
 
+    @Test("A microphone refused after a call is tried again, and one that keeps refusing says so", .timeLimit(.minutes(1)))
+    func refusedResume() async throws {
+        let rig = try makeRig()
+        rig.coordinator.captureRestartWait = .zero
+        var notices: [String] = []
+        rig.coordinator.postTakeNotice = { notices.append($0) }
+        try await pollUntil { rig.session.calls.withLock { $0.starts } == 1 }
+
+        rig.session.refusedRestarts.withLock { $0 = 2 }
+        rig.interruption(.began)
+        rig.interruption(.ended, options: .shouldResume)
+        try await pollUntil { rig.session.calls.withLock { $0.pauses } == [true, false] }
+        #expect(!rig.coordinator.isPaused)
+        #expect(notices.isEmpty)
+
+        rig.session.refusedRestarts.withLock { $0 = .max }
+        rig.interruption(.began)
+        rig.interruption(.ended, options: .shouldResume)
+        try await pollUntil { !notices.isEmpty }
+        #expect(rig.coordinator.isPaused)
+        #expect(notices == [rig.coordinator.interruptionNote])
+        #expect(rig.coordinator.isRecordingSessionActive)
+    }
+
+    @Test("The notice of a pause is set as it begins and taken back by the resume or the stop", .timeLimit(.minutes(1)))
+    func pauseNotice() async throws {
+        let rig = try makeRig()
+        var set: [Bool] = []
+        rig.coordinator.setPauseNotice = { set.append($0 != nil) }
+        try await pollUntil { rig.session.calls.withLock { $0.starts } == 1 }
+
+        rig.interruption(.began)
+        await rig.delivered()
+        #expect(set == [true])
+        rig.interruption(.ended, options: .shouldResume)
+        await rig.delivered()
+        #expect(set == [true, false])
+
+        rig.interruption(.began)
+        await rig.delivered()
+        rig.coordinator.stopRecording()
+        #expect(set == [true, false, true, false])
+    }
+
     @Test("A take the user paused stays paused after an interruption", .timeLimit(.minutes(1)))
     func userPauseSurvivesInterruption() async throws {
         let rig = try makeRig()

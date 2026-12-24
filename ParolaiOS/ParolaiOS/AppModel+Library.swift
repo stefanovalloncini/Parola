@@ -59,7 +59,14 @@ extension AppModel {
         RecordingPerformers.startTake = start
         RecordingPerformers.stopTake = { _ = await stop() }
         RecordingPerformers.pauseTake = { [weak self] in self?.coordinator.setPaused(true) }
-        RecordingPerformers.resumeTake = { [weak self] in self?.coordinator.setPaused(false) }
+        RecordingPerformers.resumeTake = { [weak self] in
+            guard let coordinator = self?.coordinator else { return }
+            guard coordinator.hasTake else {
+                coordinator.postTakeNotice?(String(localized: "The recording ended while it was paused. What was recorded is in your library."))
+                return
+            }
+            await coordinator.setPaused(false)?.value
+        }
         RecordingPerformers.markMoment = { [weak self] in self?.coordinator.markMoment() }
         if !LibraryStore.isTestProcess {
             coordinator.activityChanged = { [recordingActivity] in recordingActivity.handle($0) }

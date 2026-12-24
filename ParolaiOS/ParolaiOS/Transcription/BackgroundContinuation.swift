@@ -455,6 +455,27 @@ final class SystemRunNotifier: NSObject, RunNotifying, UNUserNotificationCenterD
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
+        // One set for a take that ended with the app.
+        setPauseNotice(nil)
+    }
+
+    private static let pauseNoticeID = "take-paused"
+    private static let pauseNoticeDelay: TimeInterval = 60
+
+    /// Shows `body` in a minute unless it is taken back first, by nil, which also clears one already shown.
+    func setPauseNotice(_ body: String?) {
+        let center = UNUserNotificationCenter.current()
+        guard let body else {
+            center.removePendingNotificationRequests(withIdentifiers: [Self.pauseNoticeID])
+            center.removeDeliveredNotifications(withIdentifiers: [Self.pauseNoticeID])
+            return
+        }
+        let content = UNMutableNotificationContent()
+        content.title = "Parola"
+        content.body = body
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Self.pauseNoticeDelay, repeats: false)
+        center.add(UNNotificationRequest(identifier: Self.pauseNoticeID, content: content, trigger: trigger))
     }
 
     func requestAuthorizationIfNeeded() async {
