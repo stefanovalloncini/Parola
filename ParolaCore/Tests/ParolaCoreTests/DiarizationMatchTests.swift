@@ -132,9 +132,13 @@ struct DiarizationMatchTests {
         let merged = DiarizationService.merge(transcript: transcript, diarization: result)
         let mergedWords = merged.segments.flatMap { $0.words ?? [] }
         #expect(mergedWords.count == words.count)
+        var numbers: [Int: Int] = [:]
         for (merged, original) in zip(mergedWords, words) {
             let index = DiarizationService.bestMatchIndex(start: original.start, end: original.end, intervals: intervals)
-            let expected = index.map { "Speaker \((speakers[$0].speaker.speakerId ?? -1) + 1)" }
+            let expected = index.flatMap { speakers[$0].speaker.speakerId }.map { id in
+                if numbers[id] == nil { numbers[id] = numbers.count + 1 }
+                return "Speaker \(numbers[id] ?? 0)"
+            }
             #expect(merged.speaker == expected)
         }
     }

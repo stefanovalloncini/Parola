@@ -229,10 +229,34 @@ actor DiarizationService {
             )
             rebuilt.append(contentsOf: assigned)
         }
-        out.segments = rebuilt
+        out.segments = numberedByAppearance(rebuilt)
         out.speakerModelName = ModelStore.speakerKitModelName
         return out
     }
+
+    /// The first voice of the transcript is Speaker 1: the diarizer also numbers voices that no line went to.
+    static func numberedByAppearance(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
+        var numbers: [String: String] = [:]
+        func number(_ label: String?) -> String? {
+            guard let label, label != unknownSpeaker else { return label }
+            if let known = numbers[label] { return known }
+            let next = "Speaker \(numbers.count + 1)"
+            numbers[label] = next
+            return next
+        }
+        return segments.map { segment in
+            var segment = segment
+            segment.speaker = number(segment.speaker)
+            segment.words = segment.words?.map { word in
+                var word = word
+                word.speaker = number(word.speaker)
+                return word
+            }
+            return segment
+        }
+    }
+
+    private static let unknownSpeaker = "Unknown"
 
     static func assignSpeakers(
         to segment: TranscriptSegment,
@@ -422,7 +446,7 @@ actor DiarizationService {
         if let id = segment.speaker.speakerId {
             return "Speaker \(id + 1)"
         }
-        return "Unknown"
+        return unknownSpeaker
     }
 }
 

@@ -199,6 +199,7 @@ Everything else:
 - With Fn alone as the dictation key, Fn and a media key no longer start a dictation.
 - A transcription no longer slows down for a call when there is none.
 - Texts that stayed in English, also in Shortcuts, follow the interface language, and many translations are corrected.
+- Speakers are numbered as they first speak. A transcript could start with Speaker 2.
 
 ## 1.0.0 — 2026-12-05
 

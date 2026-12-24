@@ -157,7 +157,17 @@ struct DiarizationTests {
         let result = diarization([speakerSegment(2, 0, 2)])
         let merged = DiarizationService.merge(transcript: transcript, diarization: result)
         let firstWord = try? #require(merged.segments.first?.words?.first)
-        #expect(firstWord?.speaker == "Speaker 3")
+        #expect(firstWord?.speaker == "Speaker 1")
+    }
+
+    @Test("speakers are numbered as they first speak, whatever number the diarizer gave them")
+    func numbersFollowTheTranscript() {
+        let lines = [(0.0, "Ciao Anna"), (5, "Ciao"), (10, "Come va?")].enumerated().map { index, line in
+            TranscriptSegment(id: index, start: line.0, end: line.0 + 4, text: line.1)
+        }
+        let result = diarization([speakerSegment(0, 4.2, 4.6), speakerSegment(2, 0, 4), speakerSegment(1, 5, 9), speakerSegment(2, 10, 14)])
+        let merged = DiarizationService.merge(transcript: Transcript(segments: lines, language: "it", modelName: "tiny"), diarization: result)
+        #expect(merged.segments.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 1"])
     }
 
     @Test("a speaker split renumbers each part's words to its own segment id")
