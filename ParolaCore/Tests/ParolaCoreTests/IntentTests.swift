@@ -1,48 +1,7 @@
 import Testing
 import Foundation
 import AppIntents
-import os
 @testable import ParolaCore
-
-/// A one-shot async latch: `wait()` suspends until `fulfill()` is called from any thread, or until its timeout.
-private final class SignalGate: Sendable {
-    private struct State {
-        var outcome: Bool?
-        var continuation: CheckedContinuation<Bool, Never>?
-    }
-    private let state = OSAllocatedUnfairLock(initialState: State())
-
-    func fulfill() {
-        settle(true)
-    }
-
-    /// A Darwin delivery can be lost, so the wait ends after `timeout` and says whether the signal came.
-    func wait(timeout: Duration = .seconds(120)) async -> Bool {
-        let timer = Task { [weak self] in
-            try? await Task.sleep(for: timeout)
-            self?.settle(false)
-        }
-        defer { timer.cancel() }
-        return await withCheckedContinuation { continuation in
-            let settled = state.withLock { state -> Bool? in
-                if let outcome = state.outcome { return outcome }
-                state.continuation = continuation
-                return nil
-            }
-            if let settled { continuation.resume(returning: settled) }
-        }
-    }
-
-    private func settle(_ outcome: Bool) {
-        let resume = state.withLock { state -> CheckedContinuation<Bool, Never>? in
-            guard state.outcome == nil else { return nil }
-            state.outcome = outcome
-            defer { state.continuation = nil }
-            return state.continuation
-        }
-        resume?.resume(returning: outcome)
-    }
-}
 
 @Suite("App Intents")
 struct IntentTests {
@@ -59,55 +18,6 @@ struct IntentTests {
             language: "en",
             modelName: "tiny"
         )
-    }
-
-    /// Darwin notifications reach every process on the Mac, so these tests signal on names no running Parola listens to.
-    private func withPrivateSignalNames(_ body: (DictationSignal.Names) async throws -> Void) async rethrows {
-        let id = UUID().uuidString
-        let names = DictationSignal.Names(start: "com.parola.tests.\(id).start", stop: "com.parola.tests.\(id).stop")
-        try await DictationSignal.$names.withValue(names) {
-            try await body(names)
-        }
-    }
-
-    @Test("Parola's own signal names stay the ones the intents and the app share")
-    func parolaSignalNames() {
-        #expect(DictationSignal.Names.parola == DictationSignal.Names(
-            start: "com.parola.dictation.start", stop: "com.parola.dictation.stop"
-        ))
-        #expect(DictationSignal.names == .parola)
-    }
-
-    @Test("Darwin dictation signal delivers across the start/stop names")
-    func dictationSignalRoundTrip() async {
-        await withPrivateSignalNames { names in
-            let delivered = SignalGate()
-            let subscription = DictationSignal.subscribe { name in
-                if name == names.start { delivered.fulfill() }
-            }
-            defer { subscription.cancel() }
-
-            await confirmation("received start") { received in
-                DictationSignal.start()
-                if await delivered.wait() { received() }
-            }
-        }
-    }
-
-    @Test("Darwin dictation signal delivers the stop name")
-    func dictationStopSignalRoundTrip() async {
-        await withPrivateSignalNames { names in
-            let delivered = SignalGate()
-            let subscription = DictationSignal.subscribe { name in
-                if name == names.stop { delivered.fulfill() }
-            }
-            defer { subscription.cancel() }
-
-            await confirmation("received stop") { received in
-                DictationSignal.stop()
-                if await delivered.wait() { received() }
-            }
-        }
     }
 
     private func confirmIntentPosts(
@@ -139,56 +49,22 @@ struct IntentTests {
         }
     }
 
-    private func confirmDictationIntentSignalsOnce(
-        signal: KeyPath<DictationSignal.Names, String>,
-        notification: Notification.Name,
-        when action: () async throws -> Void
-    ) async throws {
-        try await withPrivateSignalNames { names in
-            let signalName = names[keyPath: signal]
-            let signalled = OSAllocatedUnfairLock(initialState: false)
-            let notificationPosts = OSAllocatedUnfairLock(initialState: 0)
-            let subscription = DictationSignal.subscribe { name in
-                if name == signalName { signalled.withLock { $0 = true } }
-            }
-            let token = NotificationCenter.default.addObserver(
-                forName: notification, object: nil, queue: nil
-            ) { _ in notificationPosts.withLock { $0 += 1 } }
-            defer {
-                subscription.cancel()
-                NotificationCenter.default.removeObserver(token)
-            }
-            try await action()
-            var spins = 0
-            while !signalled.withLock({ $0 }), spins < 3_000 {
-                try? await Task.sleep(for: .milliseconds(10))
-                spins += 1
-            }
-            let wasSignalled = signalled.withLock { $0 }
-            #expect(wasSignalled, "the Darwin signal is the one delivery channel")
-            let notificationCount = notificationPosts.withLock { $0 }
-            #expect(notificationCount == 0, "a NotificationCenter post would double-fire the in-process subscriber")
-        }
-    }
+    @Test("the dictation actions run what the app hooked up, once each, and fail while nothing is")
+    @MainActor
+    func dictationActionsRunTheAppsHooks() async throws {
+        let before = (IntentPerformers.startDictation, IntentPerformers.stopDictation)
+        defer { (IntentPerformers.startDictation, IntentPerformers.stopDictation) = before }
+        var ran: [String] = []
+        IntentPerformers.startDictation = { ran.append("start") }
+        IntentPerformers.stopDictation = { ran.append("stop") }
 
-    @Test("StartDictationIntent signals once, over Darwin only")
-    func startDictationIntentSignalsOnce() async throws {
-        try await confirmDictationIntentSignalsOnce(
-            signal: \.start,
-            notification: .parolaStartDictation
-        ) {
-            _ = try await StartDictationIntent().perform()
-        }
-    }
+        _ = try await StartDictationIntent().perform()
+        _ = try await StopDictationIntent().perform()
+        #expect(ran == ["start", "stop"])
 
-    @Test("StopDictationIntent signals once, over Darwin only")
-    func stopDictationIntentSignalsOnce() async throws {
-        try await confirmDictationIntentSignalsOnce(
-            signal: \.stop,
-            notification: .parolaStopDictation
-        ) {
-            _ = try await StopDictationIntent().perform()
-        }
+        IntentPerformers.startDictation = nil
+        await #expect(throws: ParolaIntentError.unavailable) { _ = try await StartDictationIntent().perform() }
+        #expect(ran == ["start", "stop"])
     }
 
     @Test("latest transcript lookup returns the newest entry's text")

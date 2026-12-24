@@ -11,7 +11,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private weak var model: AppModel?
     private let provider = ServicesProvider()
-    private var dictationSubscription: DictationSubscription?
     private var settingsResetSubscription: (any NSObjectProtocol)?
     private var startRecordingSubscription: (any NSObjectProtocol)?
     private var summarizeLastSubscription: (any NSObjectProtocol)?
@@ -60,18 +59,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.mode != .test { model.failedStartComesForward = { [weak model] in model?.bringMainWindowForward() } }
         installReopenFallback(on: model)
         model.applyAppVisibilityMode()
-        if dictationSubscription == nil, Self.hearsDictationSignal(model.activeSideEffects) {
-            dictationSubscription = DictationSignal.subscribe { [weak self] name in
-                Task { @MainActor [weak self] in
-                    guard let model = self?.model else { return }
-                    switch name {
-                    case DictationSignal.startName: model.startDictationFromIntent()
-                    case DictationSignal.stopName:  model.stopDictationFromIntent()
-                    default: break
-                    }
-                }
-            }
-        }
         if settingsResetSubscription == nil {
             settingsResetSubscription = NotificationCenter.default.addObserver(
                 forName: .parolaSettingsReset, object: nil, queue: .main
@@ -119,11 +106,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(forName: .parolaSummarizeLast, object: nil, queue: .main) { [weak model] _ in
             MainActor.assumeIsolated { model?.summarizeLatestEntry() }
         }
-    }
-
-    /// The signal reaches every process on the Mac, so only a launch that owns dictation's outside triggers answers it; a test sandbox never does.
-    nonisolated static func hearsDictationSignal(_ sideEffects: Set<BootstrapSideEffect>) -> Bool {
-        sideEffects.contains(.dictationHotkey)
     }
 
     /// Only a launch that watches for meeting apps for real reaches the notification center, so no test host or sandbox asks for permission.

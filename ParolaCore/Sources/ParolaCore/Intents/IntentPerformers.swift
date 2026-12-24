@@ -6,6 +6,9 @@ import os
 public enum IntentPerformers {
     public static var startRecording: (@MainActor () async throws -> Void)?
     public static var stopRecording: (@MainActor () async throws -> String)?
+    /// Dictation starts and stops in the app's own process only.
+    public static var startDictation: (@MainActor () -> Void)?
+    public static var stopDictation: (@MainActor () -> Void)?
     public static var transcribeFile: (@MainActor (URL, TranscribeFileRequest) async throws -> String)?
     /// The ids of the models on this Mac, as the app lists them, for the Transcribe File action's model picker.
     public static var installedModels: (@MainActor () -> [String])?

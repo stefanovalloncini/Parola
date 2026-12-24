@@ -89,6 +89,8 @@ extension AppModel {
             let text = try await self.stopRecordingFromIntent()
             return await PersonalDataHider(self).outgoing(text: text).text
         }
+        IntentPerformers.startDictation = { [weak self] in self?.startDictationFromIntent() }
+        IntentPerformers.stopDictation = { [weak self] in self?.stopDictationFromIntent() }
         IntentPerformers.openLatest = { [weak self] in
             guard let self else { throw IntentActionError.cancelled }
             let text = try await self.openLatestFromIntent()
