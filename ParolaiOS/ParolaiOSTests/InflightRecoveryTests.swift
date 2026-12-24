@@ -98,6 +98,7 @@ struct InflightRecoveryTests {
         let entry = try #require(await rig.library.list().first)
         let loaded = try await rig.library.load(entry.id)
         #expect(loaded.document.transcript.segments.map(\.text) == ["Hello there."])
+        #expect(loaded.entry.holdsLiveText)
         #expect(!FileManager.default.fileExists(atPath: InflightRecovery.checkpointURL(for: take).path))
     }
 

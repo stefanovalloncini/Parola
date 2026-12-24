@@ -1281,7 +1281,7 @@ final class TranscriptionCoordinator {
             segments: extras.lines, options: currentOptions, modelName: extras.lines.isEmpty ? "" : extras.model, audioURL: audio
         )
         do {
-            _ = try await land(await postProcessed(transcript), audio: audio, extras: extras)
+            _ = try await land(await postProcessed(transcript), audio: audio, extras: extras, isLiveText: !extras.lines.isEmpty)
         } catch {
             return InterruptedLanding(message: reason + " " + Self.comesBack)
         }

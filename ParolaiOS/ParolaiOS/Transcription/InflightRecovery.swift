@@ -193,7 +193,9 @@ enum InflightRecovery {
                 sourceDigest: digest,
                 source: .microphone,
                 takeMarkers: checkpoint?.takeMarkers,
-                takeNotes: checkpoint?.takeNotes ?? []
+                takeNotes: checkpoint?.takeNotes ?? [],
+                // The lines were saved every few seconds, so the last words before the end are missing.
+                isLiveText: !finished.segments.isEmpty
             )
         } catch {
             ParolaLog.error(.appRecovery, "an orphaned take could not be brought back", [.error: .error(error)])
