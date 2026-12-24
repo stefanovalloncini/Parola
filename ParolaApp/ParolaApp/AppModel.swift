@@ -6746,7 +6746,9 @@ final class AppModel {
             let notesAreLate = self?.saveLateNotes() == true
             // First: a slow disk must not cost the edit the flush holds, which is off its own timer by now.
             await flush.run()
-            guard notesAreLate, let self else { return }
+            guard let self else { return }
+            await pendingRecoveryWrite?.value
+            guard notesAreLate else { return }
             await waitForTakeWork()
             await library.flush()
         }
