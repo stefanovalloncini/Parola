@@ -5,11 +5,14 @@ public struct PreviousTranscriptStamp: Codable, Sendable, Equatable {
     public var modelName: String
     public var language: String
     public var transcribedAt: Date
+    /// True when it was only its take's live text, so putting it back marks the entry again.
+    public var isLiveText: Bool?
 
-    public init(modelName: String, language: String, transcribedAt: Date) {
+    public init(modelName: String, language: String, transcribedAt: Date, isLiveText: Bool? = nil) {
         self.modelName = modelName
         self.language = language
         self.transcribedAt = transcribedAt
+        self.isLiveText = isLiveText
     }
 }
 

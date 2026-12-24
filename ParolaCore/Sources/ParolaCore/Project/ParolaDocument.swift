@@ -84,6 +84,8 @@ public struct ParolaDocument: Sendable {
         /// The words a run wrote when it finished with all of the entry's own audio, in the language spoken: the mark of a full transcription.
         /// Absent when nothing vouches for that, and again once another transcript or other audio takes the place of either.
         public var fullTranscriptionWords: Int?
+        /// Set while the words are only the take's live text. Absent on everything else, and on bundles written before it was kept.
+        public var liveText: LiveTextStamp?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -127,7 +129,8 @@ public struct ParolaDocument: Sendable {
             speakerNameSuggestions: SpeakerNameSuggestions? = nil,
             importKey: String? = nil,
             takeNotes: [TakeNote]? = nil,
-            fullTranscriptionWords: Int? = nil
+            fullTranscriptionWords: Int? = nil,
+            liveText: LiveTextStamp? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -171,6 +174,7 @@ public struct ParolaDocument: Sendable {
             self.importKey = importKey
             self.takeNotes = takeNotes
             self.fullTranscriptionWords = fullTranscriptionWords
+            self.liveText = liveText
         }
 
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
@@ -221,6 +225,7 @@ public struct ParolaDocument: Sendable {
             case importKey
             case takeNotes
             case fullTranscriptionWords
+            case liveText
         }
 
         public init(from decoder: any Decoder) throws {
@@ -269,6 +274,7 @@ public struct ParolaDocument: Sendable {
             importKey = try? c.decodeIfPresent(String.self, forKey: .importKey)
             takeNotes = try? c.decodeIfPresent([TakeNote].self, forKey: .takeNotes)
             fullTranscriptionWords = try? c.decodeIfPresent(Int.self, forKey: .fullTranscriptionWords)
+            liveText = try? c.decodeIfPresent(LiveTextStamp.self, forKey: .liveText)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -333,6 +339,7 @@ public struct ParolaDocument: Sendable {
                 try c.encode(takeNotes, forKey: .takeNotes)
             }
             try c.encodeIfPresent(fullTranscriptionWords, forKey: .fullTranscriptionWords)
+            try c.encodeIfPresent(liveText, forKey: .liveText)
         }
     }
 
@@ -369,7 +376,8 @@ public struct ParolaDocument: Sendable {
         audioDeletedAt: Date? = nil,
         speakerCandidates: [SpeakerCandidate]? = nil,
         imported: ImportedEntry? = nil,
-        isFullTranscription: Bool = false
+        isFullTranscription: Bool = false,
+        isLiveText: Bool = false
     ) throws -> URL {
         let target = destination.pathExtension == "parola"
             ? destination
@@ -431,7 +439,8 @@ public struct ParolaDocument: Sendable {
                 speakerCandidates: speakerCandidates.flatMap { $0.isEmpty ? nil : $0 },
                 importKey: imported?.key,
                 takeNotes: notes.isEmpty ? nil : notes,
-                fullTranscriptionWords: isFullTranscription ? transcript.wordCount : nil
+                fullTranscriptionWords: isFullTranscription ? transcript.wordCount : nil,
+                liveText: isLiveText ? LiveTextStamp() : nil
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.
