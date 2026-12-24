@@ -110,6 +110,26 @@ struct LiveTakeFeedTests {
         #expect(share(ofLast: 0.2) > 0.95, "silence that fills a gap at once puts the side back by itself")
     }
 
+    @Test("a side whose backlog comes in faster than time after a stall gets its place back without stretching the live text", arguments: [5.0, 10])
+    func backlogDoesNotStretchTheMix(stall: Double) {
+        let time = OSAllocatedUnfairLock(initialState: ContinuousClock.now), heard = OSAllocatedUnfairLock(initialState: 0)
+        let feed = LiveTakeFeed(now: { time.withLock { $0 } })
+        feed.attach { chunk in heard.withLock { $0 += chunk.count } }
+        var handed = 0
+        let stallEnds = 1_000 + Int(stall * 100)
+        for hundredth in 1...4_000 {
+            time.withLock { $0 += .milliseconds(10) }
+            feed.mac([Float](repeating: 0.4, count: 160))
+            let due = hundredth <= 1_000 ? hundredth : hundredth <= stallEnds ? 1_000 : min(hundredth, 1_000 + (hundredth - stallEnds) * 3)
+            while handed + 10 <= due {
+                feed.mic([Float](repeating: 0.1, count: 1_600))
+                handed += 10
+            }
+        }
+        let seconds = Double(heard.withLock { $0 }) / 16_000
+        #expect(abs(seconds - 40) <= 0.5, "\(seconds) s of live text for 40 s")
+    }
+
     @Test("the tee sees only chunks the file took")
     func teeFollowsTheFile() throws {
         let heard = OSAllocatedUnfairLock<[Int]>(initialState: [])

@@ -12,6 +12,8 @@ public final class LiveTakeFeed: Sendable {
     static let maxSideWait = sampleRate / 4
     /// A side that keeps losing sound for coming too late, this long, is behind for good and gets its place back.
     static let lateLimit: Duration = .seconds(1)
+    /// How long a side that got its place back is held to the clock, as the rest of its backlog may still be coming.
+    static let settleLimit: Duration = .seconds(30)
     static let heldLimitSamples = 60 * sampleRate
     static let maxLevelWindows = 10 * 60 * 20
     static let mixTailSamples = 90 * sampleRate
@@ -75,6 +77,7 @@ public final class LiveTakeFeed: Sendable {
         var levels = Levels()
         private var lateSince: ContinuousClock.Instant?
         private var lastLate: ContinuousClock.Instant?
+        private var caughtUp: (at: ContinuousClock.Instant, end: Int)?
 
         mutating func store(_ chunk: [Float], cursor: Int, startingAt offset: Int, now: ContinuousClock.Instant) {
             var samples = chunk[...]
@@ -88,7 +91,7 @@ public final class LiveTakeFeed: Sendable {
             // Silence is no loss, and an app that is quiet gets its time as silence seconds late.
             if end < cursor, chunk.contains(where: { $0 != 0 }) {
                 lastLate = now
-                if let lateSince, lateSince.duration(to: now) > LiveTakeFeed.lateLimit { catchUp(to: cursor) }
+                if let lateSince, lateSince.duration(to: now) > LiveTakeFeed.lateLimit { catchUp(to: cursor, at: now) }
                 lateSince = lateSince ?? now
             }
             if end < cursor {
@@ -97,6 +100,7 @@ public final class LiveTakeFeed: Sendable {
                 end += late
                 samples = samples.dropFirst(late)
             }
+            samples = samples.prefix(room(at: now))
             guard !samples.isEmpty else { return }
             levels.add(samples)
             pending.append(contentsOf: samples)
@@ -105,12 +109,25 @@ public final class LiveTakeFeed: Sendable {
 
         /// Two clocks drift apart over a long meeting, and a capture can lose a moment: what this side hears from now on
         /// goes where the mix is, with some room to fall behind again.
-        private mutating func catchUp(to cursor: Int) {
+        private mutating func catchUp(to cursor: Int, at now: ContinuousClock.Instant) {
             let room = LiveTakeFeed.maxSideWait / 2
             levels.pad(cursor + room - end)
             pending = [Float](repeating: 0, count: room)
             end = cursor + room
             lateSince = nil
+            caughtUp = (now, end)
+        }
+
+        /// How much more this side may bring now. After a catch-up its backlog must not run ahead of the clock: the mix
+        /// would follow, and the other side would be the late one from then on.
+        private mutating func room(at now: ContinuousClock.Instant) -> Int {
+            guard let caughtUp else { return .max }
+            let since = caughtUp.at.duration(to: now)
+            guard since <= LiveTakeFeed.settleLimit else {
+                self.caughtUp = nil
+                return .max
+            }
+            return max(0, caughtUp.end + Int(since / .seconds(1) * Double(LiveTakeFeed.sampleRate)) + LiveTakeFeed.maxSideWait - end)
         }
 
         func addPending(into mixed: inout [Float], cursor: Int) -> Range<Int>? {
