@@ -278,6 +278,21 @@ struct LandingPolicyTests {
 }
 
 extension LandingPolicyTests {
+    @Test("a file gone by the time its transcript is done leaves the words in the library, named after it, and says so")
+    func fileGoneMeanwhile() async throws {
+        let rig = try makeRig("file-gone")
+        defer { try? FileManager.default.removeItem(at: rig.folder) }
+        let gone = rig.folder.appendingPathComponent("On the stick.m4a")
+
+        let entry = try await rig.model.land(RunLanding(kind: .file, transcript: Self.transcript(), audioSource: gone)).value
+
+        #expect(entry.title == "On the stick")
+        let stored = try await rig.model.library.load(entry.id).document
+        #expect(stored.transcript.segments == Self.transcript().segments)
+        #expect(stored.audioURL == nil)
+        #expect(rig.model.nonFatalWarning?.contains("On the stick.m4a") == true)
+    }
+
     @Test("a batch job's landing links the job to its entry and waits for the batch's refresh")
     func batchJobLinksItsEntry() async throws {
         let rig = try makeRig("batch-link")

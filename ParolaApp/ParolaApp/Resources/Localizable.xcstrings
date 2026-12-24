@@ -552,6 +552,35 @@
         }
       }
     },
+    "Saved without audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Audio gesichert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado sin audio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistré sans l'audio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvata senza audio"
+          }
+        }
+      }
+    },
     "Say the words on the left while you dictate, and the text on the right goes in as it is written here.": {
       "extractionState": "manual",
       "localizations": {
@@ -1737,6 +1766,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attuale"
+          }
+        }
+      }
+    },
+    "%@ isn't there anymore, so its transcript is in your library without the audio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist nicht mehr da. Das Transkript liegt deshalb ohne Audio in deiner Mediathek."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya no está, así que su transcripción está en tu biblioteca sin el audio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n'est plus là : sa transcription est dans votre bibliothèque, sans l'audio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non c'è più, quindi la sua trascrizione è nella tua libreria senza l'audio."
           }
         }
       }

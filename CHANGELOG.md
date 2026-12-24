@@ -176,6 +176,7 @@ Recordings:
 
 Transcripts and lists:
 
+- A file deleted, or on a disk pulled out, while it is transcribed leaves its transcript in the library, without the audio. It was lost.
 - MP3 files joined into one were transcribed only as far as the first. Parola reads them all, and plays them all.
 - Apple Speech heard only the first channel of a file, so an interview with a microphone on each side came out with one of the two people. Transcribe such a file again to get both.
 - A file that is cut short or damaged says how much of its sound is missing, and the lines after the damage keep their time.

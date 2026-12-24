@@ -3,6 +3,7 @@ import Foundation
 /// The alert title that goes with a warning, so each one says what failed.
 enum WarningTitle: CaseIterable, Sendable {
     case libraryNotSaved
+    case savedWithoutAudio
     case translationNotSaved
     case favoriteNotSaved
     case flagNotSaved
@@ -23,6 +24,7 @@ enum WarningTitle: CaseIterable, Sendable {
     func text(bundle: Bundle = .main) -> String {
         switch self {
         case .libraryNotSaved: String(localized: "Couldn't save to your library", bundle: bundle)
+        case .savedWithoutAudio: String(localized: "Saved without audio", bundle: bundle)
         case .translationNotSaved: String(localized: "Couldn't save the translation", bundle: bundle)
         case .favoriteNotSaved: String(localized: "Couldn't save the favorite", bundle: bundle)
         case .flagNotSaved: String(localized: "Couldn't save the flag", bundle: bundle)

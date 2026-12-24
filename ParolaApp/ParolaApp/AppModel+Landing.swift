@@ -383,13 +383,12 @@ extension AppModel {
         let beforeSave = beforeLandingSave
         let folderID = libraryFolders.resolved(landing.folderID ?? landing.watchedOptions?.libraryFolderID)
         let saving = Task { [weak self, library] in
-            do {
-                try await beforeSave?()
-                let entry = try await library.add(
+            func add(audio: URL?, title: String?) async throws -> LibraryEntry {
+                try await library.add(
                     transcript: landing.transcript,
-                    audioSource: landing.audioSource,
+                    audioSource: audio,
                     category: landing.category,
-                    title: landing.title,
+                    title: title,
                     titleSource: landing.titleSource,
                     sourceDigest: landing.sourceDigest,
                     source: landing.source,
@@ -405,6 +404,20 @@ extension AppModel {
                     isFullTranscription: landing.isFullTranscription,
                     isLiveText: landing.isLiveText
                 )
+            }
+            do {
+                try await beforeSave?()
+                let entry: LibraryEntry
+                do {
+                    entry = try await add(audio: landing.audioSource, title: landing.title)
+                } catch {
+                    // A disk pulled out or a file deleted while it ran takes the sound with it, not the words.
+                    guard let audio = landing.audioSource, !landing.consumesAudio, !landing.transcript.segments.isEmpty,
+                          (try? await OffMain.io { FileManager.default.fileExists(atPath: audio.path) }) == false else { throw error }
+                    entry = try await add(audio: nil, title: landing.title ?? audio.deletingPathExtension().lastPathComponent)
+                    ParolaLog.notice(.library, "a transcript was saved without its audio: the file was gone", [.error: .error(error)])
+                    self?.warn(Self.savedWithoutAudioMessage(audio.lastPathComponent), title: .savedWithoutAudio)
+                }
                 self?.audioRemoval.entryLanded(entry.id)
                 self?.place(entry, landing, navigation: navigation)
                 return entry
@@ -522,6 +535,10 @@ extension AppModel {
             ? "re-transcription could not be saved" : "transcript could not be saved to the library"
         ParolaLog.error(.library, message, [.error: .error(error)])
         warn(Self.landingFailureMessage(landing, reason: FailureText.message(for: error)), title: .libraryNotSaved)
+    }
+
+    nonisolated static func savedWithoutAudioMessage(_ name: String, bundle: Bundle = .main) -> String {
+        String(localized: "\(name) isn't there anymore, so its transcript is in your library without the audio.", bundle: bundle)
     }
 
     nonisolated static func landingFailureMessage(
