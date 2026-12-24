@@ -56,6 +56,8 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var savesAudioOnly: Bool?
     /// The names the live text's speakers were given, for the full transcription to carry over.
     var liveNaming: LiveSpeakerNaming?
+    /// The full transcription's options as the take's Stop set them, encoded; nil in a file written before the field.
+    var runOptions: Data?
     /// Launches that have started this full transcription without finishing it.
     var launches: Int?
 
@@ -79,6 +81,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         annotations: AppModel.TakeAnnotations? = nil,
         savesAudioOnly: Bool? = nil,
         liveNaming: LiveSpeakerNaming? = nil,
+        options: TranscriptionOptions? = nil,
         id: UUID = UUID()
     ) {
         self.id = id
@@ -105,6 +108,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         self.notes = annotations.flatMap { $0.notes.isEmpty ? nil : $0.notes }
         self.savesAudioOnly = savesAudioOnly
         self.liveNaming = liveNaming
+        self.runOptions = options.flatMap { try? JSONEncoder().encode($0) }
     }
 
     init(from decoder: any Decoder) throws {
@@ -133,6 +137,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         notes = try? c.decodeIfPresent([TakeNote].self, forKey: .notes)
         savesAudioOnly = try c.decodeIfPresent(Bool.self, forKey: .savesAudioOnly)
         liveNaming = try? c.decodeIfPresent(LiveSpeakerNaming.self, forKey: .liveNaming)
+        runOptions = try? c.decodeIfPresent(Data.self, forKey: .runOptions)
         launches = try? c.decodeIfPresent(Int.self, forKey: .launches)
     }
 
@@ -144,6 +149,10 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     }
 
     var hasNotes: Bool { notes?.isEmpty == false }
+
+    var options: TranscriptionOptions? {
+        runOptions.flatMap { try? JSONDecoder().decode(TranscriptionOptions.self, from: $0) }
+    }
 
     /// A take by its title, a file by its name; a link by the video's title, or the link itself before the title was known.
     var sourceName: String? {
@@ -330,7 +339,8 @@ extension AppModel {
             modelName: pass.options.model ?? settings.selectedModel,
             language: pass.options.language,
             entryID: pass.entryID,
-            liveNaming: pass.naming
+            liveNaming: pass.naming,
+            options: pass.options
         ))
         _ = await write?.value
         return generation
