@@ -148,7 +148,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - At the usual window size a transcript's Share button is in the toolbar. Format and Ask AI are under … beside it.
 - Right-click a wrong word and choose Edit Segment to correct its line.
 - The empty Library says what Microphone and System Audio are for, and Dictations names the key to hold.
-- Dictation says when macOS doesn't let it use the microphone. It used to say that no sound came in.
+- Dictation waits while macOS asks about the microphone, and says when it may not use it. It used to say that the microphone didn't respond or that no sound came in.
 - A download that gets no answer says that it is waiting for the connection.
 
 ### Fixed

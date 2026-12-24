@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import SwiftUI
 import AppKit
+import AVFoundation
 import ParolaCore
 import ParolaDictation
 
@@ -396,6 +397,7 @@ extension AppModel {
             },
             willListen: { [weak self] in
                 guard await self?.refusesDictationForQuit() != true else { return }
+                await self?.askForDictationMicrophone()
                 await self?.dictationPressNeedsModel()
                 await self?.readAloud.yield(to: .dictation)
             }
@@ -404,6 +406,13 @@ extension AppModel {
         dictationController.start(configuration: configuration)
         modelResidency.dictationArmed()
         prewarmDictationModel()
+    }
+
+    /// A microphone opened while macOS still asks about it stays silent, and the take would call it broken.
+    private func askForDictationMicrophone() async {
+        guard activeSideEffects.contains(.dictationHotkey), AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else { return }
+        _ = await AVCaptureDevice.requestAccess(for: .audio)
+        dictationPermissions.refresh()
     }
 
     /// Warms the streaming model as soon as the dictation hotkey is armed, so the first press
