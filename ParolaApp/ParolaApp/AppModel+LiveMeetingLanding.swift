@@ -137,8 +137,7 @@ extension AppModel {
         // Nothing suspends from here on, so a quit, a run on the entry or another round of this that came first is seen.
         guard !quitPending, recoveryCheckpoints[recovery] != nil, !entryAudioIsBusy(entryID) else { return }
         let asked = checkpoint.options ?? makeOptions(
-            task: settings.translate ? .translate : .transcribe, model: checkpoint.modelName, language: checkpoint.language,
-            source: entry.manifest.source
+            task: .transcribe, model: checkpoint.modelName, language: checkpoint.language, source: entry.manifest.source
         )
         var pass = LivePass(
             entryID: entryID, options: asked, snapshot: untouched ?? EntryEdits(loaded.document), live: loaded.document.transcript,
