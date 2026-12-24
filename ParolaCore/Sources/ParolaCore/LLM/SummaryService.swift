@@ -308,12 +308,23 @@ public actor SummaryService {
     }
 
     #if canImport(FoundationModels)
+    /// Tokens an answer may take, about twice a full one: without a limit, one that loses its way keeps every app's requests waiting for minutes.
+    private static let longestAnswer = 2_500
+
+    /// Whether an answer broke off before its form was filled in.
+    @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
+    static func isUnfinished(_ error: any Error) -> Bool {
+        if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *), error is GeneratedContent.ParsingError { return true }
+        if let failure = error as? LanguageModelSession.GenerationError, case .decodingFailure = failure { return true }
+        return false
+    }
+
     @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
     private func summariseStructured(_ transcript: Transcript, options: SummaryOptions) async throws -> Summary {
         try LanguageModelFactory.requireOnDevice()
         let brief = SummaryService.isBrief(transcript)
         let meeting = options.style == .meeting
-        let options = brief || meeting ? SummaryService.namingLanguage(options, of: transcript).laidOut : options
+        let options = SummaryService.namingLanguage(options, of: transcript).laidOut
         let heard = meeting ? MeetingSummary.Heard(transcript, notesIn: options.outputLanguage) : nil
         let inWords = brief ? SummaryService.briefInstructions(for: options) : SummaryService.textInstructions(for: options)
         let instructions = SummaryService.structuredInstructions(for: options, brief: brief)
@@ -321,18 +332,19 @@ public actor SummaryService {
         let form = brief ? GenerableBriefSummary.generationSchema
             : meeting ? GenerableMeetingSummary.generationSchema : GenerableSummary.generationSchema
         let lookup = WordLookup(language: options.outputLanguage, limit: lookupLimit, makeTagger: makeTagger)
+        let limit = GenerationOptions(maximumResponseTokens: SummaryService.longestAnswer)
         return try await summarise(transcript, options: options, asks: Asks(
             overhead: instructions + SummaryService.written(form),
             part: { prompt in
                 let session = LanguageModelSession(instructions: instructions)
                 do {
-                    if brief { return try await session.respond(to: prompt, generating: GenerableBriefSummary.self).content.draft }
-                    guard let heard else { return try await session.respond(to: prompt, generating: GenerableSummary.self).content.draft }
-                    return try await session.respond(to: prompt, generating: GenerableMeetingSummary.self).content.draft(heard: heard)
-                } catch where LanguageModelFactory.isDeclined(error) {
+                    if brief { return try await session.respond(to: prompt, generating: GenerableBriefSummary.self, options: limit).content.draft }
+                    guard let heard else { return try await session.respond(to: prompt, generating: GenerableSummary.self, options: limit).content.draft }
+                    return try await session.respond(to: prompt, generating: GenerableMeetingSummary.self, options: limit).content.draft(heard: heard)
+                } catch where LanguageModelFactory.isDeclined(error) || SummaryService.isUnfinished(error) {
                     ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
                     // It minds filling in a form more than writing: the same part asked for as plain text is often answered.
-                    let plain = try? await LanguageModelSession(instructions: inWords).respond(to: prompt).content
+                    let plain = try? await LanguageModelSession(instructions: inWords).respond(to: prompt, options: limit).content
                     try Task.checkCancellation()
                     guard let plain, !CardMetadata.looksLikeRefusal(plain) else { throw FailureReason.modelError(error) }
                     return await SummaryService.parse(plain, heard: heard, lookup: lookup)
@@ -344,7 +356,7 @@ public actor SummaryService {
             outcome: { prompt in
                 do {
                     return try await LanguageModelSession(instructions: outcomeInstructions)
-                        .respond(to: prompt, generating: GenerableMeetingOutcome.self).content.outcome
+                        .respond(to: prompt, generating: GenerableMeetingOutcome.self, options: limit).content.outcome
                 } catch {
                     ParolaLog.error(.ai, "on-device summary model failed", [.error: .error(error)])
                     throw FailureReason.modelError(error)
@@ -718,14 +730,15 @@ public actor SummaryService {
 @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
 @Generable
 struct GenerableSummary: Sendable {
-    @Guide(description: "Two to four sentences in plain prose. No bullet points.")
-    var summary: String
-
-    @Guide(description: "Five to ten chapter markers covering the transcript in order.")
+    // The lists come first: asked for the text first, the model often starts on the chapters inside it and never finishes.
+    @Guide(description: "Five to ten chapter markers covering the transcript in order.", .maximumCount(10))
     var chapters: [GenerableChapter]
 
-    @Guide(description: "Concrete action items, one per entry; empty when none.")
+    @Guide(description: "Concrete action items, one per entry; empty when none.", .maximumCount(12))
     var actionItems: [String]
+
+    @Guide(description: "The summary itself, two to four sentences, laid out as the instructions ask.")
+    var summary: String
 
     var draft: SummaryDraft {
         SummaryDraft(

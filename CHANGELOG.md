@@ -61,6 +61,8 @@ The changes you are most likely to notice:
 - Add to Reminders… under a transcript's action items adds the ones you choose to a list in Apple Reminders, with the day when the text names one. Yours are already checked, and a task added before isn't added twice.
 - Professional tone keeps your numbers, times and names, and tells you when it wrote one that isn't in the text.
 - Hide personal data from online services, in Settings ▸ AI ▸ AI Services: the service gets placeholders, and the answer has the real words back on your Mac. The audio of a file transcribed online still goes out as it is.
+- A summary by Apple Intelligence is written in the recording's language. In Italian, Spanish, French and German it often came out in English.
+- A summary by Apple Intelligence no longer hangs for minutes when the answer loses its way, which also kept other apps waiting for it.
 
 ### iPhone and iPad
 - The iPhone and iPad app is in Spanish, French and German.
