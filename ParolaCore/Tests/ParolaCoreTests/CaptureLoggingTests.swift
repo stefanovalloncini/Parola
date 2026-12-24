@@ -129,7 +129,7 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "the microphone gave up after restarts that failed", [.error: .error(error), .attempt: .int(restartsWithoutAudio)])"#,
             #"ParolaLog.error( .audioCapture, "the microphone restart failed and will be tried again", [.error: .error(error), .attempt: .int(restartsWithoutAudio), .elapsed: .duration(wait)] )"#,
             #"ParolaLog.error(.audioCapture, "the microphone stopped sending audio")"#,
-            #"ParolaLog.notice(.audioCapture, "filled the microphone's restart gap with silence", [.elapsed: .duration(gap)])"#,
+            #"ParolaLog.notice(.audioCapture, "filled the microphone's gap with silence", [.elapsed: .duration(gap)])"#,
             #"ParolaLog.error( .audioRecording, "take cut short by a write failure", [.count: .int(writer.droppedChunks)] )"#,
             #"ParolaLog.error(.audioCapture, "the microphone did not stop in time; finishing the take without it")"#,
             #"ParolaLog.error(.audioCapture, "could not set the input device", [.count: .int(Int(status))])"#,
