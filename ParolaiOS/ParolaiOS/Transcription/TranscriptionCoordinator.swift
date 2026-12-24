@@ -159,6 +159,7 @@ final class TranscriptionCoordinator {
                 downloadProgress: progress,
                 progressHandler: { position in Task { @MainActor in self?.runPositionReported(position, token: token) } },
                 stageHandler: { stage in Task { @MainActor in self?.runStageReported(stage, token: token) } },
+                preparingHandler: { part in Task { @MainActor in self?.runPreparingReported(part, token: token) } },
                 linesHandler: { lines in Task { @MainActor in self?.runLinesReported(lines, token: token) } }
             )
         }
@@ -559,6 +560,11 @@ final class TranscriptionCoordinator {
             reportProgress(Self.checkStart, token: token)
         case .detectingSpeakers, .mixingTracks: break
         }
+    }
+
+    /// iOS ends a background task that seems to stand still before others, and reading in hours of sound takes minutes.
+    func runPreparingReported(_ part: Double, token: Int) {
+        reportProgress(Self.loadedStep + (Self.decodeStart - Self.loadedStep) * min(max(part, 0), 1), token: token)
     }
 
     private static let downloadShare = 0.15
