@@ -58,7 +58,8 @@ struct SearchResultRow: View {
     /// An entry with no transcript hit: its title matched, or its summary, notes or speakers did.
     private var legacyDetail: EntryRowDetail {
         if let matchedFileName {
-            return .snippet(SearchSnippetText.attributedTitle(matchedFileName, query: titleQuery ?? ""), timecode: nil, reservesTimecode: showsTimestamp)
+            let name = SearchSnippetText.attributedTitle(matchedFileName, query: titleQuery ?? "", font: DS.Font.secondary)
+            return .snippet(name, timecode: nil, reservesTimecode: showsTimestamp)
         }
         if match?.titleMatch == true {
             return .hits(EntryHitLines(lines: [], tags: Self.tags(titleMatch: true, hitCount: 0)))
