@@ -143,7 +143,7 @@ struct OpenThroughFilePickerTests {
         #expect(model.ruleLists.snippets.first?.replacement == "be right back")
     }
 
-    @Test("Import Settings applies the file's keys to the defaults it is given")
+    @Test("Import Settings reads the file first, and applies its keys to the defaults it is given")
     func settingsImport() async throws {
         let picker = TestFilePicker()
         let payload: [String: Any] = ["appTheme": "graphite", "useStreaming": true]
@@ -152,9 +152,14 @@ struct OpenThroughFilePickerTests {
         await picker.queueInputResponse([url])
         let defaults = temporaryDefaults()
 
-        let failure = await SettingsExportService.importSettings(using: picker, defaults: defaults)
+        guard case .read(let read) = await SettingsExportService.readSettings(using: picker, defaults: defaults) else {
+            Issue.record("expected the file to be read")
+            return
+        }
+        #expect(read.newPlaces.isEmpty)
+        #expect(defaults.object(forKey: "appTheme") == nil)
 
-        #expect(failure == nil)
+        SettingsExportService.apply(read.payload, defaults: defaults)
         #expect(defaults.string(forKey: "appTheme") == "graphite")
         #expect(defaults.bool(forKey: "useStreaming"))
     }
@@ -164,9 +169,10 @@ struct OpenThroughFilePickerTests {
         let defaults = temporaryDefaults()
         defaults.set("sage", forKey: "appTheme")
 
-        let failure = await SettingsExportService.importSettings(using: TestFilePicker(), defaults: defaults)
-
-        #expect(failure == nil)
+        guard case .cancelled = await SettingsExportService.readSettings(using: TestFilePicker(), defaults: defaults) else {
+            Issue.record("expected nothing to be read")
+            return
+        }
         #expect(defaults.string(forKey: "appTheme") == "sage")
         #expect(defaults.object(forKey: "useStreaming") == nil)
     }

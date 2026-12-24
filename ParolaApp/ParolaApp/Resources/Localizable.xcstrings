@@ -91503,31 +91503,89 @@
         }
       }
     },
-    "If you allow it, programs using the bridge can record audio, open or save files and change your AI services until you quit Parola.": {
+    "Import settings that send your transcripts?": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola Audio aufnehmen, Dateien öffnen oder sichern und deine KI-Dienste ändern."
+            "value": "Einstellungen importieren, die deine Transkripte senden?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si lo permites, los programas que usan el bridge podrán grabar audio, abrir o guardar archivos y cambiar tus servicios de IA hasta que salgas de Parola."
+            "value": "¿Importar ajustes que envían tus transcripciones?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront enregistrer de l'audio, ouvrir ou enregistrer des fichiers et modifier vos services d'IA jusqu'à ce que vous quittiez Parola."
+            "value": "Importer des réglages qui envoient vos transcriptions ?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se lo consenti, i programmi che usano il bridge potranno registrare l'audio, aprire o salvare file e modificare i tuoi servizi AI finché non esci da Parola."
+            "value": "Importare impostazioni che inviano le tue trascrizioni?"
+          }
+        }
+      }
+    },
+    "With this file, Parola can send transcripts or audio to: %@. Import it only if you know who made it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit dieser Datei kann Parola Transkripte oder Audio an folgende Ziele senden: %@. Importiere sie nur, wenn du weißt, von wem sie stammt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con este archivo, Parola puede enviar transcripciones o audio a: %@. Impórtalo solo si sabes quién lo ha creado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avec ce fichier, Parola peut envoyer des transcriptions ou de l'audio à : %@. Importez-le seulement si vous savez qui l'a créé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con questo file, Parola può inviare trascrizioni o audio a: %@. Importalo solo se sai chi l'ha creato."
+          }
+        }
+      }
+    },
+    "If you allow it, programs using the bridge can record audio, open or save files and change your AI services and Send To list until you quit Parola.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola Audio aufnehmen, Dateien öffnen oder sichern und deine KI-Dienste und die Liste „Senden an“ ändern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo permites, los programas que usan el bridge podrán grabar audio, abrir o guardar archivos y cambiar tus servicios de IA y la lista Enviar a hasta que salgas de Parola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront enregistrer de l'audio, ouvrir ou enregistrer des fichiers et modifier vos services d'IA et la liste Envoyer vers jusqu'à ce que vous quittiez Parola."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se lo consenti, i programmi che usano il bridge potranno registrare l'audio, aprire o salvare file e modificare i tuoi servizi AI e l'elenco Invia a finché non esci da Parola."
           }
         }
       }

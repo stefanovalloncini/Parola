@@ -58,13 +58,13 @@ extension ParolaAutomationServer {
                 args: [
                     .init(name: "destinations", kind: .any, required: true, summary: "Array of destination envelopes"),
                 ],
+                asksFirst: { args, model in Self.newPlace(in: args, model: model).map { .service($0.name) } },
                 handler: { args, ctx in
                     guard case .array(let raw)? = args.rawValue("destinations") else {
                         throw AutomationError.invalidArgs(field: "destinations", reason: "must be an array of destinations")
                     }
                     let json = try raw.map { try Self.resolvedEnvelope($0.jsonObject, testMode: ctx.model.mode == .test) }
-                    guard let data = try? JSONSerialization.data(withJSONObject: json),
-                          let decoded = try? JSONDecoder().decode([AnyDestination].self, from: data) else {
+                    guard let decoded = Self.decodeDestinations(json) else {
                         throw AutomationError.invalidArgs(field: "destinations", reason: "could not decode the given destinations")
                     }
                     ctx.model.delivery.setDestinations(decoded)
@@ -171,6 +171,18 @@ extension ParolaAutomationServer {
                 }
             ),
         ]
+    }
+
+    private static func decodeDestinations(_ json: [Any]) -> [AnyDestination]? {
+        guard let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
+        return try? JSONDecoder().decode([AnyDestination].self, from: data)
+    }
+
+    /// The first place off this Mac that no destination in the list sends to yet.
+    private static func newPlace(in args: AutomationArgs, model: AppModel) -> OutsidePlace? {
+        guard case .array(let raw)? = args.rawValue("destinations"), let rows = decodeDestinations(raw.map(\.jsonObject)) else { return nil }
+        let known = Set(model.delivery.destinations.compactMap(\.outsidePlace))
+        return rows.compactMap(\.outsidePlace).first { !known.contains($0) }
     }
 
     static func encodeOutcome(_ outcome: DeliveryOutcome) -> AutomationValue {

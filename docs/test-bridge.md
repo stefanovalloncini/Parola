@@ -430,20 +430,20 @@ A file whose row names an online service starts with that name, as in `▶ a.wav
 
 ## Asking first
 
-A program running as your macOS user can read `~/Library/Caches/Parola/bridge.token`, so it can drive the bridge with Parola's own grants: the microphone, Mac and app audio, and the folders Parola can open. Before the bridge records or touches a file the caller names, Parola asks the person at the Mac, once per launch.
+A program running as your macOS user can read `~/Library/Caches/Parola/bridge.token`, so it can drive the bridge with Parola's own grants: the microphone, Mac and app audio, and the folders Parola can open. Before the bridge records, touches a file the caller names or sends transcripts to a new place, Parola asks the person at the Mac, once per launch.
 
-Fifteen commands ask:
+Sixteen commands ask:
 
 | Asks to | Commands |
 |---|---|
 | Record audio | `startRecording`, `startDictation`, `toggleLiveCaptions` while captions are off, `setLiveCaptionsSource` while captions are on, and `runShortcut` for Record Microphone, Record System Audio, a `Record <app>` shortcut, or Live Captions while captions are off |
 | Read live captions | `getLiveCaptionsState`, whenever its reply would carry caption text (`partial`, `confirmedLines` or `displayedText` not empty). Nothing saves captions, so this is the one way another program could read what the microphone or a meeting app is saying while you run them |
 | Use a file | `transcribeFile`, `startBatch`, `addBatchFiles`, `dropFiles`, `exportWithSpec`, `exportAudio`, `exportDiagnostics` with a `path`, and `sendEntry` to an Obsidian folder (the folder its bookmark points at; the destination's `vaultPath` only when the bookmark no longer resolves) |
-| Send audio or transcripts to a host | `setAIServices`, when the rows add a service that sends off this Mac, or give one that exists another `kind`, `endpoint` or `transcriptionModel`, or a model that the Ollama on this Mac runs online. The question names the host (the endpoint's host for `custom` and `ollama`, the row's name for a server on this Mac, the provider for the others). Renaming, reordering, removing, changing a model or changing a row that stays on this Mac asks nothing |
+| Send audio or transcripts to a host | `setAIServices`, when the rows add a service that sends off this Mac, or give one that exists another `kind`, `endpoint` or `transcriptionModel`, or a model that the Ollama on this Mac runs online. The question names the host (the endpoint's host for `custom` and `ollama`, the row's name for a server on this Mac, the provider for the others). Renaming, reordering, removing, changing a model or changing a row that stays on this Mac asks nothing. `setDestinations` asks the same when its list holds a webhook, an Obsidian REST address or Notion that no destination sends to yet |
 
 `startBatch` and `addBatchFiles` name their first path in the question. Their `exportDir` raises no question of its own: one answer covers every file and folder until Parola quits.
 
-The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, words and snippets, the Send To list or an AI service change that sends nothing new off this Mac (a program can write those into Parola's defaults directly), for a delivery that only goes over the network (webhook, Obsidian REST, Notion) or to Bear or Apple Notes, for anything that stays inside the library, or for stopping a capture.
+The question comes after the arguments are checked and before the command runs, and before any check that the file exists, so it can't be used to probe a folder. Nothing asks for settings, words and snippets, or a change to the Send To list or the AI services that sends nothing new off this Mac, for a delivery to a webhook, Obsidian REST, Notion, Bear or Apple Notes already in the list, for anything that stays inside the library, or for stopping a capture.
 
 The first request that needs an answer puts an alert on screen: "Allow automation to record and use files?" Parola comes forward and the alert is a sheet on its main window, else on another titled window, else an app-modal alert. Don't Allow is the first button and the default, so a Return meant for another app can't approve it. Allow Until Quit is disabled for its first second on screen.
 
@@ -481,7 +481,7 @@ The bridge ships in Release too, but stays off unless `automationBridgeEnabled` 
 
 The caller the bridge has to withstand is a program running as your macOS user that holds none of Parola's grants (microphone, Mac and app audio, Accessibility, Desktop and Documents). It can read `bridge.token`, run the signed `parola` binary with its own pipes, write Parola's defaults and launch Parola with any arguments. A stricter token, a check of the client's signature and "off by default" all fail against it. Two things hold. The first is the question under [Asking first](#asking-first): only the person at the Mac can answer it, and the answer lives in memory. The second is that test mode exists in Debug builds only: a Release build ignores `--test-mode` and every flag that goes with it, so a program can't relaunch a notarised Parola into test mode to reach the test-only commands or to answer the question itself.
 
-TCP loopback is bound with `acceptLocalOnly = true`, so anyone on this machine can connect to it. If you don't trust your local user, don't run Debug builds with the bridge.
+The bridge listens on the loopback interface alone, so other computers can't reach it and anyone on this machine can connect to it; a command runs only with the token. If you don't trust your local user, don't run Debug builds with the bridge.
 
 Each command that reaches the bridge is logged to `~/Library/Caches/Parola/automation-audit-<pid>-<start>.jsonl` (rotated at 5 MB, kept for 7 days): its id, name, result and each argument's name with its kind and size (`"string(42)"`, `"array(3)"`, `"bool"`), never the value. A key, a prompt or a path sent over the bridge doesn't reach the file.
 

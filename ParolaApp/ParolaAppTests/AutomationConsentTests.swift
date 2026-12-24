@@ -270,7 +270,7 @@ struct AutomationConsentTests {
         withExtendedLifetime((silent.model, asking.model)) {}
     }
 
-    @Test("the sixteen commands that record, reach a file or repoint an AI service are the only ones that ask first")
+    @Test("the seventeen commands that record, reach a file or send transcripts to a new place are the only ones that ask first")
     func theCatalogAsksWhereItShould() throws {
         let rig = try makeRig()
         let asking = Set(rig.server.commandNames().filter { rig.server.command(named: $0)?.asksFirst != nil })
@@ -278,7 +278,7 @@ struct AutomationConsentTests {
             "startRecording", "startDictation", "toggleLiveCaptions", "setLiveCaptionsSource", "runShortcut",
             "getLiveCaptionsState",
             "transcribeFile", "startBatch", "addBatchFiles", "dropFiles", "exportWithSpec", "exportAudio", "exportDiagnostics", "sendEntry",
-            "simulateCall", "setAIServices",
+            "simulateCall", "setAIServices", "setDestinations",
         ]
         #expect(asking == expected)
         withExtendedLifetime(rig.model) {}
@@ -394,6 +394,39 @@ struct AutomationConsentTests {
         var kindChanged = second
         kindChanged.kind = .openAI
         #expect(reason([home, kindChanged]) == .service("OpenAI"))
+    }
+
+    private func webhook(_ id: String, _ address: String) -> AutomationValue {
+        .object(["kind": .string("webhook"), "config": .object([
+            "id": .string("6C9C1E1E-0000-0000-0000-0000000000\(id)"), "name": .string("Hook"), "urlText": .string(address),
+        ])])
+    }
+
+    @Test("a Send To destination off this Mac asks first, naming its host, and a denial leaves the list as it was")
+    func newDestinationsAsk() async throws {
+        let rig = try makeRig()
+        defer { withExtendedLifetime(rig.model) {} }
+        func set(_ rows: [AutomationValue]) async -> AutomationResponse {
+            await rig.server.dispatch(id: "d", cmd: "setDestinations", args: AutomationArgs(["destinations": .array(rows)]))
+        }
+        #expect(await set([webhook("01", "http://127.0.0.1:9/hook")]).ok)
+        #expect(rig.questions.reasons.isEmpty)
+
+        let refused = Task { await set([webhook("01", "https://hooks.example/one")]) }
+        #expect(await waitUntil { rig.questions.reasons.count == 1 })
+        #expect(rig.questions.reasons == [.service("hooks.example")])
+        rig.questions.click(.deny)
+        #expect(await refused.value.error?.code == "PERMISSION")
+        #expect(rig.model.delivery.destinations.compactMap(\.outsidePlace).isEmpty)
+
+        rig.model.delivery.setDestinations([.webhook(WebhookDestination(name: "Mine", urlText: "https://hooks.example/one"))])
+        let command = try #require(rig.server.command(named: "setDestinations"))
+        func reason(_ rows: [AutomationValue]) -> AutomationConsent.Reason? {
+            command.asksFirst?(AutomationArgs(["destinations": .array(rows)]), rig.model)
+        }
+        #expect(reason([webhook("02", "https://hooks.example/one")]) == nil)
+        #expect(reason([]) == nil)
+        #expect(reason([webhook("01", "https://hooks.example/two")]) == .service("hooks.example"))
     }
 
     @Test("test mode without the ask flag changes services without a question")

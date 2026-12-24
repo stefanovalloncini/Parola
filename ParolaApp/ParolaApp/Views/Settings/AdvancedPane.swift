@@ -5,6 +5,7 @@ struct AdvancedPane: View {
     @Environment(AppModel.self) private var model
     @State private var resetAllConfirming = false
     @State private var transferFailure: SettingsTransferFailure?
+    @State private var fileToConfirm: SettingsFile?
 
     var body: some View {
         SettingsForm {
@@ -18,7 +19,7 @@ struct AdvancedPane: View {
                         .accessibilityLabel("Export Settings…")
                         .axLeaf("Advanced.Button.ExportSettings")
                         Button("Import…") {
-                            Task { transferFailure = await SettingsExportService.importSettings(using: model.filePicker) }
+                            Task { await importSettings() }
                         }
                         .accessibilityLabel("Import Settings…")
                         .axLeaf("Advanced.Button.ImportSettings")
@@ -59,6 +60,28 @@ struct AdvancedPane: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(verbatim: Self.resetAllMessage())
+        }
+        .alert(
+            "Import settings that send your transcripts?",
+            isPresented: Binding(
+                get: { fileToConfirm != nil },
+                set: { if !$0 { fileToConfirm = nil } }
+            ),
+            presenting: fileToConfirm
+        ) { file in
+            Button("Import") { SettingsExportService.apply(file.payload) }
+            Button("Cancel", role: .cancel) {}
+        } message: { file in
+            Text("With this file, Parola can send transcripts or audio to: \(file.newPlaces.formatted(.list(type: .and).locale(AppFormat.locale))). Import it only if you know who made it.")
+        }
+    }
+
+    private func importSettings() async {
+        switch await SettingsExportService.readSettings(using: model.filePicker) {
+        case .cancelled: break
+        case .failed(let failure): transferFailure = failure
+        case .read(let file) where file.newPlaces.isEmpty: SettingsExportService.apply(file.payload)
+        case .read(let file): fileToConfirm = file
         }
     }
 

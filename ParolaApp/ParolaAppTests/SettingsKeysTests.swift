@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Parola
+import ParolaCore
 import ParolaTestSupport
 
 @Suite("Settings pane scope")
@@ -355,6 +356,47 @@ struct SettingsExportServiceTests {
 
         #expect(dst.object(forKey: "notASetting") == nil)
         #expect(dst.string(forKey: "appTheme") == "graphite")
+    }
+
+    @Test("a file names the places it would start sending transcripts to, and none this Mac already uses")
+    func importNamesNewPlaces() throws {
+        let (src, srcName) = makeSuite()
+        let (dst, dstName) = makeSuite()
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: srcName)
+            UserDefaults.standard.removePersistentDomain(forName: dstName)
+        }
+        var selection = LanguageModelSelection()
+        selection[.summary] = .custom(baseURL: try #require(URL(string: "https://chosen.example/v1")), model: "m")
+        selection[.chat] = .localModel(id: "qwen")
+        src.writeJSON([
+            AnyDestination.webhook(WebhookDestination(name: "Hook", autoSend: true, urlText: "https://hooks.example/one")),
+            .webhook(WebhookDestination(name: "Here", urlText: "http://localhost:9/hook")),
+        ], for: .destinations)
+        src.writeJSON([
+            AIServiceConfig(kind: .custom, name: "Lab", endpoint: URL(string: "https://models.example/v1"), model: "m"),
+            AIServiceConfig(kind: .groq, name: "Mine", model: "m"),
+            AIServiceConfig(kind: .ollama, name: "Ollama", model: "llama3"),
+        ], for: .aiServices)
+        src.writeJSON(selection, for: .languageModelSelection)
+        let payload = SettingsExportService.exportPayload(defaults: src)
+
+        #expect(SettingsExportService.newPlaces(in: payload, defaults: dst) == ["hooks.example", "models.example", "Groq", "chosen.example"])
+        #expect(SettingsExportService.newPlaces(in: payload, defaults: src).isEmpty)
+        #expect(SettingsExportService.newPlaces(in: ["appTheme": "dark"], defaults: dst).isEmpty)
+    }
+
+    @Test("a value no setting can hold is left out, and the rest of the file is taken")
+    func importSkipsUnstorableValues() {
+        let (dst, dstName) = makeSuite()
+        defer { UserDefaults.standard.removePersistentDomain(forName: dstName) }
+        dst.set("txt", forKey: "batchExportFormats")
+
+        SettingsExportService.apply(["batchExportFormats": NSNull(), "snippets": ["a": NSNull()], "appTheme": "dark"], defaults: dst)
+
+        #expect(dst.string(forKey: "batchExportFormats") == "txt")
+        #expect(dst.object(forKey: "snippets") == nil)
+        #expect(dst.string(forKey: "appTheme") == "dark")
     }
 
     @Test("this Mac's microphone stays out of a backup, and one in a file is not applied")

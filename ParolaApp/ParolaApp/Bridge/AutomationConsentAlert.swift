@@ -112,7 +112,7 @@ final class AutomationConsentAlert {
 
     private static func consequence(for reason: AutomationConsent.Reason) -> String {
         guard case .link(let action) = reason else {
-            return String(localized: "If you allow it, programs using the bridge can record audio, open or save files and change your AI services until you quit Parola.")
+            return String(localized: "If you allow it, programs using the bridge can record audio, open or save files and change your AI services and Send To list until you quit Parola.")
         }
         let links = String(localized: "If you allow it, links can start recordings and dictation until you quit Parola.")
         guard action == .dictate else { return links }
