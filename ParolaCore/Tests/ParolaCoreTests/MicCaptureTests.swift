@@ -170,10 +170,13 @@ final class FakeMicHardware: @unchecked Sendable {
     /// The host time `length` before now.
     func hostTime(before length: Duration) -> UInt64 {
         lock.withLock {
-            guard let manualStart, let manualNow else { return mach_absolute_time() }
-            let awake = manualStart.at.duration(to: manualNow) - slept - length
+            var start = mach_absolute_time(), awake = arrivalOffset
+            if let manualStart, let manualNow {
+                start = manualStart.host
+                awake = manualStart.at.duration(to: manualNow) - slept - length
+            }
             let ticks = AVAudioTime.hostTime(forSeconds: abs(awake / .seconds(1)))
-            return awake < .zero ? manualStart.host - ticks : manualStart.host + ticks
+            return awake < .zero ? start - ticks : start + ticks
         }
     }
 
@@ -202,8 +205,7 @@ final class FakeMicHardware: @unchecked Sendable {
             openInput: { [self] uid, exact in try open(uid, exact: exact) },
             hasInput: { [self] _ in lock.withLock { input } },
             inputName: { [self] uid in lock.withLock { uid.flatMap { devices[$0]?.name } ?? names.first } },
-            now: { [self] in lock.withLock { manualNow ?? ContinuousClock.now + arrivalOffset } },
-            asleep: { [self] in lock.withLock { slept } }
+            hostNow: { [self] in hostTime(before: .zero) }
         )
     }
 

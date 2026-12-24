@@ -155,6 +155,7 @@ Recordings:
 - In a recording of one app, what it played after a silence came too early, on top of your own words, and lines could go missing from the transcript. The end of your side could be cut off. Recordings you already have stay as they are.
 - In a meeting, your microphone stays in step with the other side: in long meetings, after a pause, and when it drops out for a while.
 - When a microphone drops out for a second and carries on, what you say next keeps its place in the recording. It used to move forward by the time that was missing.
+- What is said during a pause stays out of the recording. A moment of it could get in, and on a busy Mac several seconds.
 - A recording stops before the disk is full and says why, and Parola no longer says a recording was saved when it wasn't. It also records when the library is on another disk.
 - One failed step of the speech model no longer ends a recording or a meeting's live text.
 - A quit right after a meeting's Stop left its rough live text for good. Parola now finishes the full transcription at the next launch, or marks the text as live.

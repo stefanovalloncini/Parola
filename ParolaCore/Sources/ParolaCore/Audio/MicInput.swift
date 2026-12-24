@@ -200,15 +200,8 @@ struct MicHardware: Sendable {
     var hasInput: @Sendable (_ deviceUID: String?) -> Bool
     /// The name of the input a capture on `deviceUID` records from.
     var inputName: @Sendable (_ deviceUID: String?) -> String?
-    /// When a tap's buffer arrived, read on the tap's own thread; a restart's gap is measured on it, not on device host times.
-    var now: @Sendable () -> ContinuousClock.Instant = { .now }
-    /// How long the Mac has slept since it started: a gap counts only the time the take could have run.
-    var asleep: @Sendable () -> Duration = {
-        // In this order: a Mac that hasn't slept has both clocks equal, and the other way round goes below zero.
-        let awake = mach_absolute_time()
-        let slept = mach_continuous_time() - awake
-        return .seconds(AVAudioTime.seconds(forHostTime: slept))
-    }
+    /// The host time now, which the capture counts pauses and arrivals on; it stands still while the Mac sleeps, as a take does.
+    var hostNow: @Sendable () -> UInt64 = { mach_absolute_time() }
 
     static let live = MicHardware(
         openInput: { try AudioEngineInput(deviceUID: $0, exact: $1) },
