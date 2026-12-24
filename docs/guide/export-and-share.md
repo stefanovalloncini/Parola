@@ -11,6 +11,8 @@ Press ⇧⌘C to copy the whole transcript, or ⌥⌘C to copy it with the times
 3. Look at the preview. Turn times and speaker names on or off until it's right.
 4. Click **Export…** and choose where the file goes.
 
+![The Export window set to subtitles, with the choices on the left and a preview on the right](../../site/src/assets/shots/export-light.png)
+
 What to choose:
 
 | You want | Format |

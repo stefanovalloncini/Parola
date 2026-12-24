@@ -14,6 +14,8 @@ If one recording should always be at hand, right-click it and choose **Pin**.
 
 Type in the field at the top right (⌥⌘F). It looks in titles, in everything that was said, in summaries and in your notes, and shows the lines it found. Click a line to open the recording there.
 
+![A search for launch, with the lines it found under each recording](../../site/src/assets/shots/search-light.png)
+
 Parola looks for recordings that have all your words, wherever they are. If none does, it shows the ones that have some of them. For an exact phrase, use quotes: "weekly sync". Accents and capitals don't matter.
 
 The buttons above the results narrow them down. You can also type the same thing:

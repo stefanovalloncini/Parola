@@ -8,6 +8,8 @@ If Parola writes "post gress" and you mean "Postgres", teach it once.
 2. Type what Parola writes on the left, and what it should write on the right.
 3. Under **Applies To**, choose dictation, transcripts, or both.
 
+![The list of words in Settings: what Parola hears, what it writes, and a star on one of them](../../site/src/assets/shots/words-light.png)
+
 From then on the word is replaced in everything new. Transcripts you already have stay as they are; for those, use [Replace](correct-a-transcript.md#fix-the-words).
 
 While you dictate with a Whisper model, these words are also given to the model beforehand, so it's more likely to hear them right in the first place. The ones you star go first. For files and recordings, **Custom vocabulary** in Settings ▸ Transcription ▸ Transcription Defaults does the same: names separated by commas, for Whisper only.
