@@ -88,6 +88,9 @@ struct RunLanding {
         transcribedAgainInFull = transcribed && transcript.audioTrack == nil && !transcript.segments.isEmpty
     }
 
+    /// The words are the take's live text, which its entry says until a full transcription replaces them.
+    var isLiveText: Bool { kind == .liveTake || kind == .backgroundLiveTake }
+
     var policy: LandingPolicy { kind.policy }
 
     /// A conversation's audio is its mix, which the entry takes; its sidecars go beside its first track, under its title.
@@ -397,7 +400,8 @@ extension AppModel {
                     folderID: folderID,
                     conversationSpeakers: landing.conversationSpeakers,
                     speakerCandidates: landing.speakerCandidates,
-                    isFullTranscription: landing.isFullTranscription
+                    isFullTranscription: landing.isFullTranscription,
+                    isLiveText: landing.isLiveText
                 )
                 self?.audioRemoval.entryLanded(entry.id)
                 self?.place(entry, landing, navigation: navigation)

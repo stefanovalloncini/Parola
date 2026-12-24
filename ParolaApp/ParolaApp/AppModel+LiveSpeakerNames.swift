@@ -2,7 +2,7 @@ import Foundation
 import ParolaCore
 
 /// The names a take's speakers were given while it recorded, settled to people when it lands.
-struct LiveSpeakerNaming: Equatable, Sendable {
+struct LiveSpeakerNaming: Codable, Equatable, Sendable {
     /// Each label the take gave → the person's name it lands under.
     var renames: [String: String] = [:]
     var people: [String: UUID] = [:]

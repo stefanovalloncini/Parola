@@ -144,7 +144,7 @@ struct ContentSheetsModifier: ViewModifier {
 
     private var recoveryTitle: String {
         switch model.pendingRecovery?.kind {
-        case .recording, .micTrack: String(localized: "Restore recovered recording?")
+        case .recording, .micTrack, .livePass: String(localized: "Restore recovered recording?")
         case .fileTranscription: String(localized: "Transcribe \(model.pendingRecovery?.sourceName ?? "the file") again?")
         case nil: ""
         }
@@ -205,14 +205,14 @@ extension View {
 enum RecoveryPromptCopy {
     nonisolated static func accept(_ checkpoint: RecoveryCheckpoint, bundle: Bundle = .main) -> String {
         switch checkpoint.kind {
-        case .recording, .micTrack: String(localized: "Open Recording", bundle: bundle)
+        case .recording, .micTrack, .livePass: String(localized: "Open Recording", bundle: bundle)
         case .fileTranscription: String(localized: "Transcribe", bundle: bundle)
         }
     }
 
     nonisolated static func decline(_ checkpoint: RecoveryCheckpoint, bundle: Bundle = .main) -> String {
         switch checkpoint.kind {
-        case .recording, .micTrack: String(localized: "Save to Library", bundle: bundle)
+        case .recording, .micTrack, .livePass: String(localized: "Save to Library", bundle: bundle)
         case .fileTranscription where checkpoint.isTake: String(localized: "Save Without Transcript", bundle: bundle)
         case .fileTranscription: String(localized: "Not Now", bundle: bundle)
         }
@@ -220,7 +220,7 @@ enum RecoveryPromptCopy {
 
     nonisolated static func message(_ checkpoint: RecoveryCheckpoint, bundle: Bundle = .main) -> String {
         switch checkpoint.kind {
-        case .recording, .micTrack:
+        case .recording, .micTrack, .livePass:
             return String(localized: "Parola quit while recording.", bundle: bundle)
         case .fileTranscription:
             let name = checkpoint.sourceName
