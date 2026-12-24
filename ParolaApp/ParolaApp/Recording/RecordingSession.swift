@@ -1,6 +1,29 @@
 import Foundation
 import ParolaCore
 
+/// Holds the Mac's clock, which can be set, against one that can't.
+struct TakeClockWatch<Steady: Clock<Duration>> {
+    private let steady: Steady
+    private var wall: Date
+    private var instant: Steady.Instant
+
+    init(beside steady: Steady, wall: Date = Date()) {
+        self.steady = steady
+        self.wall = wall
+        instant = steady.now
+    }
+
+    /// How far the two have come apart since the last time that was told, once it is enough to misplace a marker.
+    mutating func jump(wall now: Date = Date()) -> TimeInterval? {
+        let steadyNow = steady.now
+        let apart = now.timeIntervalSince(wall) - instant.duration(to: steadyNow) / .seconds(1)
+        guard abs(apart) > 0.25 else { return nil }
+        wall = now
+        instant = steadyNow
+        return apart
+    }
+}
+
 struct RecordingSession: Equatable, Sendable {
     /// Why a take's text zone has no live words: the transcript comes after Stop, or the session stopped partway.
     enum LiveTextNote: Equatable, Sendable {
@@ -242,6 +265,12 @@ struct RecordingSession: Equatable, Sendable {
         startedAt = date
         state = .recording
         return true
+    }
+
+    /// The Mac's clock was set, or the Mac slept: the take's own dates move along, so its time, markers and notes go on from where they were.
+    mutating func clockMoved(by jump: TimeInterval) {
+        startedAt = startedAt?.addingTimeInterval(jump)
+        if case .paused(let since) = state { state = .paused(since: since.addingTimeInterval(jump)) }
     }
 
     @discardableResult

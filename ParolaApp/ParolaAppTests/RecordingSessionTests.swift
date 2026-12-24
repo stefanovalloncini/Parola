@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import Parola
 import ParolaCore
+import ParolaTestSupport
 
 @Suite("Recording session")
 struct RecordingSessionTests {
@@ -39,6 +40,36 @@ struct RecordingSessionTests {
         #expect(resumed2)
         #expect(take.elapsed(at: t0.addingTimeInterval(110)) == 30)
         #expect(take.pauses == [10, 20])
+    }
+
+    @Test("a clock put right in the middle of a take changes neither its time nor where its markers and pauses fall")
+    func clockSetDuringTheTake() {
+        let year: TimeInterval = 365 * 86_400
+        var take = session()
+        _ = take.markCapturing(at: t0)
+        take.clockMoved(by: -year)
+        #expect(take.elapsed(at: t0.addingTimeInterval(60 - year)) == 60)
+        #expect(take.addMarker(at: t0.addingTimeInterval(70 - year)) == 70)
+        _ = take.pause(at: t0.addingTimeInterval(80 - year))
+        take.clockMoved(by: year)
+        _ = take.resume(at: t0.addingTimeInterval(100))
+        #expect(take.elapsed(at: t0.addingTimeInterval(110)) == 90)
+    }
+
+    @Test("the clock's watch tells a clock set back and forward once each, small steps once they add up, and nothing while the two agree")
+    func clockWatchTellsJumps() {
+        let steady = TestClock()
+        var watch = TakeClockWatch(beside: steady, wall: t0)
+        func jump(_ wall: TimeInterval, after seconds: Int) -> TimeInterval? {
+            steady.advance(by: .seconds(seconds))
+            return watch.jump(wall: t0.addingTimeInterval(wall)).map { ($0 * 10).rounded() / 10 }
+        }
+        #expect(jump(60, after: 60) == nil)
+        #expect(jump(61 - 3_600, after: 1) == -3_600)
+        #expect(jump(62 - 3_600, after: 1) == nil)
+        #expect(jump(63, after: 1) == 3_600)
+        #expect(jump(73.2, after: 10) == nil)
+        #expect(jump(83.4, after: 10) == 0.4)
     }
 
     @Test("pause, resume and stop only apply where they make sense")

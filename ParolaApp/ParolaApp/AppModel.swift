@@ -5065,8 +5065,11 @@ final class AppModel {
         stopTakeSampler()
         takeSampler = Task { @MainActor [weak self] in
             var tick = ContinuousClock.now
+            // It stands still in sleep, as the recording does.
+            var clock = TakeClockWatch(beside: SuspendingClock())
             while !Task.isCancelled {
                 guard let self else { return }
+                if let jump = clock.jump() { self.updateSession(of: take.id) { $0.clockMoved(by: jump) } }
                 self.sampleTake(meter, take: take)
                 self.watchSilence()
                 tick = Self.nextSampleTick(after: tick, now: .now, takeElapsed: self.runningClockElapsed(of: take))
@@ -6419,9 +6422,17 @@ final class AppModel {
         return true
     }
 
-    /// One last tick, as the sampler would have taken, then none until the take resumes.
+    /// One last tick, as the sampler would have taken, then none until the take resumes; only the Mac's clock is still looked at, once a second.
     private func restTakeSampler(_ take: TakeContext) {
         stopTakeSampler()
+        takeSampler = Task { @MainActor [weak self] in
+            var clock = TakeClockWatch(beside: ContinuousClock())
+            while true {
+                try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(500), clock: .continuous)
+                guard !Task.isCancelled, let self, self.recording?.takeID == take.id, self.recording?.isPaused == true else { return }
+                if let jump = clock.jump() { self.updateSession(of: take.id) { $0.clockMoved(by: jump) } }
+            }
+        }
         guard takeReadoutsOwner == take.id, let meter = recordingLevelMeter else { return }
         sampleTake(meter, take: take)
     }
