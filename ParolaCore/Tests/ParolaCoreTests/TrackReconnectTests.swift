@@ -75,7 +75,10 @@ struct TrackReconnectTests {
         func makeTap() throws -> TapHandler { try Self.handler(on: format, writer: writer, pulse: TapPulse(), timeline: nil, hostTimeline: time) }
         var tap = try makeTap()
         let take = quiet.reduce(0) { $0 + $1 + 1 }
-        let start = AudioGetCurrentHostTime() - Self.host(take + 60)
+        let now = AudioGetCurrentHostTime()
+        // The take lies in the past, and a Mac that has just started has no hour of it.
+        guard now > Self.host(take + 60) else { return }
+        let start = now - Self.host(take + 60)
         ProcessTapAudioSource.begin(time, meter: LevelMeter(), writer: writer, format: Self.output, at: start)
         let margin = ProcessTapAudioSource.quietMargin / .seconds(1)
         var tenths = 0, longestWait = 0
@@ -150,7 +153,9 @@ struct TrackReconnectTests {
     @Test("holes too short to fill add up to silence that is, and stamps that only jitter add none", arguments: [0.03, 0.09, 0])
     func shortHolesAddUp(hole: Double) {
         let time = HostTimeline(oneApp: true)
-        let start = AudioGetCurrentHostTime() - Self.host(8_000)
+        let now = AudioGetCurrentHostTime()
+        guard now > Self.host(8_000) else { return }
+        let start = now - Self.host(8_000)
         time.begin(at: start)
         var at = 0.0, holes = 0.0, filled = 0.0
         for buffer in 0..<90_000 {
