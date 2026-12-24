@@ -359,16 +359,17 @@ struct MicTimelineTests {
         // At 44.1 kHz a buffer isn't a whole number of ticks.
         let seconds = 4_096 / 44_100.0
         let length = AVAudioTime.hostTime(forSeconds: seconds), start = AVAudioTime.hostTime(forSeconds: 10)
-        func place(at seconds: Double, isNewEngine: Bool = false) -> HostTimeline.Place? {
+        func place(at seconds: Double, isNewEngine: Bool = false) -> HostTimeline.Place {
             let stamp = start + AVAudioTime.hostTime(forSeconds: seconds)
-            return timeline.place(stamp: stamp, length: length, arrival: stamp + length, earliest: 0, isNewEngine: isNewEngine)
+            let buffer = MicHandover(stamp: stamp, length: length, arrival: stamp + length, heldUp: 0, smallestDelay: 0, earlier: 0)
+            return timeline.place(buffer, isNewEngine: isNewEngine)
         }
         let step = seconds * (1 - drift), buffers = Int(36_000 / seconds)
         for index in 0..<buffers {
-            let placed = try #require(place(at: Double(index) * step, isNewEngine: index == 0))
+            let placed = place(at: Double(index) * step, isNewEngine: index == 0)
             try #require(placed.gap == nil && placed.pausedParts.isEmpty, "buffer \(index)")
         }
-        let gap = try #require(place(at: Double(buffers) * step + 1.2)?.gap)
+        let gap = try #require(place(at: Double(buffers) * step + 1.2).gap)
         #expect(abs(gap.wallSeconds - 1.2) <= 0.001, "\(gap)")
     }
 

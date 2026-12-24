@@ -63,12 +63,10 @@ public actor MicAudioSource: LiveAudioSource {
     private var timeline = HostTimeline()
     /// The engine the last written buffer came from.
     private var writtenEngine: Int?
+    private var notedEngine: Int?
     private var engineCount = 0
     /// Each engine's converter, by engine, so a buffer still queued from an engine that gave way converts as its own.
     private var converters: [Int: AVAudioConverter] = [:]
-    /// When the last written buffer's last sample was captured, or when it arrived if it carries no capture time, for the mute
-    /// of what its converter still held.
-    private var lastCapturedEnd: ContinuousClock.Instant?
 
     private struct Session {
         var outputURL: URL?
@@ -206,7 +204,6 @@ public actor MicAudioSource: LiveAudioSource {
         timeline = HostTimeline()
         writtenEngine = nil
         converters = [:]
-        lastCapturedEnd = nil
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
             bufferingPolicy: .bufferingNewest(Self.maxBufferedTapChunks)
         )
@@ -443,7 +440,7 @@ public actor MicAudioSource: LiveAudioSource {
     ) throws -> OpenedInput {
         guard let outFormat = captureFormat() else { throw MicrophoneUnavailable(.unusableFormat) }
         let hostNow = hardware.hostNow
-        var bound = ArrivalBound(openedAt: hostNow())
+        var handovers = MicHandoverWatch(openedAt: hostNow())
         let fresh: any MicInputEngine
         do {
             fresh = try hardware.openInput(deviceUID, exact)
@@ -482,16 +479,14 @@ public actor MicAudioSource: LiveAudioSource {
             let arrivedAt = hostNow()
             gate.beat()
             pulse.beat()
-            let length = AVAudioTime.hostTime(forSeconds: Double(buffer.frameLength) / tapFormat.sampleRate)
-            let earliest = bound.earliestStart(arrival: arrivedAt, length: length)
+            let handover = handovers.next(
+                stamp: time.isHostTimeValid && time.hostTime != 0 ? time.hostTime : nil,
+                length: AVAudioTime.hostTime(forSeconds: Double(buffer.frameLength) / tapFormat.sampleRate), arrival: arrivedAt
+            )
             guard !writer.isPaused else { return }
             let copied = if let mixer { mixer.mix(buffer) } else { Self.copy(buffer) }
             guard let copy = copied else { return }
-            let hostTime = time.isHostTimeValid ? time.hostTime : nil
-            let box = BufferBox(
-                buffer: copy, length: length, capturedAt: hostTime.map { Self.instant(ofHostTime: $0) }, hostTime: hostTime,
-                arrivedAt: arrivedAt, earliest: earliest, engine: engineID
-            )
+            let box = BufferBox(buffer: copy, handover: handover, arrivedAt: Self.instant(ofHostTime: arrivedAt), engine: engineID)
             if case .dropped = continuation.yield(box) { writer.noteDrop() }
         }
 
@@ -776,15 +771,18 @@ public actor MicAudioSource: LiveAudioSource {
     }
 
     private func write(box: BufferBox) {
-        levelMeter.record(AudioLevel.normalised(of: box.buffer), capturedAt: box.capturedAt, allZeros: AudioLevel.isAllZeros(box.buffer))
+        let level = AudioLevel.normalised(of: box.buffer), allZeros = AudioLevel.isAllZeros(box.buffer)
+        var capturedAt: ContinuousClock.Instant?
+        defer { levelMeter.record(level, capturedAt: capturedAt, allZeros: allZeros) }
 
         guard let current = session, let converter = converters[box.engine],
               box.buffer.format == converter.inputFormat, !current.writer.isPaused else { return }
+        noteDelay(of: box)
         let isNewEngine = box.engine != writtenEngine
-        let rate = box.buffer.format.sampleRate, length = Double(box.buffer.frameLength) / rate
-        guard let place = timeline.place(
-            stamp: box.hostTime, length: box.length, arrival: box.arrivedAt, earliest: box.earliest, isNewEngine: isNewEngine
-        ) else { return }
+        let rate = box.buffer.format.sampleRate
+        let place = timeline.place(box.handover, isNewEngine: isNewEngine)
+        capturedAt = place.heardAt.map { Self.instant(ofHostTime: $0, now: box.handover.arrival, clockNow: box.arrivedAt) }
+        guard !place.isLeftOut else { return }
         if isNewEngine || place.gap != nil || !place.pausedParts.isEmpty, let writtenEngine { flushConverter(of: writtenEngine, into: current) }
         if isNewEngine {
             converters = converters.filter { $0.key >= box.engine }
@@ -794,29 +792,33 @@ public actor MicAudioSource: LiveAudioSource {
             ParolaLog.notice(.audioCapture, "filled the microphone's gap with silence", [.elapsed: .duration(gap)])
             current.writer.writeSilence(gap, format: current.outputFormat)
         }
-        var capturedAt = box.capturedAt
+        if let captureMute, let channel = box.buffer.floatChannelData?[0] {
+            let samples = UnsafeMutableBufferPointer(start: channel, count: Int(box.buffer.frameLength))
+            if let capturedAt {
+                captureMute.silence(samples, startingAt: capturedAt, sampleRate: Int(rate))
+            } else {
+                captureMute.silence(samples, endingAt: box.arrivedAt, sampleRate: Int(rate))
+            }
+        }
         for part in place.pausedParts {
             box.buffer.leaveOut(Int((part.lowerBound.wallSeconds * rate).rounded())..<Int((part.upperBound.wallSeconds * rate).rounded()))
             if part.lowerBound == .zero { capturedAt = capturedAt.map { $0 + part.upperBound } }
         }
-        guard box.buffer.frameLength > 0 else { return }
-        let capturedEnd = box.capturedAt.map { $0 + .seconds(length) } ?? Self.instant(ofHostTime: box.arrivedAt)
-        lastCapturedEnd = capturedEnd
-        guard let outBuffer = StreamChunkConverter.convert(
+        guard box.buffer.frameLength > 0, let outBuffer = StreamChunkConverter.convert(
             chunk: box.buffer,
             with: converter,
             to: current.outputFormat,
             reusing: &outputScratch
         ) else { return }
-        if let captureMute, let channel = outBuffer.floatChannelData?[0] {
-            let samples = UnsafeMutableBufferPointer(start: channel, count: Int(outBuffer.frameLength))
-            if let capturedAt {
-                captureMute.silence(samples, startingAt: capturedAt)
-            } else {
-                captureMute.silence(samples, endingAt: capturedEnd)
-            }
-        }
         current.writer.write(outBuffer)
+    }
+
+    /// Says once per engine how long after its stamped end a buffer arrives at best, once enough of them have come.
+    private func noteDelay(of box: BufferBox) {
+        guard box.engine != notedEngine, box.handover.stamp != nil, box.handover.earlier >= 20 else { return }
+        notedEngine = box.engine
+        let delay = HostTimeline.milliseconds(box.handover.smallestDelay)
+        ParolaLog.notice(.audioCapture, "the microphone hands its sound over this many milliseconds late", [.offset: .int(delay)])
     }
 
     /// A converter holds back the end of what it was given until more comes. Before a gap or a pause, and from an engine that gave
@@ -836,9 +838,6 @@ public actor MicAudioSource: LiveAudioSource {
                 return nil
             }
             guard status != .error, tail.frameLength > 0 else { return }
-            if let captureMute, let end = lastCapturedEnd, let channel = tail.floatChannelData?[0] {
-                captureMute.silence(UnsafeMutableBufferPointer(start: channel, count: Int(tail.frameLength)), endingAt: end)
-            }
             current.writer.write(tail)
         }
     }
@@ -1013,26 +1012,15 @@ private final class EngineBox: @unchecked Sendable {
 /// Unchecked Sendable: each box owns a freshly-copied PCM buffer, handed off once to a single consumer.
 private final class BufferBox: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
-    /// How long it lasts, in host time.
-    let length: UInt64
-    let capturedAt: ContinuousClock.Instant?
-    let hostTime: UInt64?
-    /// The host time at which the tap handed it over.
-    let arrivedAt: UInt64
-    /// The earliest host time its first sample can have been heard at.
-    let earliest: UInt64
+    let handover: MicHandover
+    /// When the tap handed it over.
+    let arrivedAt: ContinuousClock.Instant
     /// Which of the capture's engines delivered it.
     let engine: Int
-    init(
-        buffer: AVAudioPCMBuffer, length: UInt64, capturedAt: ContinuousClock.Instant?, hostTime: UInt64?, arrivedAt: UInt64,
-        earliest: UInt64, engine: Int
-    ) {
-        self.length = length
-        self.earliest = earliest
-        self.arrivedAt = arrivedAt
+    init(buffer: AVAudioPCMBuffer, handover: MicHandover, arrivedAt: ContinuousClock.Instant, engine: Int) {
         self.buffer = buffer
-        self.capturedAt = capturedAt
-        self.hostTime = hostTime
+        self.handover = handover
+        self.arrivedAt = arrivedAt
         self.engine = engine
     }
 }

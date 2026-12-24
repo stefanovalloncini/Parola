@@ -13,6 +13,8 @@ final class HostTimeline: Sendable {
     /// The part of the time by which a microphone's clock may run fast or slow without it counting as a gap: the mixer paces
     /// up to `driftTolerance` over the whole take, and silence here would hide the drift from it.
     static let micDrift = 0.75 * MeetingTakeMixer.driftTolerance
+    /// The longest a microphone may usually take to hand a buffer over. One that always takes longer has wrong stamps instead.
+    static let micUsualDelay: Duration = .milliseconds(250)
 
     private enum Position {
         case notStarted
@@ -43,22 +45,27 @@ final class HostTimeline: Sendable {
             return moment
         }
 
-        /// When a microphone's buffer was heard, or nil for one that can only follow the last. `earliest` is given after a pause and
-        /// for a new engine. Virtual inputs stamp times that are off by half a minute: a stamp that can't be true gives way to the
-        /// buffer's arrival, or to the file's end when it lies before that, and the engine's later ones are corrected by as much.
-        mutating func heard(_ stamp: UInt64?, length: UInt64, arrival: UInt64, earliest: UInt64?) -> UInt64? {
-            let byArrival = arrival - min(length, arrival), slack = UInt64(HostTimeline.micJitter)
-            guard let stamp else { return earliest == nil ? nil : byArrival }
+        /// When a microphone's buffer was heard, or nil for one that can only follow the last. After a pause and for a new engine
+        /// it is `isUnsettled`: nothing in the file bounds it, only how the tap hands buffers over. Virtual inputs stamp times
+        /// that are off by half a minute: a stamp that can't be true gives way to the buffer's arrival, or to the file's end when
+        /// it lies before that, and the engine's later ones are corrected by as much.
+        mutating func heard(_ buffer: MicHandover, isUnsettled: Bool) -> UInt64? {
+            let byArrival = buffer.arrival - min(buffer.length, buffer.arrival), slack = UInt64(HostTimeline.micJitter)
+            guard let stamp = buffer.stamp else { return isUnsettled ? byArrival : nil }
             let start = stamp &+ correction
-            if start > byArrival + slack || start + slack < earliest ?? 0 {
+            let usual = min(max(buffer.smallestDelay &- Int64(bitPattern: correction), 0), HostTimeline.usualDelay)
+            if start > byArrival + slack || isUnsettled && start + slack + buffer.heldUp + UInt64(usual) < byArrival {
                 correction = byArrival &- stamp
                 return byArrival
             }
-            if earliest == nil, case .counting(let reached) = position, pastPauses(start) + slack < reached {
+            guard !isUnsettled, case .counting(let reached) = position else { return start }
+            // The buffer before it reached past the latest resume, so all of this one was heard after it.
+            let following = max(start, pauses.last?.upperBound ?? 0)
+            if following + slack < reached {
                 correction = reached &- stamp
                 return nil
             }
-            return start
+            return following
         }
     }
 
@@ -155,24 +162,31 @@ final class HostTimeline: Sendable {
         var gap: Duration?
         /// What of it was heard in a pause and stays out of the take, counted from its start, the last part first.
         var pausedParts: [Range<Duration>] = []
+        /// When its first sample was heard; nil when only its arrival tells.
+        var heardAt: UInt64?
+        /// All of it was heard in a pause.
+        var isLeftOut = false
     }
 
-    /// Places a microphone's buffer of `length` that reached the capture at `arrival` and can't have been heard before `earliest`;
-    /// the file then ends with it. Nil when all of it was heard in a pause.
-    func place(stamp: UInt64?, length: UInt64, arrival: UInt64, earliest: UInt64, isNewEngine: Bool) -> Place? {
+    /// Places a microphone's buffer; unless it is left out, the file then ends with it.
+    func place(_ buffer: MicHandover, isNewEngine: Bool) -> Place {
         state.withLock { state in
-            if case .paused = state.position { return nil }
             if isNewEngine { state.correction = 0 }
-            let isUnsettled = isNewEngine || state.resumedAt != nil
-            guard let start = state.heard(stamp, length: length, arrival: arrival, earliest: isUnsettled ? earliest : nil) else {
+            let length = buffer.length
+            guard let start = state.heard(buffer, isUnsettled: isNewEngine || state.resumedAt != nil) else {
                 if case .counting(let reached) = state.position { state.position = .counting(from: reached + length) }
-                return Place()
+                return Place(heardAt: buffer.stamp.map { $0 &+ state.correction })
             }
+            var place = Place(heardAt: start)
             let reachesResume = state.resumedAt.map { start + length > $0 } ?? false
             if reachesResume { state.resumedAt = nil }
             let from = state.pastPauses(start), to = state.pastPauses(start + length)
-            guard to > from else { return nil }
-            var place = Place()
+            guard to > from else {
+                // The take's track is placed by the first buffer that comes, so the file counts from there too.
+                if case .notStarted = state.position { state.position = .counting(from: from) }
+                place.isLeftOut = true
+                return place
+            }
             for pause in state.pauses.reversed() {
                 guard pause.upperBound > start else { break }
                 let part = pause.clamped(to: start..<(start + length))
@@ -192,6 +206,7 @@ final class HostTimeline: Sendable {
     }
 
     private static let micJitter = Int64(ticks(UInt64(micThreshold / .nanoseconds(1))))
+    private static let usualDelay = Int64(ticks(UInt64(micUsualDelay / .nanoseconds(1))))
 
     private static func duration(_ ticks: UInt64) -> Duration {
         .nanoseconds(Int64(nanoseconds(ticks)))
@@ -218,6 +233,10 @@ final class HostTimeline: Sendable {
         scaled(ticks, by: timebase.numer, over: timebase.denom)
     }
 
+    static func milliseconds(_ ticks: Int64) -> Int {
+        Int((Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1e6).rounded())
+    }
+
     static func ticks(_ nanoseconds: UInt64) -> UInt64 {
         scaled(nanoseconds, by: timebase.denom, over: timebase.numer)
     }
@@ -227,21 +246,47 @@ final class HostTimeline: Sendable {
     }
 }
 
-/// The earliest moment a microphone's buffer can have been heard, told by how its tap hands buffers over: as late as they were
-/// held up, and never before the engine was asked for.
-struct ArrivalBound {
-    private var last: UInt64
-    private var heldUp: Int64 = 0
+/// A microphone's buffer as its tap handed it over, in host time.
+struct MicHandover {
+    /// When its first sample was heard, as the input says it; nil when it says nothing, or what it said of the buffer before.
+    let stamp: UInt64?
+    let length: UInt64
+    let arrival: UInt64
+    /// How long it can have been held up, told by how the buffers before it came in.
+    let heldUp: UInt64
+    /// The least that a buffer of this engine before it took from its stamped end to its arrival, below zero for stamps ahead of
+    /// it, and how many there were.
+    let smallestDelay: Int64
+    let earlier: Int
+}
 
+/// Watches how an engine's tap hands its buffers over, on the tap's thread, in a pause too.
+struct MicHandoverWatch {
+    private var lastArrival: UInt64
+    private var lastStamp: UInt64 = 0
+    private var heldUp: Int64 = 0
+    private var smallestDelay: Int64?
+    private var count = 0
+
+    /// No buffer was heard before `openedAt`, when the engine was asked for.
     init(openedAt: UInt64) {
-        last = openedAt
+        lastArrival = openedAt
     }
 
-    mutating func earliestStart(arrival: UInt64, length: UInt64) -> UInt64 {
-        let length = Int64(length), late = Int64(bitPattern: arrival &- last) - length
-        last = arrival
-        // Buffers that were held up come in one go afterwards; what is left once they come in step again was a gap.
-        heldUp = max(0, heldUp + late - (abs(late) < length / 2 ? heldUp / 4 : 0))
-        return arrival - min(arrival, UInt64(length + heldUp))
+    mutating func next(stamp: UInt64?, length: UInt64, arrival: UInt64) -> MicHandover {
+        let late = Int64(bitPattern: arrival &- lastArrival) - Int64(length)
+        lastArrival = arrival
+        // Buffers that were held up come faster than they are long afterwards; what is left once they come in step was a gap.
+        heldUp = max(0, heldUp + late - (abs(late) < Int64(length / 4) ? heldUp / 2 : 0))
+        let stands = stamp.map { $0 >= lastStamp && $0 - lastStamp < length / 2 } ?? false
+        let handover = MicHandover(
+            stamp: stands ? nil : stamp, length: length, arrival: arrival, heldUp: UInt64(heldUp), smallestDelay: smallestDelay ?? 0, earlier: count
+        )
+        if let stamp {
+            smallestDelay = min(smallestDelay ?? .max, Int64(bitPattern: arrival &- length &- stamp))
+            lastStamp = stamp
+        }
+        count += 1
+        return handover
     }
 }

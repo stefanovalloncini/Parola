@@ -130,6 +130,7 @@ struct CaptureLoggingTests {
             #"ParolaLog.error( .audioCapture, "the microphone restart failed and will be tried again", [.error: .error(error), .attempt: .int(restartsWithoutAudio), .elapsed: .duration(wait)] )"#,
             #"ParolaLog.error(.audioCapture, "the microphone stopped sending audio")"#,
             #"ParolaLog.notice(.audioCapture, "filled the microphone's gap with silence", [.elapsed: .duration(gap)])"#,
+            #"ParolaLog.notice(.audioCapture, "the microphone hands its sound over this many milliseconds late", [.offset: .int(delay)])"#,
             #"ParolaLog.error( .audioRecording, "take cut short by a write failure", [.count: .int(writer.droppedChunks)] )"#,
             #"ParolaLog.error(.audioCapture, "the microphone did not stop in time; finishing the take without it")"#,
             #"ParolaLog.error(.audioCapture, "could not set the input device", [.count: .int(Int(status))])"#,
@@ -140,7 +141,7 @@ struct CaptureLoggingTests {
             #"ParolaLog.error(.audioCapture, "a microphone switch attempt failed", [.error: .error(error), .attempt: .int(attempt)])"#,
             #"ParolaLog.notice(.audioCapture, "the switched microphone sent no first buffer in time", [.attempt: .int(attempt)])"#,
         ], in: source)
-        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 34)
+        #expect(source.components(separatedBy: "ParolaLog.").count - 1 == 35)
     }
 
     @Test("the system audio source logs availability, start and cut-short failures, and a capture that stops on its own")

@@ -170,7 +170,7 @@ final class FakeMicHardware: @unchecked Sendable {
     /// The host time `length` before now.
     func hostTime(before length: Duration) -> UInt64 {
         lock.withLock {
-            var start = mach_absolute_time(), awake = arrivalOffset
+            var start = mach_absolute_time(), awake = arrivalOffset - length
             if let manualStart, let manualNow {
                 start = manualStart.host
                 awake = manualStart.at.duration(to: manualNow) - slept - length
@@ -364,25 +364,29 @@ struct MicCaptureTests {
         let writer = MicAudioSource(
             deviceUID: nil, filePrefix: "", fileURL: file, sink: nil, captureMute: mute, hardware: fileQuiet.hardware, watch: nil
         )
+        for hardware in [open, quiet, fileOpen, fileQuiet] {
+            hardware.useManualTime()
+            hardware.advance(.seconds(-60))
+        }
         for capture in [control, sampling, controlWriter, writer] { try await capture.start() }
         let engines = try [open, quiet, fileOpen, fileQuiet].map { try #require($0.latest) }
 
-        // The fake stamps buffers with their delivery time, so the hold is set in the past around it and handling order doesn't matter.
-        let started = ContinuousClock.now
-        let whileMuted = mach_absolute_time() - AVAudioTime.hostTime(forSeconds: 5)
-        mute.hold(from: started - .seconds(10))
-        for _ in 0..<5 { for engine in engines { engine.deliver(engine.tone(), hostTime: whileMuted) } }
-        mute.release(at: started - .seconds(1))
+        // The buffers follow each other in time, as an input's do: five stamped with the same moment before the engine opened aren't believed.
+        func deliverTenth() {
+            for hardware in [open, quiet, fileOpen, fileQuiet] { hardware.advance(.milliseconds(100)) }
+            for engine in engines { engine.deliver(engine.tone()) }
+        }
+        func now() -> ContinuousClock.Instant { MicAudioSource.instant(ofHostTime: quiet.hostTime(before: .zero)) }
+        mute.hold(from: now() - .milliseconds(10))
+        for _ in 0..<5 { deliverTenth() }
+        mute.release(at: now() + .milliseconds(10))
         await muted.samples.wait(until: { $0.count >= 6_400 }, "the muted samples")
         await heard.samples.wait(until: { $0.count >= 6_400 }, "the open samples")
         let mutedCount = muted.samples.value.count
         #expect(muted.peak == 0, "nothing said while muted reaches the live text")
         #expect(heard.peak > 0.2)
 
-        for _ in 0..<5 {
-            let captured = mach_absolute_time()
-            for engine in engines { engine.deliver(engine.tone(), hostTime: captured) }
-        }
+        for _ in 0..<5 { deliverTenth() }
         await muted.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the samples after the mute")
         await heard.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the open samples after")
         await control.cancel()

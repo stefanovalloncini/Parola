@@ -216,6 +216,8 @@ struct MicSwitchTests {
         let mute = CaptureMute()
         let hardware = FakeMicHardware(formats: [.builtInMic])
         hardware.addDevice("usb", format: usbMic, name: "USB Mic")
+        hardware.useManualTime()
+        hardware.advance(.seconds(-60))
         let record = SinkRecord()
         let mic = MicAudioSource(
             deviceUID: nil, filePrefix: "", fileURL: nil, sink: record.sink, captureMute: mute, hardware: hardware.hardware,
@@ -224,17 +226,23 @@ struct MicSwitchTests {
         try await mic.start()
         let first = try #require(hardware.latest)
 
-        mute.hold()
-        for _ in 0..<5 { first.deliver(first.tone()) }
+        // Time moves with each buffer: one that comes at once was heard before the hold, and isn't muted by it.
+        func deliver(from engine: FakeMicEngine) {
+            hardware.advance(.milliseconds(100))
+            engine.deliver(engine.tone())
+        }
+        func now() -> ContinuousClock.Instant { MicAudioSource.instant(ofHostTime: hardware.hostTime(before: .zero)) }
+        mute.hold(from: now() - .milliseconds(10))
+        for _ in 0..<5 { deliver(from: first) }
         #expect(await runSwitch(mic, to: "usb", on: hardware, clock: clock) == .switched(to: "USB Mic"))
         let usb = try #require(hardware.latest)
-        for _ in 0..<5 { usb.deliver(usb.tone()) }
+        for _ in 0..<5 { deliver(from: usb) }
         await record.samples.wait(until: { $0.count >= 16_000 }, "both inputs' muted audio")
         #expect(record.peak == 0, "both inputs' audio while muted is silence")
         let muted = record.samples.value.count
 
-        mute.release()
-        for _ in 0..<5 { usb.deliver(usb.tone()) }
+        mute.release(at: now() + .milliseconds(10))
+        for _ in 0..<5 { deliver(from: usb) }
         await record.samples.wait(until: { $0.count >= muted + 7_000 }, "the audio after the unmute")
         #expect((record.samples.value.dropFirst(muted + 400).map(abs).max() ?? 0) > 0.2, "what came after the unmute is heard")
         await mic.cancel()
