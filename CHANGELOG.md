@@ -130,6 +130,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - New links search, open a Settings page or a tab, start a meeting and title a recording: [docs/links.md](docs/links.md).
 - `parola_transcribe` no longer replaces a file at `output_path` unless you pass `overwrite: true`.
 - Parola asks before a program on the automation bridge adds an online AI service or changes its address.
+- Parola also asks before such a program deletes a recording, its audio or your dictations for good.
 - Add to Note, an action in Shortcuts, adds text to the note on a transcript line.
 - On the bridge, `startBatch` and `addBatchFiles` take a language, a model and export choices, and `waitForAutomationConsent` waits for your answer.
 

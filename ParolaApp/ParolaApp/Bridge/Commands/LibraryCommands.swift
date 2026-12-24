@@ -240,11 +240,15 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "deleteEntryAudio",
                 area: .library,
-                summary: "Deletes a library entry's audio and keeps its transcript, the way Transcript ▸ Delete Audio… does once its alert is confirmed; playback of it stops first. Refused, with the reason the menu item is dimmed for, for an entry with no audio, one not yet transcribed, or one a run or a take still uses. The audio of the copies a trim left in Recently Deleted goes too. Cannot be undone.",
+                summary: "Deletes a library entry's audio and keeps its transcript, the way Transcript ▸ Delete Audio… does once its alert is confirmed; playback of it stops first. Refused, with the reason the menu item is dimmed for, for an entry with no audio, one not yet transcribed, or one a run or a take still uses. The audio of the copies a trim left in Recently Deleted goes too. Cannot be undone, so it asks first.",
                 kind: .mutating,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
                 ],
+                asksFirst: { args, model in
+                    guard let id = try? args.string("id"), let entry = model.libraryEntry(id: id), model.audioDeletionBlocker(for: id) == nil else { return nil }
+                    return .deletion(.audio(title: LibraryEntryDisplay.title(for: entry)))
+                },
                 handler: { args, ctx in
                     let id = try args.string("id")
                     guard ctx.model.libraryEntry(id: id) != nil else {
@@ -690,11 +694,17 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "purgeEntry",
                 area: .library,
-                summary: "Permanently removes an entry that is in Recently Deleted. Refused for any other entry.",
+                summary: "Permanently removes an entry that is in Recently Deleted, and asks first. Refused for any other entry.",
                 kind: .mutating,
                 args: [
                     .init(name: "id", kind: .string(), required: true, summary: "Library entry ID"),
                 ],
+                asksFirst: { args, model in
+                    // Asked whatever the lists say: the store may know more than they do yet.
+                    guard let id = try? args.string("id") else { return nil }
+                    let entry = model.deletedEntries.first { $0.id == id } ?? model.libraryEntry(id: id)
+                    return .deletion(.recording(title: entry.map { LibraryEntryDisplay.title(for: $0) } ?? id))
+                },
                 handler: { args, ctx in
                     let id = try args.string("id")
                     do {

@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import ParolaCore
+import ParolaDictation
 
 @MainActor
 private func visibleSettingsWindow(besides mainWindow: NSWindow?) -> NSWindow? {
@@ -97,12 +98,16 @@ extension ParolaAutomationServer {
             AutomationCommand(
                 name: "setSetting",
                 area: .settings,
-                summary: "Writes one setting through the same path its Settings control takes, so its own effect runs and nothing else reloads. The value has to match the setting's type; getSettings lists the writable keys.",
+                summary: "Writes one setting through the same path its Settings control takes, so its own effect runs and nothing else reloads. The value has to match the setting's type; getSettings lists the writable keys. A change that deletes dictations from History asks first.",
                 kind: .mutating,
                 args: [
                     .init(name: "key", kind: .string(), required: true, summary: "Setting key, as getSettings lists it"),
                     .init(name: "value", kind: .any, required: true, summary: "A boolean, integer, number or string, as the setting takes; a setting with choices takes one of them"),
                 ],
+                asksFirst: { args, model in
+                    guard let key = (try? args.string("key")).flatMap(SettingKey.init(rawValue:)), let value = args.rawValue("value") else { return nil }
+                    return Self.deletesDictations(key, value, settings: model.settings) ? .deletion(.dictations) : nil
+                },
                 handler: { args, ctx in
                     let name = try args.string("key")
                     guard let key = SettingKey(rawValue: name), let write = key.descriptor.bridge else {
@@ -240,6 +245,21 @@ extension ParolaAutomationServer {
                 }
             ),
         ]
+    }
+
+    /// Whether the change empties the dictation history, deletes its recordings or keeps them for less long.
+    private static func deletesDictations(_ key: SettingKey, _ value: AutomationValue, settings: UserSettings) -> Bool {
+        switch (key, value) {
+        case (.dictationHistoryEnabled, .bool(false)):
+            return settings.dictationHistoryEnabled
+        case (.dictationHistoryKeepsAudio, .bool(false)):
+            return settings.dictationHistoryKeepsAudio
+        case (.dictationHistoryRetentionRaw, .string(let raw)):
+            guard let next = DictationHistoryRetention(rawValue: raw) else { return false }
+            return next.interval ?? .infinity < settings.dictationHistoryRetention.interval ?? .infinity
+        default:
+            return false
+        }
     }
 
     static func tipsState(_ model: AppModel) -> AutomationValue {

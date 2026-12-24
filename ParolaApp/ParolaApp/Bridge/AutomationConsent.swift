@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import ParolaCore
 
-/// Whether programs on the bridge may record audio or use files, in `outside`, whether they may open an unfamiliar address or send to a new place and, in `links`, whether a link may start a recording. The answers live in memory and go when Parola quits.
+/// Whether programs on the bridge may record audio or use files, in `outside`, whether they may open an unfamiliar address or send to a new place, in `deletions`, whether they may delete for good and, in `links`, whether a link may start a recording. The answers live in memory and go when Parola quits.
 @MainActor
 @Observable
 final class AutomationConsent {
@@ -20,6 +20,7 @@ final class AutomationConsent {
         case service(String)
         /// A link whose address can carry more than the page it names.
         case address(String)
+        case deletion(Deletion)
         /// Asked before any request, by a program that waits for the answer first.
         case ahead
         case link(LinkAction)
@@ -31,10 +32,19 @@ final class AutomationConsent {
             case .file: "file"
             case .service: "service"
             case .address: "address"
+            case .deletion: "deletion"
             case .ahead: "ahead"
             case .link(let action): "\(action.rawValue)Link"
             }
         }
+    }
+
+    /// What a program would delete with no way back.
+    enum Deletion: Equatable, Sendable {
+        case recording(title: String)
+        case audio(title: String)
+        /// A setting that empties or shortens the dictation history.
+        case dictations
     }
 
     /// What a `parola://` link that listens asks for.
@@ -70,11 +80,17 @@ final class AutomationConsent {
     static let outsideRefusal = AutomationError.permission(
         "The user didn't allow automation to open unfamiliar links or send to new places. Ask Again in Settings → MCP & Automation lets Parola ask them again."
     )
+    static let deletionRefusal = AutomationError.permission(
+        "The user didn't allow automation to delete anything for good. Ask Again in Settings → MCP & Automation lets Parola ask them again."
+    )
     static let unanswered = AutomationError.timeout(
         "Parola is asking the user to allow automation to record or use files, and the question is still up. Call waitForAutomationConsent to wait for the answer, then send this request again."
     )
     static let outsideUnanswered = AutomationError.timeout(
         "Parola is asking the user to allow automation to open an unfamiliar link or send to a new place, and the question is still up. Call waitForAutomationConsent to wait for the answer, then send this request again."
+    )
+    static let deletionUnanswered = AutomationError.timeout(
+        "Parola is asking the user to allow automation to delete something for good, and the question is still up. Call waitForAutomationConsent to wait for the answer, then send this request again."
     )
 
     private enum Outcome {
@@ -103,6 +119,8 @@ final class AutomationConsent {
     @ObservationIgnored private(set) lazy var links = makeSeparate()
     /// The same question for what would leave this Mac, with an answer of its own: a program allowed to record or use files can still send nothing to a place nobody has seen.
     @ObservationIgnored private(set) lazy var outside = makeSeparate()
+    /// And for deleting for good: allowing a program to record or use files lets none delete.
+    @ObservationIgnored private(set) lazy var deletions = makeSeparate()
     @ObservationIgnored private let clock: any Clock<Duration>
     @ObservationIgnored private var dismissQuestion: Dismiss?
     @ObservationIgnored private var startOnAllow: (@MainActor () -> Void)?
@@ -125,11 +143,18 @@ final class AutomationConsent {
         return separate
     }
 
-    /// Asks where the reason belongs: `outside` for an address or a service, here for the rest.
+    /// The question a program can wait on: the one that is up, else the one about recording and files.
+    var awaited: AutomationConsent {
+        asking ? self : [outside, deletions].first(where: \.asking) ?? self
+    }
+
+    /// Asks where the reason belongs: `outside` for an address or a service, `deletions` for a deletion, here for the rest.
     func authorise(_ reason: Reason, for command: AutomationCommand) async throws {
         switch reason {
         case .service, .address:
             try await outside.obtain(reason, for: command, refusal: Self.outsideRefusal, unanswered: Self.outsideUnanswered)
+        case .deletion:
+            try await deletions.obtain(reason, for: command, refusal: Self.deletionRefusal, unanswered: Self.deletionUnanswered)
         default: try await obtain(reason, for: command, refusal: Self.refusal, unanswered: Self.unanswered)
         }
     }

@@ -270,7 +270,7 @@ struct AutomationConsentTests {
         withExtendedLifetime((silent.model, asking.model)) {}
     }
 
-    @Test("the nineteen commands that record, reach a file or reach a new place online are the only ones that ask first")
+    @Test("the twenty-two commands that record, reach a file, reach a new place online or delete for good are the only ones that ask first")
     func theCatalogAsksWhereItShould() throws {
         let rig = try makeRig()
         let asking = Set(rig.server.commandNames().filter { rig.server.command(named: $0)?.asksFirst != nil })
@@ -279,6 +279,7 @@ struct AutomationConsentTests {
             "getLiveCaptionsState",
             "transcribeFile", "startBatch", "addBatchFiles", "dropFiles", "exportWithSpec", "exportAudio", "exportDiagnostics", "sendEntry",
             "simulateCall", "setAIServices", "setDestinations", "transcribeYouTube", "fetchYouTubeSubs",
+            "purgeEntry", "deleteEntryAudio", "setSetting",
         ]
         #expect(asking == expected)
         withExtendedLifetime(rig.model) {}
@@ -394,6 +395,67 @@ struct AutomationConsentTests {
         var kindChanged = second
         kindChanged.kind = .openAI
         #expect(reason([home, kindChanged]) == .service("OpenAI"))
+    }
+
+    @Test("deleting for good asks by name, with an answer of its own; Recently Deleted needs none")
+    func deletingForGoodAsks() async throws {
+        let rig = try makeRig()
+        defer { withExtendedLifetime(rig.model) {} }
+        func send(_ command: String, _ id: LibraryEntry.ID) async -> AutomationResponse {
+            await rig.server.dispatch(id: "d", cmd: command, args: AutomationArgs(["id": .string(id)]))
+        }
+        func inTrash() async -> Set<LibraryEntry.ID> { Set(await rig.model.library.listDeleted().map(\.id)) }
+        let words = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "kept")], language: "en", modelName: "stub")
+        let one = try await rig.model.library.add(transcript: words, audioSource: nil, title: "Budget call")
+        let two = try await rig.model.library.add(transcript: words, audioSource: nil, title: "Team sync")
+        await rig.model.refreshLibraryAndWait()
+
+        let allowed = Task { await captions(rig) }
+        #expect(await waitUntil { rig.questions.reasons.count == 1 })
+        rig.questions.click(.allow)
+        #expect(await allowed.value.ok)
+
+        #expect(await send("deleteEntry", one.id).ok)
+        #expect(await send("deleteEntry", two.id).ok)
+        for _ in 0..<200 where await inTrash().count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        await rig.model.refreshLibraryAndWait()
+        #expect(rig.questions.reasons.count == 1, "the way back is Recently Deleted")
+
+        let refused = Task { await send("purgeEntry", one.id) }
+        #expect(await waitUntil { rig.questions.reasons.count == 2 })
+        #expect(rig.questions.reasons.last == .deletion(.recording(title: "Budget call")))
+        rig.questions.click(.deny)
+        #expect(await refused.value.error?.code == "PERMISSION")
+        #expect(await send("purgeEntry", two.id).error?.code == "PERMISSION")
+        #expect(await inTrash() == [one.id, two.id])
+        #expect(rig.model.automationConsent.state == .allowed)
+
+        rig.model.automationConsent.deletions.reset()
+        let accepted = Task { await send("purgeEntry", one.id) }
+        #expect(await waitUntil { rig.questions.reasons.count == 3 })
+        rig.questions.click(.allow)
+        #expect(await accepted.value.ok)
+        #expect(await send("purgeEntry", two.id).ok)
+        #expect(await inTrash().isEmpty)
+        #expect(rig.questions.reasons.count == 3)
+    }
+
+    @Test("a setting asks only when it deletes dictations")
+    func settingsThatDeleteAsk() async throws {
+        let rig = try makeRig()
+        defer { withExtendedLifetime(rig.model) {} }
+        let command = try #require(rig.server.command(named: "setSetting"))
+        func asks(_ key: SettingKey, _ value: AutomationValue) -> Bool {
+            command.asksFirst?(AutomationArgs(["key": .string(key.rawValue), "value": value]), rig.model) == .deletion(.dictations)
+        }
+        rig.model.settings.dictationHistoryRetentionRaw = "sevenDays"
+        #expect(asks(.dictationHistoryEnabled, .bool(false)))
+        #expect(asks(.dictationHistoryKeepsAudio, .bool(false)))
+        #expect(asks(.dictationHistoryRetentionRaw, .string("oneDay")))
+        #expect(!asks(.dictationHistoryRetentionRaw, .string("sevenDays")))
+        #expect(!asks(.dictationHistoryRetentionRaw, .string("forever")))
+        #expect(!asks(.dictationHistoryEnabled, .bool(true)))
+        #expect(!asks(.dictationSounds, .bool(false)))
     }
 
     private func webhook(_ id: String, _ address: String) -> AutomationValue {

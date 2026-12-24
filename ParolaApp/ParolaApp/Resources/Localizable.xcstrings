@@ -33486,6 +33486,35 @@
         }
       }
     },
+    "Deleting for good": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endgültiges Löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar para siempre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suppression définitive"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminazione definitiva"
+          }
+        }
+      }
+    },
     "Deleting…": {
       "extractionState": "manual",
       "localizations": {
@@ -91300,6 +91329,35 @@
         }
       }
     },
+    "Allow automation to delete for good?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endgültiges Löschen für die Automatisierung erlauben?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Permitir que la automatización elimine para siempre?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoriser l'automatisation à supprimer définitivement ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consentire all'automazione di eliminare per sempre?"
+          }
+        }
+      }
+    },
     "Allow automation to record and use files?": {
       "extractionState": "manual",
       "localizations": {
@@ -91354,6 +91412,93 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un programma che usa il bridge di automazione di Parola vuole registrare l'audio."
+          }
+        }
+      }
+    },
+    "A program using Parola's automation bridge wants to change a setting that deletes dictations from History.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Programm, das die Automatisierungs-Bridge von Parola nutzt, möchte eine Einstellung ändern, die Diktate aus dem Verlauf löscht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programa que usa el bridge de automatización de Parola quiere cambiar un ajuste que elimina dictados del Historial."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut modifier un réglage qui supprime des dictées de l'Historique."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole cambiare un'impostazione che elimina dettature dalla Cronologia."
+          }
+        }
+      }
+    },
+    "A program using Parola's automation bridge wants to delete the audio of “%@” for good. The transcript stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Programm, das die Automatisierungs-Bridge von Parola nutzt, möchte das Audio von „%@“ endgültig löschen. Das Transkript bleibt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programa que usa el bridge de automatización de Parola quiere eliminar para siempre el audio de “%@”. La transcripción se queda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut supprimer définitivement l'audio de « %@ ». La transcription reste."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole eliminare per sempre l'audio di “%@”. La trascrizione resta."
+          }
+        }
+      }
+    },
+    "A program using Parola's automation bridge wants to delete “%@” for good, with its audio and its transcript.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Programm, das die Automatisierungs-Bridge von Parola nutzt, möchte „%@“ endgültig löschen, samt Audio und Transkript."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programa que usa el bridge de automatización de Parola quiere eliminar “%@” para siempre, con su audio y su transcripción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programme qui utilise le bridge d'automatisation de Parola veut supprimer définitivement « %@ », avec son audio et sa transcription."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un programma che usa il bridge di automazione di Parola vuole eliminare “%@” per sempre, con l'audio e la trascrizione."
           }
         }
       }
@@ -91615,6 +91760,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Con questo file, Parola può inviare trascrizioni o audio a: %@. Importalo solo se sai chi l'ha creato."
+          }
+        }
+      }
+    },
+    "If you allow it, programs using the bridge can delete recordings, audio and dictations until you quit Parola. Nothing brings them back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Erlaubnis können Programme über die Bridge bis zum Beenden von Parola Aufnahmen, Audio und Diktate löschen. Nichts holt sie zurück."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo permites, los programas que usan el bridge podrán eliminar grabaciones, audio y dictados hasta que salgas de Parola. No hay forma de recuperarlos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vous l'autorisez, les programmes qui utilisent le bridge pourront supprimer des enregistrements, de l'audio et des dictées jusqu'à ce que vous quittiez Parola. Rien ne permet de les récupérer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se lo consenti, i programmi che usano il bridge potranno eliminare registrazioni, audio e dettature finché non esci da Parola. Non c'è modo di recuperarli."
           }
         }
       }
@@ -92083,31 +92257,31 @@
         }
       }
     },
-    "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, opens or saves a file, or reaches a new place online. Nothing outside this Mac can use it.": {
+    "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, opens or saves a file, reaches a new place online or deletes something for good. Nothing outside this Mac can use it.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solange die Bridge an ist, kann jedes Programm, das du auf diesem Mac startest, sie verwenden. Deshalb fragt Parola, bevor eines aufnimmt, eine Datei öffnet oder sichert oder ein neues Ziel im Internet erreicht. Von außerhalb dieses Mac geht das nicht."
+            "value": "Solange die Bridge an ist, kann jedes Programm, das du auf diesem Mac startest, sie verwenden. Deshalb fragt Parola, bevor eines aufnimmt, eine Datei öffnet oder sichert, ein neues Ziel im Internet erreicht oder etwas endgültig löscht. Von außerhalb dieses Mac geht das nicht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con el bridge activado, cualquier programa que ejecutes en este Mac puede usarlo, así que Parola pregunta antes de que uno grabe, abra o guarde un archivo, o acceda a un sitio nuevo en internet. Nada fuera de este Mac puede usarlo."
+            "value": "Con el bridge activado, cualquier programa que ejecutes en este Mac puede usarlo, así que Parola pregunta antes de que uno grabe, abra o guarde un archivo, acceda a un sitio nuevo en internet o elimine algo para siempre. Nada fuera de este Mac puede usarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quand le bridge est activé, tout programme que vous lancez sur ce Mac peut l'utiliser ; Parola demande donc avant que l'un d'eux enregistre, ouvre ou sauvegarde un fichier, ou accède à un nouvel endroit en ligne. Rien hors de ce Mac ne peut l'utiliser."
+            "value": "Quand le bridge est activé, tout programme que vous lancez sur ce Mac peut l'utiliser ; Parola demande donc avant que l'un d'eux enregistre, ouvre ou sauvegarde un fichier, accède à un nouvel endroit en ligne ou supprime quelque chose définitivement. Rien hors de ce Mac ne peut l'utiliser."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finché il bridge è attivo, qualsiasi programma che avvii su questo Mac può usarlo, quindi Parola chiede prima che un programma registri, apra o salvi un file, o raggiunga un posto nuovo online. Nulla fuori da questo Mac può usarlo."
+            "value": "Finché il bridge è attivo, qualsiasi programma che avvii su questo Mac può usarlo, quindi Parola chiede prima che un programma registri, apra o salvi un file, raggiunga un posto nuovo online o elimini qualcosa per sempre. Nulla fuori da questo Mac può usarlo."
           }
         }
       }

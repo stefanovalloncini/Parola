@@ -654,6 +654,7 @@ final class ParolaAutomationServer {
             "languageModelSelection": Self.encode(model.languageModelSelection),
             "remoteAIAcknowledged": .bool(model.remoteAIAcknowledged),
             "automationConsent": Self.automationConsentState(model.automationConsent),
+            "deletionConsent": Self.automationConsentState(model.automationConsent.deletions),
             "people": Self.peopleState(model),
             "speakerAssignments": Self.speakerAssignmentsState(model),
             "speakerNameSuggestions": Self.nameSuggestionsState(model),

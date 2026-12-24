@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-/// The question a program on the bridge raises before it records or uses a file, and a link before it records, as a sheet on a Parola window or, with none to hang it on, an app-modal alert.
+/// The question a program on the bridge raises before it records, uses a file or deletes for good, and a link before it records, as a sheet on a Parola window or, with none to hang it on, an app-modal alert.
 @MainActor
 final class AutomationConsentAlert {
     private static let pathLimit = 120
@@ -87,6 +87,7 @@ final class AutomationConsentAlert {
         switch reason {
         case .link: String(localized: "Allow links to start recording?")
         case .service, .address: String(localized: "Allow automation to reach new places online?")
+        case .deletion: String(localized: "Allow automation to delete for good?")
         case .audio, .captions, .file, .ahead: String(localized: "Allow automation to record and use files?")
         }
     }
@@ -106,6 +107,12 @@ final class AutomationConsentAlert {
             let host = URL(string: address)?.host() ?? address
             what = String(localized: "A program using Parola's automation bridge wants to open this link on “\(displayed(host))”. An address can carry text from your transcripts.")
                 + "\n\n" + displayed(address, upTo: addressLimit)
+        case .deletion(.recording(let title)):
+            what = String(localized: "A program using Parola's automation bridge wants to delete “\(displayed(title))” for good, with its audio and its transcript.")
+        case .deletion(.audio(let title)):
+            what = String(localized: "A program using Parola's automation bridge wants to delete the audio of “\(displayed(title))” for good. The transcript stays.")
+        case .deletion(.dictations):
+            what = String(localized: "A program using Parola's automation bridge wants to change a setting that deletes dictations from History.")
         case .ahead:
             what = String(localized: "A program using Parola's automation bridge wants to record audio and use files.")
         case .link(.record):
@@ -124,6 +131,8 @@ final class AutomationConsentAlert {
         case .link(let asked): action = asked
         case .service, .address:
             return String(localized: "If you allow it, programs using the bridge can open any link and change where your transcripts go until you quit Parola.")
+        case .deletion:
+            return String(localized: "If you allow it, programs using the bridge can delete recordings, audio and dictations until you quit Parola. Nothing brings them back.")
         case .audio, .captions, .file, .ahead:
             return String(localized: "If you allow it, programs using the bridge can record audio and open or save files until you quit Parola.")
         }

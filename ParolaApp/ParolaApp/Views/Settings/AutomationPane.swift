@@ -136,6 +136,9 @@ struct AutomationPane: View {
                     Text("New places online")
                     Text("When a program opens an unfamiliar link or changes where transcripts go.")
                 }
+                LabeledContent("Deleting for good") {
+                    consentRow(model.automationConsent.deletions, named: "DeletionConsent")
+                }
                 LabeledContent {
                     consentRow(model.automationConsent.links, named: "LinkConsent")
                 } label: {
@@ -143,7 +146,7 @@ struct AutomationPane: View {
                     Text("When a web page or a script opens a parola:// link.")
                 }
             }
-            SettingHelper(text: "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, opens or saves a file, or reaches a new place online. Nothing outside this Mac can use it.")
+            SettingHelper(text: "While the bridge is on, any program you run on this Mac can use it, so Parola asks before one records, opens or saves a file, reaches a new place online or deletes something for good. Nothing outside this Mac can use it.")
 
             let hider = PersonalDataHider(model)
             if hider.isOn || hider.hidesOnline {
