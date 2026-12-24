@@ -8,7 +8,7 @@ enum WhisperSegmentMapping {
             id: id,
             start: Double(raw.start),
             end: Double(raw.end),
-            text: SpokenText.normalized(raw.text),
+            text: SpokenText.withoutBlankMarker(SpokenText.normalized(raw.text)),
             words: raw.words?.enumerated().map { index, word in
                 WordTiming(
                     id: "\(id)-\(index)",

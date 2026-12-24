@@ -8,4 +8,12 @@ enum SpokenText {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.contains(where: { $0.isLetter || $0.isNumber }) ? trimmed : ""
     }
+
+    /// What Whisper writes for a stretch of silence. Nobody says it, and a dictation would type it into a document.
+    private static let blankMarker = "[BLANK_AUDIO]"
+
+    static func withoutBlankMarker(_ text: String) -> String {
+        guard text.contains(blankMarker) else { return text }
+        return text.split(separator: blankMarker).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
 }

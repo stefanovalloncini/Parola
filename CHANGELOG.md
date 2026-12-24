@@ -226,6 +226,7 @@ AI:
 
 Everything else:
 
+- A silent dictation, or a pause at the end of one, no longer types [BLANK_AUDIO] into your text.
 - Parola no longer crashes in small windows on macOS 27.0.
 - The default model stays when the disk with your models isn't connected, and canceling a transcription no longer stops a model download.
 - A Whisper model works offline from its first transcription.

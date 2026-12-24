@@ -993,6 +993,7 @@ final class EventSink: Sendable {
     }
 
     func handlePartial(text: String) {
+        let text = SpokenText.withoutBlankMarker(text)
         let changed = state.withLock { state -> Bool in
             guard text != state.lastPartial else { return false }
             state.lastPartial = text
