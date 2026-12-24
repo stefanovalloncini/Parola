@@ -38,6 +38,12 @@ enum InflightRecovery {
     static func writeCheckpoint(_ checkpoint: Checkpoint, for take: URL) {
         var stamped = checkpoint
         stamped.startedAt = checkpoint.startedAt ?? creationDate(of: take)
+        // The times of single words are most of a long take's text, and all of it is written again each time.
+        stamped.segments = checkpoint.segments.map { line in
+            var line = line
+            line.words = nil
+            return line
+        }
         guard let data = try? JSONEncoder().encode(stamped) else { return }
         try? data.write(to: checkpointURL(for: take), options: .atomic)
     }

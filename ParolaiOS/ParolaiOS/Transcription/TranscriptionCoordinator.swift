@@ -909,7 +909,8 @@ final class TranscriptionCoordinator {
     private func scheduleCheckpoint(generation: Int) {
         guard checkpointTask == nil, streamingSession != nil, let checkpoint = takeCheckpoint else { return }
         checkpointTask = Task {
-            try? await Task.sleep(for: .seconds(3))
+            // Each write holds every line so far, so a long take writes less often.
+            try? await Task.sleep(for: .seconds(min(8, 3 + Double(liveSegments.count) / 1000)))
             checkpointTask = nil
             guard !Task.isCancelled, generation == recordingGeneration || generation == 0 else { return }
             checkpoint.save(segments: liveSegments, markers: takeMarkers)
