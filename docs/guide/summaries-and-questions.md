@@ -18,6 +18,8 @@ From the action items on the right, **Add to Reminders…** puts the ones you ch
 
 **Edit ▸ Ask Library…** (⇧⌘A) asks across everything you've recorded: "What did we decide about the launch?" Each answer has small numbers; click one and the recording opens at that line.
 
+![Ask Library with a question about a video, the answer, and under it the recording it comes from](../../site/src/assets/shots/ask-library-light.png)
+
 Parola first looks for the words of your question in what was said and gives the AI the passages it finds. So ask with the words people used. If it finds nothing, try others.
 
 The more recordings a question covers, the harder it is. Narrow it with the button beside the field: a folder, a person, the last days. Or select a few recordings in the Library and choose **Ask About These…** from the right-click menu.

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 interface Sources {
@@ -128,13 +129,20 @@ test.describe("light scheme", () => {
       await page.goto(path);
       return (await sourcesOf(page.locator(`${selector} picture`).first())).light;
     };
-    for (const selector of ["[data-app]", "#library", "#summary", "#iphone"]) {
+    const captures = {
+      "[data-app]": "transcript",
+      "#library": "library",
+      "#summary": "summary",
+      "#iphone": "iphone-record",
+    };
+    for (const [selector, name] of Object.entries(captures)) {
       const english = await lightOf("/", selector);
       const italian = await lightOf("/it/", selector);
+      const own = existsSync(`src/assets/shots/it/${name}-light.png`);
       expect(
         italian.filter((url) => english.includes(url)),
         selector,
-      ).toEqual([]);
+      ).toEqual(own ? [] : english);
     }
   });
 

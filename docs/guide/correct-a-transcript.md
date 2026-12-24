@@ -2,7 +2,7 @@
 
 Click a word to hear it. The player at the bottom moves there, and the text follows along while it plays. Space starts and stops it from the keyboard.
 
-![A meeting transcript with speaker names and times, the player under it, and the summary, chapters and action items on the right](../../site/src/assets/shots/transcript-light.png)
+![The transcript of an interview with speaker names and times, the player under it, and the summary, chapters and action items on the right](../../site/src/assets/shots/transcript-light.png)
 
 ## Who is speaking
 
@@ -10,6 +10,8 @@ When Parola has told the voices apart, they're called Speaker 1, Speaker 2 and s
 
 1. Click a name above a paragraph.
 2. Choose a person, or type a new name. **All turns** changes every line of that voice, **This turn only** changes the one you clicked.
+
+![The list that opens from Speaker 2: all turns or this one, the people Parola knows, and a field for a new name](../../site/src/assets/shots/speaker-name-light.png)
 
 Sometimes two voices got mixed up, or one person was split in two. **Transcript ▸ Rename Speakers…** lists everyone with a button to hear them, and **Merge Into…** puts two together.
 
@@ -24,6 +26,8 @@ You read in paragraphs and correct in segments.
 1. Choose **View ▸ Segments** (⌃⌘2).
 2. Point at a line and click the pencil.
 3. Type, then press Return. Escape leaves the line as it was.
+
+![Segments, with the pointer on a line and its buttons to play, star and correct it](../../site/src/assets/shots/segments-light.png)
 
 The **…** beside the pencil can split a segment, join it with the next one, or move its start and end. Press ⌃⌘1 to go back to paragraphs.
 
