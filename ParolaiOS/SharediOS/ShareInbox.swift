@@ -136,10 +136,10 @@ enum ShareInbox {
     }
 }
 
-/// What the share sheet takes: the file types the app transcribes. The extension lists mirror `FolderWatcher` in ParolaCore; anything else must be a type AVFoundation opens.
+/// What the share sheet takes: the file types the app transcribes. The extension lists are those of `FolderWatcher` in ParolaCore that iOS can read; anything else must be a type AVFoundation opens.
 enum ShareInboxFormats {
     static let audioExtensions: Set<String> = ["mp3", "wav", "m4a", "aac", "flac", "aif", "aiff", "caf", "opus", "ogg"]
-    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "webm", "mkv", "avi", "wmv"]
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "webm"]
 
     private static let openableTypes: [UTType] = AVURLAsset.audiovisualTypes().compactMap { UTType($0.rawValue) }
 
