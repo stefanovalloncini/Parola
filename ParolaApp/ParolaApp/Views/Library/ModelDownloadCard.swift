@@ -62,7 +62,7 @@ struct ModelDownloadCard: View {
                     .modelCardTitle()
                 DownloadProgress(download: download, lane: downloads.lane, leaf: "ModelCard")
                 if downloads.takesOver(id) {
-                    Text("\(AppModel.modelLabel(model.settings.selectedModel)) does the writing until it's here.")
+                    Text("\(IntakeSummary.compactModelLabel(AppModel.modelLabel(model.settings.selectedModel))) does the writing until it's here.")
                         .modelCardLine()
                 }
                 if following > 0 {
