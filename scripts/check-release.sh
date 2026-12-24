@@ -42,16 +42,7 @@ while IFS= read -r -d '' file; do
 done < <(find "$folder" -type f -print0)
 [ "$programs" -gt 0 ] || fail "no programs found in $folder"
 
-# The owner's addresses are those of git and of the certificates in the keychain; Apple puts one in every Apple Development certificate.
-private=("$HOME")
-while IFS= read -r address; do private+=("$address"); done < <(
-  { git config user.email; security find-identity -p codesigning; } | grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+' \
-    | grep -v '@users\.noreply\.github\.com$' | sort -u)
-patterns=()
-for text in "${private[@]}"; do patterns+=(-e "$text"); done
-while IFS= read -r file; do
-  fail "${file#"$folder"/}: holds $(LC_ALL=C grep -aoFh "${patterns[@]}" "$file" | sort | uniq -c | sort -rn | awk '{print $2" ("$1" times)"}' | paste -sd, -)"
-done < <(LC_ALL=C grep -rlaF "${patterns[@]}" "$folder")
+while IFS= read -r line; do fail "$line"; done < <("$(dirname "$0")/find-private.sh" "$folder")
 
 while IFS= read -r mark; do
   fail "$mark"

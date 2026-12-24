@@ -8,10 +8,9 @@ The iPhone and iPad app carries the same version. `bump.sh` writes it into
 that any `project.yml` disagrees with.
 
 The App Store asks two things of these numbers: a version higher than the last one it approved, and a build
-number it hasn't seen for that version. `bump.sh` gives both. If an upload has to be repeated for the same version,
-archive a later commit with `CURRENT_PROJECT_VERSION=$(git rev-list --count HEAD)` on the `xcodebuild` line and leave
-`project.yml` alone. The Mac's build number is then lower than the iPhone's, which nothing compares; the next release
-passes both.
+number it hasn't seen for that version. `bump.sh` gives the first and `scripts/release-ios.sh` the second: it counts the
+commits again, so an upload can be repeated for the same version from a later commit while `project.yml` stays as it is.
+The Mac's build number is then lower than the iPhone's, which nothing compares.
 
 ## Where the numbers live
 

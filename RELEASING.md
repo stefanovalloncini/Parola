@@ -172,6 +172,22 @@ After the first release only:
 - Set `released` to `true` in `site/src/data/links.ts`, run `pnpm gate` and deploy the site (`site/README.md`), so its button leads to the download instead of the source.
 - Take out the sentences that say there is no release yet: "Install" in `README.md` and "Supported versions" in `SECURITY.md`.
 
+## The iPhone and iPad app
+
+It goes out through the App Store and TestFlight, with the same version as the Mac app.
+
+Once, with the membership: add the account in Xcode › Settings › Accounts and run the second command below. Xcode registers the bundle IDs and the App Group `group.app.parola.shared` with it and makes the certificate. Then make the app's entry in App Store Connect (My Apps › + › New App) with the bundle ID `app.parola.ParolaiOS`; an upload needs it.
+
+```sh
+./scripts/release-ios.sh                          # unsigned: builds and checks, sends nothing
+./scripts/release-ios.sh --team=TEAMID            # signed for the App Store, in dist/ios
+./scripts/release-ios.sh --team=TEAMID --upload   # also sends it to App Store Connect
+```
+
+`scripts/check-ios-release.sh` runs each time. It stops an app that still holds the keyboard, lacks a privacy manifest, a permission text or debug symbols, has parts with different versions, or holds your home folder's path or your e-mail address.
+
+An upload shows up under TestFlight after Apple has processed it. People on the team can install it at once, everybody else after a short review. Nothing is in the App Store until you submit a version there.
+
 ## If it stops halfway
 
 Nothing is public until `gh release create` has run, so every step before it can be repeated.
