@@ -1,9 +1,11 @@
 import SwiftUI
 import ParolaCore
 
-/// The line under a transcript's name: when, how long, how many voices, which language.
+/// The line under a transcript's name: when, how long, how many voices, which language, and the file when the name isn't its own.
 enum TranscriptMeta {
-    static func line(createdAt: Date?, seconds: Double?, speakers: Int, language: String?, bundle: Bundle = .main) -> String {
+    static func line(
+        createdAt: Date?, seconds: Double?, speakers: Int, language: String?, fileName: String? = nil, bundle: Bundle = .main
+    ) -> String {
         var parts: [String] = []
         if let createdAt {
             parts.append(AppFormat.dateAndTime(createdAt))
@@ -17,16 +19,21 @@ enum TranscriptMeta {
         if let name = LanguageDisplay.name(for: language) {
             parts.append(name)
         }
+        if let fileName {
+            parts.append(fileName)
+        }
         return parts.joined(separator: " · ")
     }
 
     @MainActor
     static func line(_ model: AppModel) -> String {
-        line(
-            createdAt: model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }?.createdAt,
+        let entry = model.selectedEntryID.flatMap { model.libraryEntry(id: $0) }
+        return line(
+            createdAt: entry?.createdAt,
             seconds: model.transcript?.durationSeconds,
             speakers: model.peopleController.transcriptSpeakers.count,
-            language: model.transcript?.language
+            language: model.transcript?.language,
+            fileName: entry.flatMap { LibraryEntryDisplay.fileNameBehindAITitle(of: $0, showsAITitle: model.settings.showAITitles) }
         )
     }
 }

@@ -100527,6 +100527,35 @@
         }
       }
     },
+    "File name match": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffer im Dateinamen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coincide con el nombre del archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correspondance dans le nom du fichier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrisponde al nome del file"
+          }
+        }
+      }
+    },
     "+%lld more hits": {
       "extractionState": "manual",
       "localizations": {

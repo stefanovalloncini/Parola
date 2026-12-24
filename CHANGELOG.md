@@ -136,6 +136,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - You can leave Transcribe Again while it runs. A notification tells you when a transcription fails or the Queue stops, and Send To and exports say when they are done.
 - Sheets, the Queue and the library's pages have a clearer order. The Library shows one row of folders, and Show All brings the rest.
 - Controls light up under the pointer, speaker colors are easier to tell apart, and scrolling a transcript is smoother.
+- A transcript with a title from the AI shows the name of its file too, under the title and when you search for it.
 
 ### Fixed
 

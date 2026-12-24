@@ -16,6 +16,19 @@ enum LibraryEntryDisplay {
         return title(for: entry)
     }
 
+    /// The name of the file an entry was made from; nil for a recording, a link and a working file's generated name.
+    static func fileName(of entry: LibraryEntry) -> String? {
+        let name = entry.manifest.originalAudioName
+        guard entry.manifest.source == .file, entry.sourceLink == nil, !isPlaceholderName(name) else { return nil }
+        return name
+    }
+
+    /// The file's name while the AI title stands where a person would look for it.
+    static func fileNameBehindAITitle(of entry: LibraryEntry, showsAITitle: Bool) -> String? {
+        guard listTitle(for: entry, showsAITitle: showsAITitle) != listTitle(for: entry, showsAITitle: false) else { return nil }
+        return fileName(of: entry)
+    }
+
     /// nil unless the stored title is known real (typed by the user, or read from the source itself).
     private static func realTitle(for entry: LibraryEntry) -> String? {
         guard entry.manifest.titleSource != nil else { return nil }

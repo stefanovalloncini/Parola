@@ -46,7 +46,7 @@ struct SearchResultRow: View {
         guard let hits, !listed.isEmpty else { return legacyDetail }
         return .hits(EntryHitLines(
             lines: listed.map(line(for:)),
-            tags: Self.tags(titleMatch: match?.titleMatch == true, hitCount: hits.total),
+            tags: Self.tags(titleMatch: match?.titleMatch == true, hitCount: hits.total, onFileName: matchedFileName != nil),
             moreHits: expanded ? 0 : max(0, hits.total - listed.count),
             showMore: {
                 expanded = true
@@ -57,10 +57,19 @@ struct SearchResultRow: View {
 
     /// An entry with no transcript hit: its title matched, or its summary, notes or speakers did.
     private var legacyDetail: EntryRowDetail {
+        if let matchedFileName {
+            return .snippet(SearchSnippetText.attributedTitle(matchedFileName, query: titleQuery ?? ""), timecode: nil, reservesTimecode: showsTimestamp)
+        }
         if match?.titleMatch == true {
             return .hits(EntryHitLines(lines: [], tags: Self.tags(titleMatch: true, hitCount: 0)))
         }
         return .snippet(snippetText, timecode: Self.timestamp(for: match), reservesTimecode: showsTimestamp)
+    }
+
+    /// The file's name, when that is what matched and the row shows the AI title over it.
+    private var matchedFileName: String? {
+        guard match?.titleMatch == true, let titleQuery, !display.displayTitle.localizedStandardContains(titleQuery) else { return nil }
+        return LibraryEntryDisplay.fileNameBehindAITitle(of: display.entry, showsAITitle: display.title == display.entry.aiTitle)
     }
 
     private func line(for hit: LibrarySearchHit) -> EntryHitLine {
@@ -72,9 +81,9 @@ struct SearchResultRow: View {
         )
     }
 
-    static func tags(titleMatch: Bool, hitCount: Int) -> [String] {
+    static func tags(titleMatch: Bool, hitCount: Int, onFileName: Bool = false) -> [String] {
         var tags: [String] = []
-        if titleMatch { tags.append(String(localized: "Title match")) }
+        if titleMatch { tags.append(onFileName ? String(localized: "File name match") : String(localized: "Title match")) }
         if hitCount > 1 { tags.append(String(localized: "\(hitCount) hits")) }
         return tags
     }

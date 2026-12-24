@@ -94,6 +94,7 @@ struct TranscriptDetails: View {
             if let source = TranscriptTitleBlock.source(entry.sourceLink) {
                 sourceRow(source, entryID: entry.id)
             }
+            InfoRow(label: "File name", value: LibraryEntryDisplay.fileName(of: entry), wraps: true)
         }
         InfoRow(label: "AI title", value: entry?.aiTitle, wraps: true)
         InfoRow(label: "AI summary", value: entry?.shortSummary, wraps: true)

@@ -160,7 +160,8 @@ struct EntryWindowView: View {
             createdAt: session.entry?.createdAt,
             seconds: session.durationSeconds,
             speakers: session.speakers.count,
-            language: session.transcript?.language
+            language: session.transcript?.language,
+            fileName: session.entry.flatMap { LibraryEntryDisplay.fileNameBehindAITitle(of: $0, showsAITitle: model.settings.showAITitles) }
         )
     }
 
