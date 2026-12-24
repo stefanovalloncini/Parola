@@ -373,9 +373,6 @@ public struct ParolaDocument: Sendable {
         self.manifest = manifest
     }
 
-    /// Writes a `.parola` bundle atomically. The `.parola` extension is appended if missing.
-    /// `audioURL: nil` produces a transcript-only bundle.
-    @discardableResult
     /// An entry's date is when it was saved. A recording saved on a later day than it began, as one that ran past midnight, gets the
     /// moment it began, so it is listed, searched and counted under that day.
     static func listedDate(startedAt: Date?, savedAt: Date, calendar: Calendar = .current) -> Date {
@@ -383,6 +380,9 @@ public struct ParolaDocument: Sendable {
         return startedAt
     }
 
+    /// Writes a `.parola` bundle atomically. The `.parola` extension is appended if missing.
+    /// `audioURL: nil` produces a transcript-only bundle.
+    @discardableResult
     public static func write(
         transcript: Transcript,
         audioURL source: URL?,
