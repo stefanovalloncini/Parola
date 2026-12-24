@@ -120,7 +120,7 @@ public actor LinkToolsInstaller {
     public func updateIfDue(every interval: TimeInterval = 86_400) async -> Updates? {
         let status = folder.status()
         guard status.isComplete else { return nil }
-        if let last = status.lastCheck, now().timeIntervalSince(last) < interval { return nil }
+        if let last = status.lastCheck, (0..<interval).contains(now().timeIntervalSince(last)) { return nil }
         do {
             let installed = try await update()
             ParolaLog.notice(.youtube, "the daily check installed \(installed.count) newer releases")

@@ -191,6 +191,11 @@ struct FolderWatcherSettleTests {
         var fresh = steady
         fresh.modified = now.addingTimeInterval(-0.5)
         #expect(verdict(fresh, checks: 2, previous: (10, fresh.modified)) == (.wait, 3))
+
+        var ahead = steady
+        ahead.modified = now.addingTimeInterval(365 * 86_400)
+        #expect(verdict(ahead, checks: 1, previous: (10, ahead.modified)) == (.wait, 2))
+        #expect(verdict(ahead, checks: 2, previous: (10, ahead.modified)) == (.arrive, 3), "a recorder whose clock runs ahead")
     }
 
     @Test("a file Finder is still copying is checked less and less often, and whether it is a cloud file is asked once")

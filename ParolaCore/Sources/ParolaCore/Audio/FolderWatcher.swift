@@ -911,7 +911,8 @@ public actor FolderWatcher {
     /// Finder dates a file it is still copying 14 February 1946.
     static let finderBusyDays = Date(timeIntervalSince1970: -753_667_200)...Date(timeIntervalSince1970: -753_494_400)
 
-    /// `stableChecks` unchanged non-empty checks and a date older than one interval; placeholders and Finder copies wait.
+    /// `stableChecks` unchanged non-empty checks and a date older than one interval, or one still to come, as a recorder with a wrong
+    /// clock writes; placeholders and Finder copies wait.
     static func settle(
         _ observation: SettleObservation,
         after previous: (size: Int64, modified: Date),
@@ -928,8 +929,8 @@ public actor FolderWatcher {
             return .hold
         }
         checks = observation.size == previous.size && observation.modified == previous.modified ? checks + 1 : 1
-        let cutoff = now.addingTimeInterval(-seconds(options.settledInterval))
-        return checks >= options.stableChecks && observation.modified <= cutoff ? .arrive : .wait
+        let isRecent = abs(now.timeIntervalSince(observation.modified)) < seconds(options.settledInterval)
+        return checks >= options.stableChecks && !isRecent ? .arrive : .wait
     }
 
     private static func seconds(_ duration: Duration) -> Double {
