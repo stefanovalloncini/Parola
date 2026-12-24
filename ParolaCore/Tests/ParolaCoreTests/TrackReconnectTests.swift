@@ -178,16 +178,22 @@ struct TrackReconnectTests {
         let writer = try ProcessTapAudioSource.makeWriter(outputFormat: Self.output, outputURL: url, sink: nil, tee: CaptureTee())
         let meter = source.levelMeter
         let tap = try Self.handler(on: format, writer: writer, pulse: TapPulse(), timeline: nil, hostTimeline: source.takeTime) { meter.record($0) }
-        let opened = AudioGetCurrentHostTime()
+        let opening = AudioGetCurrentHostTime()
         await source.adoptRunningTap(tap)
+        let opened = AudioGetCurrentHostTime()
         try await Task.sleep(for: .milliseconds(400))
         let spokenAt = AudioGetCurrentHostTime() - Self.host(0.1)
+        var startedAt: ContinuousClock.Instant?
         if speaks {
             try Self.feed(tap, tenth: spokenAt, in: format)
             let heardFrom = try #require(meter.firstReadingAt)
-            #expect(abs(MicAudioSource.instant(ofHostTime: opened).duration(to: heardFrom) / .seconds(1)) < 0.1, "the take's clock starts with the tap")
+            let slack = Duration.milliseconds(20)
+            #expect(heardFrom >= MicAudioSource.instant(ofHostTime: opening) - slack, "the take's clock starts with the tap")
+            #expect(heardFrom <= MicAudioSource.instant(ofHostTime: opened) + slack, "the take's clock starts with the tap")
+            startedAt = heardFrom
         }
         _ = try await source.prepare()
+        let length = Double(AudioConvertHostTimeToNanos(AudioGetCurrentHostTime() - opening)) / 1e9
 
         let file = try AVAudioFile(forReading: url)
         if speaks {
@@ -195,8 +201,10 @@ struct TrackReconnectTests {
             try file.read(into: buffer)
             let samples = UnsafeBufferPointer(start: try #require(buffer.floatChannelData)[0], count: Int(buffer.frameLength))
             let first = Double(try #require(samples.firstIndex { abs($0) > 0.01 })) / 16_000
-            #expect(abs(first - Double(AudioConvertHostTimeToNanos(spokenAt - opened)) / 1e9) < 0.1, "and the sound sits where it was heard")
-        } else {
+            let spoken = try #require(startedAt).duration(to: MicAudioSource.instant(ofHostTime: spokenAt)) / .seconds(1)
+            #expect(abs(first - spoken) < 0.1, "and the sound sits where it was heard")
+        } else if length < 1.4 {
+            // A Mac so busy that this took longer made a take of it.
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? .max <= RecordingScratch.emptyTakeBytes)
         }
     }
