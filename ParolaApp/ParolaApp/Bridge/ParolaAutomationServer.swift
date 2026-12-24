@@ -43,10 +43,7 @@ final class ParolaAutomationServer {
         self.auditLog = auditLog
         self.revisionLog = revisionLog ?? RevisionLog()
 
-        let params = NWParameters.tcp
-        params.acceptLocalOnly = true
-        params.allowLocalEndpointReuse = true
-        self.listener = try NWListener(using: params)
+        self.listener = try NWListener(using: Self.listenerParameters())
 
         let dir: URL
         if let cacheDirectory {
@@ -65,6 +62,15 @@ final class ParolaAutomationServer {
         self.startedAt = Date()
 
         self.commands = Self.buildCatalog(server: self)
+    }
+
+    /// `acceptLocalOnly` alone means the local network: only the loopback interface keeps the bridge to this Mac.
+    static func listenerParameters() -> NWParameters {
+        let parameters = NWParameters.tcp
+        parameters.requiredInterfaceType = .loopback
+        parameters.acceptLocalOnly = true
+        parameters.allowLocalEndpointReuse = true
+        return parameters
     }
 
     private static func buildCatalog(server: ParolaAutomationServer) -> [String: AutomationCommand] {

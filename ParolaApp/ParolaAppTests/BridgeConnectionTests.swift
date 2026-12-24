@@ -95,6 +95,11 @@ struct BridgeConnectionTests {
         return Rig(model: model, server: server, directory: directory, port: port, token: token)
     }
 
+    @Test("the bridge listens on this Mac's loopback interface alone")
+    func listensOnLoopbackOnly() {
+        #expect(ParolaAutomationServer.listenerParameters().requiredInterfaceType == .loopback)
+    }
+
     @Test("a wait ends when its client closes the connection")
     func waitEndsWithItsClient() async throws {
         let rig = try await startServer()
