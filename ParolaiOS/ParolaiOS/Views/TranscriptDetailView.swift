@@ -188,7 +188,7 @@ struct TranscriptDetailView: View {
             summary: part == .summary ? nil : (listedEntry ?? loaded.entry).shortSummary,
             labels: (listedEntry ?? loaded.entry).labels,
             onLabels: { showingLabels = true },
-            missesWords: loaded.entry.holdsLiveText && model.coordinator.transcribingEntryID != entryID,
+            missesWords: loaded.entry.holdsLiveText && model.coordinator.transcribingEntryID != entryID && !awaitsText,
             onTranscribe: loaded.document.audioURL == nil ? nil : { confirmingTranscribeAgain = true },
             transcript: loaded.document.transcript,
             speakerCount: speakers.count,
