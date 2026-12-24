@@ -234,12 +234,16 @@ extension TranscriberMockSuites {
             for tick in 0..<5 { track.look(atMac: start + .milliseconds(100 * tick)) }
             for _ in 0..<2 { track.look(atMac: start + .milliseconds(400)) }
             track.look(atMac: start + .seconds(20))
-            #expect(!track.macSkipped)
+            #expect(!track.endsSayNothing)
 
             for _ in 0..<3 { track.look(atMac: start + .seconds(20)) }
-            #expect(track.macSkipped)
+            #expect(track.endsSayNothing)
             track.look(atMac: start + .seconds(21))
-            #expect(track.macSkipped, "sound that comes back doesn't bring the lost time back")
+            #expect(track.endsSayNothing, "sound that comes back doesn't bring the lost time back")
+
+            var kept = MicTrack(takeID: 1)
+            for _ in 0..<5 { kept.look(atMac: start, keepsTime: true) }
+            #expect(!kept.endsSayNothing, "a capture that fills its quiet with silence skips nothing")
         }
 
         // MARK: - Recording the microphone beside the Mac audio
@@ -365,6 +369,23 @@ extension TranscriberMockSuites {
                 #expect(told)
                 #expect(await mic.pauseCalls == [true, false])
                 #expect(await mac.pauseCalls == [true, false])
+                await model.discardTake()
+            }
+        }
+
+        @Test("a take stopped in a pause doesn't time its ends, as the microphone's meter runs on", arguments: [false, true])
+        func stopInAPauseTimesNothing(paused: Bool) async throws {
+            try await withMocksCleared(.audioSource) {
+                let model = makeModel()
+                let files = try meetingFiles(model)
+                try await startMeeting(model, mac: ScriptedTrack(file: files.mac), mic: ScriptedTrack(file: files.mic))
+                let micUp = await waitForMicTrack(model)
+                #expect(micUp)
+                if paused { #expect(model.pauseTake()) }
+
+                let track = try #require(model.detachMicTrackAtStop(of: model.activeTake?.id, macMeter: nil))
+                #expect(track.endsSayNothing == paused)
+                await model.dropMicTrack(track)
                 await model.discardTake()
             }
         }
