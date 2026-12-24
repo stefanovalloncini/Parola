@@ -1021,11 +1021,13 @@ struct AppModelLibraryTests {
         #expect(model.libraryEntries.map(\.id) == ["fresh"])
     }
 
-    private func launchWithPurge(_ libraryURL: URL) -> AppModel {
-        AppModel(bootstrap: AppBootstrap(
+    private func launchWithPurge(_ libraryURL: URL, lastOpened: Date = Date().addingTimeInterval(-86_400)) -> AppModel {
+        let defaults = temporaryDefaults()
+        for days in [4, 1, 0] as [Double] { _ = ClockTrust.date(at: lastOpened.addingTimeInterval(-days * 86_400), in: defaults) }
+        return AppModel(bootstrap: AppBootstrap(
             mode: .test,
             library: libraryURL,
-            defaultsOverride: temporaryDefaults(),
+            defaultsOverride: defaults,
             sideEffects: [.libraryPurgeOnLaunch],
             filePicker: SystemFilePicker()
         ))
@@ -1063,6 +1065,21 @@ struct AppModelLibraryTests {
 
         #expect(model.libraryRefreshes == refreshes + 1)
         #expect(model.deletedEntries.isEmpty)
+    }
+
+    @Test("a launch that finds the clock a year ahead leaves Recently Deleted alone")
+    func launchPurgeWaitsForAJumpedClock() async throws {
+        let libraryURL = makeTempLibraryURL("purge-jump")
+        let seedStore = LibraryStore(libraryURL: libraryURL, extraIndexer: nil)
+        let words = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "kept")], language: "en", modelName: "stub")
+        let entry = try await seedStore.add(transcript: words, audioSource: nil, category: .transcription)
+        let lastYear = Date().addingTimeInterval(-365 * 86_400)
+        try await seedStore.delete(entry.id, at: lastYear)
+
+        let model = launchWithPurge(libraryURL, lastOpened: lastYear.addingTimeInterval(3_600))
+        await model.launchPurgeTask?.value
+
+        #expect(await model.library.listDeleted().map(\.id) == [entry.id])
     }
 
     @Test("coming forward rescans the library only when another process changed its folder")

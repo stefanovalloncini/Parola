@@ -239,6 +239,24 @@ struct KeepOnlyTranscriptTests {
         withExtendedLifetime(first) {}
     }
 
+    @Test("audio found a year past its day gets one more, since the clock may have jumped, and only one")
+    func aJumpedClockWaitsADay() async throws {
+        let clock = WallClock()
+        let model = makeModel("jump", clock: clock)
+        model.settings.removesTranscribedAudio = true
+        let audio = try makeAudio()
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let entry = try await land(model, audio: audio)
+
+        let nextYear = clock.now.addingTimeInterval(365 * Self.day)
+        await sweep(model, at: nextYear, clock: clock)
+        #expect(audioFiles(in: entry) == ["audio.m4a"])
+        #expect(model.audioRemoval.audioRemovalDue(of: entry.id) == nextYear.addingTimeInterval(Self.day))
+
+        await sweep(model, at: nextYear.addingTimeInterval(9 * Self.day), clock: clock)
+        #expect(audioFiles(in: entry).isEmpty)
+    }
+
     @Test("Keep Audio keeps it for good, across a quit too, and the switch turned off keeps every audio still waiting")
     func keepAudioKeepsItForGood() async throws {
         let clock = WallClock()

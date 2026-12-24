@@ -180,8 +180,9 @@ final class AppModel {
             await store.catchUpExtraIndexer()
         }
         refreshLibrary()
+        let trusted = ClockTrust.date(in: defaults)
         Task { [weak self] in
-            let purge = await store.purgeDeletedOlderThan(days: AppModel.trashRetentionDays, now: Date())
+            let purge = await store.purgeDeletedOlderThan(days: AppModel.trashRetentionDays, now: trusted)
             guard purge.purged > 0 || purge.failed > 0 else { return }
             self?.refreshLibrary()
         }

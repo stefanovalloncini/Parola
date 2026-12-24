@@ -2781,9 +2781,10 @@ final class AppModel {
             startDictationHistoryDayWatcher()
         }
         if sideEffects.contains(.libraryPurgeOnLaunch) {
+            let trusted = ClockTrust.date(in: defaults)
             launchPurgeTask = Task { [weak self, library] in
                 let purge = await library.purgeDeletedOlderThan(
-                    days: AppModel.trashRetentionDays, now: Date()
+                    days: AppModel.trashRetentionDays, now: trusted
                 )
                 guard purge.purged > 0 || purge.failed > 0 else { return }
                 ParolaLog.info(

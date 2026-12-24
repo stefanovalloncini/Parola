@@ -51,7 +51,7 @@ extension AppModel {
 
     func applyDictationHistoryRetentionChange() {
         dictationHistory.retention = settings.dictationHistoryRetention
-        dictationHistory.sweep()
+        sweepDictationHistory()
     }
 
     func applyDictationHistoryAudioChange() {
@@ -70,14 +70,18 @@ extension AppModel {
             return
         }
         if !settings.dictationHistoryKeepsAudio { dictationHistory.removeAllAudio() }
-        dictationHistory.sweep()
+        sweepDictationHistory()
+    }
+
+    private func sweepDictationHistory() {
+        dictationHistory.sweep(now: ClockTrust.date(in: defaults))
     }
 
     func startDictationHistoryDayWatcher() {
         dictationHistoryDayTask?.cancel()
         dictationHistoryDayTask = Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
-                self?.dictationHistory.sweep()
+                self?.sweepDictationHistory()
             }
         }
     }

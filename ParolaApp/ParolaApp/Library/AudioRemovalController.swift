@@ -4,12 +4,14 @@ import ParolaCore
 /// An entry whose audio goes once its day is over, unless something keeps it first.
 struct PendingAudioRemoval: Codable, Equatable, Sendable {
     let entryID: LibraryEntry.ID
-    let dueAt: Date
+    var dueAt: Date
     /// The audio as it was when the transcript landed: a mic track folded in or a replaced file changes it, and then it stays.
     let audioFilename: String
     let audioBytes: Int64
     /// The file's number on its disk: a copy brought back from a backup gets a new one, so restored audio stays.
     let audioFileNumber: UInt64
+    /// Found so long past its day that the clock may have jumped, and given one more.
+    var hadAnotherDay: Bool?
 }
 
 private struct AudioFileStamp: Equatable, Sendable {
@@ -364,6 +366,13 @@ final class AudioRemovalController {
         isSweepingAudioRemovals = true
         var waiting = false
         let now = now()
+        var doubted = false
+        for row in pendingAudioRemovals.values where now.timeIntervalSince(row.dueAt) > ClockTrust.patience && row.hadAnotherDay != true {
+            pendingAudioRemovals[row.entryID]?.dueAt = now.addingTimeInterval(Self.audioRemovalGrace)
+            pendingAudioRemovals[row.entryID]?.hadAnotherDay = true
+            doubted = true
+        }
+        if doubted { savePendingAudioRemovals() }
         for row in pendingAudioRemovals.values.sorted(by: { $0.dueAt < $1.dueAt }) where row.dueAt <= now {
             switch await removeDueAudio(row, host: host) {
             case .remove, .keep: forgetAudioRemoval(of: row.entryID)

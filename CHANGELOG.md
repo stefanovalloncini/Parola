@@ -59,6 +59,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - A recording stops and says why when the iPhone is full, and waits when the microphone goes away. One with words missing is transcribed again from its audio.
 - A recording is kept when you lock the phone right after Stop, and a file when its transcription fails.
 - On iPad, Delete Audio could erase the audio of another recording, and emptying Recently Deleted could take a transcript you had just recovered. Neither happens now.
+- When the date jumps ahead, Recently Deleted keeps everything for three more days.
 
 ### Recording and meetings
 - Notes, on the Stage and in the Recording menu, opens a notepad beside the live text. Afterwards they are in a Notes tab, where a click on a time plays it. Automatic exports leave them out, and so does Send To unless you turn on Notes for a destination.
@@ -171,6 +172,7 @@ Transcripts and lists:
 - Parola asks before a quit that would end a transcription, a translation, an export or the burning of subtitles. Files and links that waited are there again at the next launch, and a transcript finished just before the quit is no longer lost.
 - An edit, a summary or a chat that couldn't be saved looked saved. Parola now says so.
 - The 30-day clean-up of Recently Deleted no longer takes a transcript you have just recovered, and Delete no longer takes rows hidden by a search.
+- When the date jumps ahead, Parola waits three days before it deletes anything by age. A wrong clock could empty Recently Deleted and the dictation history at the next launch.
 - Sheets, new names and unfinished edits stay with their own transcript when you open another one.
 - Transcribe Again waits for a running file instead of stopping it, runs again when a recording interrupts it, and leaves the earlier transcript open when it fails. Notes written meanwhile no longer end up on another line.
 - A list Parola can't read, such as Words after going back to an older version, is no longer replaced by an empty one.
