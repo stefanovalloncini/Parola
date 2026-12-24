@@ -15,6 +15,18 @@ enum PendingPasteRestores {
     }
 
     private static let state = OSAllocatedUnfairLock<[NSPasteboard.Name: Pending]>(initialState: [:])
+    private static let unread = OSAllocatedUnfairLock<[NSPasteboard.Name: (changeCount: Int, until: ContinuousClock.Instant)]>(initialState: [:])
+
+    static func noteUnread(changeCount: Int, for span: Duration, on name: NSPasteboard.Name) {
+        unread.withLock { $0[name] = (changeCount, .now + span) }
+    }
+
+    /// An app reads the clipboard some time after ⌘V, so a text written right behind another would be pasted twice and the first one lost.
+    @MainActor
+    static func waitUntilRead(on name: NSPasteboard.Name) async throws {
+        guard let last = unread.withLock({ $0[name] }), NSPasteboard(name: name).changeCount == last.changeCount else { return }
+        try await Task.sleep(until: last.until, clock: .continuous)
+    }
 
     static func set(_ pending: Pending?, on name: NSPasteboard.Name) {
         state.withLock { $0[name] = pending }
@@ -69,6 +81,7 @@ struct ClipboardPasteInserter: TextInserter {
             try? await Task.sleep(for: .milliseconds(preDelayMs))
         }
         let name = pasteboardName
+        try await PendingPasteRestores.waitUntilRead(on: name)
         let reused = await MainActor.run { PendingPasteRestores.takeReusablePrior(on: name) }
         let prior: PasteboardSnapshot
         if let reused {
@@ -88,6 +101,7 @@ struct ClipboardPasteInserter: TextInserter {
             Self.writeTransient(text, to: pasteboard)
             let changeCountAfterWrite = pasteboard.changeCount
             postPaste()
+            PendingPasteRestores.noteUnread(changeCount: changeCountAfterWrite, for: restoreDelay, on: name)
             guard !prior.isEmpty else { return }
             // Must outlast the target app's read of the pasteboard or the insertion is lost.
             let delay = restoreDelay

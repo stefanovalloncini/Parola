@@ -50,6 +50,30 @@ struct ClipboardPasteRestoreTests {
         #expect(posts.count == 2)
     }
 
+    @Test("a take pasted right behind another waits until the app has read the first, with something on the clipboard or nothing", arguments: ["user clip", nil])
+    func backToBackPastesAreBothRead(clip: String?) async throws {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        if let clip { pasteboard.setString(clip, forType: .string) }
+        let name = pasteboard.name
+        let read = ReadTexts()
+        let inserter = ClipboardPasteInserter(trustCheck: { true }, pasteboardName: name, restoreDelay: .milliseconds(150), postPaste: {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(50))
+                read.texts.append(NSPasteboard(name: name).string(forType: .string))
+            }
+        })
+        try await inserter.insert("first")
+        try await inserter.insert("second")
+        await waitUntil { read.texts.count == 2 }
+        #expect(read.texts == ["first", "second"])
+        if let clip { await waitUntil { pasteboard.string(forType: .string) == clip } }
+    }
+
+    @MainActor
+    final class ReadTexts { var texts: [String?] = [] }
+
     @Test("a clipboard the user changed after the paste is left alone")
     func changedClipboardIsKept() async throws {
         let pasteboard = makePasteboard()
