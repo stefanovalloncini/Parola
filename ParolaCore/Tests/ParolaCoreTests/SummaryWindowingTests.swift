@@ -243,7 +243,7 @@ struct SummaryWindowingTests {
         #expect(count == 2)
     }
 
-    @Test("windowed summarise merges action items across parts then appends the reduce step's own")
+    @Test("windowed summarise keeps the parts' action items once and none from the reduce step")
     func actionItemsMergeAcrossWindows() async throws {
         let transcript = longTranscript(segmentCount: 2)
         let windows = await windowsOf(transcript, promptTokens: 200)
@@ -288,7 +288,7 @@ struct SummaryWindowingTests {
 
         let summary = try await SummaryService(budget: budget(promptTokens: 200)).summarise(transcript, model: model)
 
-        #expect(summary.actionItems == ["Send the deck", "Book the room", "Email the client", "Follow up next week"])
+        #expect(summary.actionItems == ["Send the deck", "Book the room", "Email the client"])
     }
 
     @Test("each window asks for its share of the chapters, and five a window still ends at ten")

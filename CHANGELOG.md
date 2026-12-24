@@ -183,7 +183,7 @@ AI:
 
 - Apple Intelligence often summed up Italian, Spanish, French and German recordings in English, or took minutes. Summaries and titles come in the recording's language now.
 - Chapters start at the right line, and a local model no longer loses them when it writes in another language than English.
-- When Apple Intelligence gives a chapter the wrong time, Parola moves it to the line its title speaks of.
+- When Apple Intelligence gives a chapter the wrong time, Parola moves it to the line its title speaks of, and a long recording no longer lists the same action item again and again.
 - A reply that a model cuts off for length is no longer used as if it were whole.
 - Long summaries on a slow model no longer fail while it is still working.
 - Audio is no longer sent a second time to a slow online service, which could charge twice.

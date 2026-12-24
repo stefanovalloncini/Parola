@@ -175,9 +175,8 @@ public actor SummaryService {
             SummaryService.mergeChapters(drafts.flatMap(\.chapters)),
             end: transcript.segments.map(\.end).max() ?? 0
         )
-        if options.style != .meeting {
-            whole.actionItems = SummaryService.mergeActionItems(drafts.flatMap(\.actionItems) + whole.actionItems)
-        }
+        // Only the parts heard the recording: asked to join them, a model lists their tasks again in other words, or makes some up.
+        whole.actionItems = RepeatedTasks.merged(drafts.flatMap(\.actionItems))
         return (whole, leftOut)
     }
 
@@ -232,11 +231,7 @@ public actor SummaryService {
         let middle = drafts.count / 2
         let head = try await reduce(Array(drafts[..<middle]), asks: asks)
         let tail = try await reduce(Array(drafts[middle...]), asks: asks)
-        let joined = try await SummaryService.asking(asks.part, SummaryService.buildReducePrompt([head.text, tail.text]))
-        return SummaryDraft(
-            text: joined.text,
-            actionItems: SummaryService.mergeActionItems(head.actionItems + tail.actionItems + joined.actionItems)
-        )
+        return try await SummaryService.asking(asks.part, SummaryService.buildReducePrompt([head.text, tail.text]))
     }
 
     /// A meeting's parts put together. The model writes the opening lines and names the notes a later decision overtakes; every
