@@ -193,6 +193,62 @@ struct DiarizationTests {
         }
     }
 
+    private func line(_ texts: [(String, Double, Double)], id: Int = 0) -> TranscriptSegment {
+        let words = texts.enumerated().map { word($0, $1.1, $1.2, $1.0) }
+        return TranscriptSegment(
+            id: id, start: words[0].start, end: words[words.count - 1].end, text: texts.map(\.0).joined(separator: " "), words: words
+        )
+    }
+
+    private func merged(_ lines: [TranscriptSegment], _ voices: [SpeakerSegment], isCountGiven: Bool = false) -> [TranscriptSegment] {
+        DiarizationService.merge(
+            transcript: Transcript(segments: lines, language: "en", modelName: "tiny"), diarization: diarization(voices),
+            isCountGiven: isCountGiven
+        ).segments
+    }
+
+    @Test("a word nobody was heard under stays in its line, under its neighbors' name")
+    func gapInTheVoicesDoesNotCutALine() {
+        let lines = merged(
+            [line([("we", 0, 0.3), ("ship", 0.3, 0.7), ("on", 0.7, 0.9), ("Monday.", 0.9, 1.5)])],
+            [speakerSegment(0, 0, 0.65), speakerSegment(0, 0.95, 1.5), speakerSegment(1, 3, 9)]
+        )
+        #expect(lines.map(\.text) == ["we ship on Monday."])
+        #expect(lines.first?.words?.allSatisfy { $0.speaker == "Speaker 1" } == true)
+    }
+
+    @Test("a voice behind a sentence doesn't cut it, and a short answer after one is its speaker's")
+    func shortAnswersAreKept() {
+        let lines = merged(
+            [line([
+                ("we", 0, 0.3), ("could", 0.3, 0.7), ("ship", 0.7, 1.1), ("on", 1.1, 1.3), ("Monday?", 1.3, 1.9),
+                ("Yes.", 2.2, 2.6), ("Good.", 3, 3.4)
+            ])],
+            [speakerSegment(0, 0, 0.7), speakerSegment(1, 0.7, 1.1), speakerSegment(0, 1.1, 1.9), speakerSegment(1, 2.1, 2.7),
+             speakerSegment(0, 2.9, 3.5), speakerSegment(1, 20, 30)]
+        )
+        #expect(lines.map(\.text) == ["we could ship on Monday?", "Yes.", "Good."])
+        #expect(lines.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 1"])
+    }
+
+    @Test("a line without word times is cut where the voice changes")
+    func lineWithoutWordsIsCut() {
+        let shared = TranscriptSegment(id: 4, start: 10, end: 20, text: "Ci vediamo lunedì mattina? Sì, alle nove va bene.")
+        let lines = merged([shared], [speakerSegment(0, 10, 15.4), speakerSegment(1, 15.6, 20)])
+        #expect(lines.map(\.text) == ["Ci vediamo lunedì mattina?", "Sì, alle nove va bene."])
+        #expect(lines.map(\.speaker) == ["Speaker 1", "Speaker 2"])
+        #expect(lines.map(\.id) == [4, 5])
+        #expect(lines.first?.start == 10 && lines.last?.end == 20 && lines.first?.end == lines.last?.start)
+    }
+
+    @Test("somebody heard for a moment is a speaker only when the number of people was given")
+    func momentaryVoices() {
+        let lines = [line([("So", 0, 1), ("that", 1, 2), ("is", 2, 3), ("settled.", 3, 4)]), line([("Right.", 60, 62)], id: 1)]
+        let voices = [speakerSegment(0, 0, 60), speakerSegment(1, 60, 61.1)]
+        #expect(Set(merged(lines, voices).map(\.speaker)) == ["Speaker 1"])
+        #expect(merged(lines, voices, isCountGiven: true).map(\.speaker) == ["Speaker 1", "Speaker 2"])
+    }
+
     @Test("a labelled transcript names the speaker model, and a relabel carries the name over")
     func labellingRecordsTheSpeakerModel() throws {
         let seg = TranscriptSegment(id: 0, start: 0, end: 5, text: "hi there")
