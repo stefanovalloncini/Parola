@@ -54,11 +54,17 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - Only models your iPhone has the memory for are offered. With 6 GB, Whisper Small is the recommended one. A first start chooses it on every phone, no longer Whisper Tiny.
 - For an hour of sound or more, an iPhone 12 or 13 says about how long the transcription takes.
 - Settings, menus and lists are in a clearer order, with your own ignored phrases before the suggested ones.
-- After a call, a notification says so when the recording is still paused.
+- After a call, a recording tries for longer to go on, and a notification says so when it is still paused.
+- "Not Now" to a model download records on without words, to transcribe later. It used to record nothing.
+- The screen stays on during Live Captions, and what was said before a lock stays on the page.
+- A recording started from Control Center says why it can't run while Live Activities are off.
+- Long recordings use less battery and storage.
 - The app is in Spanish, French and German too.
 - Siri and Shortcuts ask for the unlock before they read or change transcripts. Actions that couldn't run there are gone, and the dictation keyboard is left out for now.
 - A recording stops and says why when the iPhone is full, and waits when the microphone goes away. One with words missing is transcribed again from its audio.
 - A recording is kept when you lock the phone right after Stop, and a file when its transcription fails.
+- Sharing or importing a very large video could make Parola crash at every start. It no longer does.
+- A tapped notification opens its transcript, and a file received by AirDrop no longer stays behind in Files.
 - On iPad, Delete Audio could erase the audio of another recording, and emptying Recently Deleted could take a transcript you had just recovered. Neither happens now.
 - When the date jumps ahead, Recently Deleted keeps everything for three more days.
 
