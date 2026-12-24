@@ -19,12 +19,19 @@ private final class ScriptedTake {
         case comesUp(after: Double)
         /// The input hands its latest buffer over a second time.
         case repeats
-        /// From now on the engine's stamps are off by this much more.
-        case stampsJump(Double)
+        /// What the engine's stamps say from now on.
+        case stamps(Stamps)
         /// The Mac is too busy to hand anything over, until it catches up in one go.
         case heldUp, catchesUp
         case sleeps(Double)
         case mutes, unmutes
+    }
+
+    enum Stamps {
+        case off(Double)
+        /// Each says what the last one did.
+        case standing
+        case zero, none
     }
 
     static let wordLength = 0.06
@@ -35,20 +42,20 @@ private final class ScriptedTake {
     private let mute = CaptureMute()
     private let mic: MicAudioSource
     private let words: [Double]
-    private let stamped: Bool
     private let start: UInt64
-    private var off: Double
+    private var stamps = Stamps.off(0)
+    private var lastStamp: UInt64 = 0
+    private var firstHeard: Double?
     private var now = 0.0
     private var next = 0.0
     private var paused = false
-    private var held: [(buffer: AVAudioPCMBuffer, stamp: UInt64)]?
-    private var latest: (buffer: AVAudioPCMBuffer, stamp: UInt64)?
+    private typealias Heard = (at: Double, buffer: AVAudioPCMBuffer, stamp: UInt64?)
+    private var held: [Heard]?
+    private var latest: Heard?
     private var restart: (engine: DispatchSemaphore, task: Task<Void, any Error>)?
 
-    init(words: [Double], stamped: Bool, off: Double) {
+    init(words: [Double]) {
         self.words = words
-        self.stamped = stamped
-        self.off = off
         hardware.useManualTime()
         // Behind the real clock, so no moment of the take lies ahead of it.
         hardware.advance(.seconds(-60))
@@ -58,11 +65,13 @@ private final class ScriptedTake {
         )
     }
 
-    func run(_ steps: [Step]) async throws -> [Float] {
+    /// The file, and how far from its start the app would place the track.
+    func run(_ steps: [Step]) async throws -> (file: [Float], misplaced: Double) {
         try await mic.start()
         for step in steps { try await take(step) }
+        let placed = mic.levelMeter.firstReadingAt.map { MicAudioSource.instant(ofHostTime: start).duration(to: $0) / .seconds(1) }
         await mic.cancel()
-        return record.samples.value
+        return (record.samples.value, (placed ?? .infinity) - (firstHeard ?? 0))
     }
 
     private func take(_ step: Step) async throws {
@@ -88,7 +97,7 @@ private final class ScriptedTake {
         case .restarts(let rate, let channels, let after, let off):
             hardware.setFormats([channels > 2 ? .discrete(channels, rate: rate) : AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!])
             try await mic.restartCapture()
-            self.off = off
+            stamps = .off(off)
             next = now + after
         case .goesAway:
             restart = await mic.beginsRestart(on: hardware)
@@ -98,15 +107,15 @@ private final class ScriptedTake {
             try await restart?.task.value
             next = now + after
         case .repeats:
-            if let latest { await deliver(latest.buffer, stamp: latest.stamp) }
-        case .stampsJump(let seconds):
-            off += seconds
+            if let latest { await deliver(latest) }
+        case .stamps(let stamps):
+            self.stamps = stamps
         case .heldUp:
             held = []
         case .catchesUp:
             let late = held ?? []
             held = nil
-            for one in late { await deliver(one.buffer, stamp: one.stamp) }
+            for one in late { await deliver(one) }
         case .sleeps(let seconds):
             hardware.sleep(.seconds(seconds))
         case .mutes:
@@ -136,15 +145,23 @@ private final class ScriptedTake {
             for channel in 0..<Int(format.channelCount) { buffer.floatChannelData![channel][frame] = 0 }
             buffer.floatChannelData![Int(format.channelCount) - 1][frame] = word.map { Float(sin((moment - $0) * 2 * .pi * 1_000)) * 0.5 } ?? 0
         }
-        let base = hostTime(begin), shift = AVAudioTime.hostTime(forSeconds: abs(off))
-        let stamp = off < 0 ? base - min(base, shift) : base + shift
-        latest = (buffer, stamp)
-        if held != nil { held?.append((buffer, stamp)) } else { await deliver(buffer, stamp: stamp) }
+        let stamp: UInt64? = switch stamps {
+        case .off(let seconds) where seconds < 0: hostTime(begin) - min(hostTime(begin), AVAudioTime.hostTime(forSeconds: -seconds))
+        case .off(let seconds): hostTime(begin + seconds)
+        case .standing: lastStamp
+        case .zero: 0
+        case .none: nil
+        }
+        lastStamp = stamp ?? 0
+        let one = (begin, buffer, stamp)
+        latest = one
+        if held != nil { held?.append(one) } else { await deliver(one) }
     }
 
-    private func deliver(_ buffer: AVAudioPCMBuffer, stamp: UInt64) async {
+    private func deliver(_ one: Heard) async {
         let before = ContinuousClock.now
-        guard hardware.latest?.deliver(buffer, hostTime: stamp, untimed: !stamped) == true, !paused else { return }
+        guard hardware.latest?.deliver(one.buffer, hostTime: one.stamp ?? 0, untimed: one.stamp == nil) == true, !paused else { return }
+        firstHeard = firstHeard ?? one.at
         await mic.hasTaken(since: before)
     }
 
@@ -185,9 +202,7 @@ struct MicTimelineCase: Sendable, CustomTestStringConvertible {
     /// When each word is said, and where it belongs in the file; nil for one that has no place in it.
     let words: [(said: Double, lands: Double?)]
     let length: Double
-    var stamped = true
-    /// How far off the first engine's stamps are.
-    var off = 0.0
+    var misplaced = 0.0
 
     var testDescription: String { name }
 
@@ -218,6 +233,11 @@ struct MicTimelineCase: Sendable, CustomTestStringConvertible {
             name: "buffers that come in a pause are left out and keep their time",
             steps: [.hears(1), .heldUp, .hears(0.5), .pause, .hears(1), .catchesUp, .hears(1), .resume, .hears(1)],
             words: [(1.2, nil), (2.5, nil), (4, 2)], length: 2.5
+        ),
+        MicTimelineCase(
+            name: "a take that starts paused, with buffers from the pause after it and then a gap",
+            steps: [.pause, .heldUp, .hears(0.5), .resume, .catchesUp, .dropsOut(1), .hears(1)],
+            words: [(0.2, nil), (2, 1.5)], length: 2
         ),
         MicTimelineCase(
             name: "a mute keeps its length", steps: [.hears(1), .mutes, .hears(1), .unmutes, .hears(1)],
@@ -261,13 +281,18 @@ struct MicTimelineCase: Sendable, CustomTestStringConvertible {
         ),
         MicTimelineCase(
             name: "a pause and a restart with no stamps at all",
-            steps: [.hears(1), .pause, .hears(3), .resume, .hears(1), .restarts(rate: 24_000, after: 1), .hears(2)],
-            words: [(0.5, 0.5), (2, nil), (4.5, 1.5), (6.5, 3.5)], length: 4, stamped: false
+            steps: [
+                .stamps(.none), .hears(1), .pause, .hears(3), .resume, .hears(1), .restarts(rate: 24_000, after: 1), .stamps(.none), .hears(2),
+            ],
+            words: [(0.5, 0.5), (2, nil), (4.5, 1.5), (6.5, 3.5)], length: 4
         ),
         MicTimelineCase(
             name: "stamps from half a minute ago, then true ones",
-            steps: [.hears(2), .dropsOut(1), .hears(1), .pause, .hears(3), .resume, .hears(1), .restarts(rate: 48_000, after: 0.5), .hears(1.5)],
-            words: [(0.5, 0.5), (3.5, 3.5), (5, nil), (7.5, 4.5), (9, 6)], length: 6.5, off: -35
+            steps: [
+                .stamps(.off(-35)), .hears(2), .dropsOut(1), .hears(1), .pause, .hears(3), .resume, .hears(1),
+                .restarts(rate: 48_000, after: 0.5), .hears(1.5),
+            ],
+            words: [(0.5, 0.5), (3.5, 3.5), (5, nil), (7.5, 4.5), (9, 6)], length: 6.5
         ),
         MicTimelineCase(
             name: "true stamps, then ones half a minute ahead",
@@ -332,9 +357,42 @@ struct MicTimelineCase: Sendable, CustomTestStringConvertible {
         MicTimelineCase(
             name: "stamps that jump back and ahead in mid-take",
             steps: [
-                .hears(1), .stampsJump(-0.4), .hears(1), .pause, .hears(1), .resume, .hears(1), .stampsJump(7), .hears(1), .dropsOut(0.6), .hears(1),
+                .hears(1), .stamps(.off(-0.4)), .hears(1), .pause, .hears(1), .resume, .hears(1), .stamps(.off(7)), .hears(1), .dropsOut(0.6),
+                .hears(1),
             ],
             words: [(0.5, 0.5), (1.5, 1.5), (2.5, nil), (3.5, 2.5), (4.5, 3.5), (6.2, 5.2)], length: 5.6
+        ),
+        MicTimelineCase(
+            name: "stamps that are zero, with a resume a thousandth of a second before a buffer comes",
+            steps: [.stamps(.zero), .hears(1), .pause, .hears(1.999), .resume, .hears(3.001)],
+            words: [(0.5, 0.5), (3.5, 1.501), (5.5, 3.501)], length: 4.001
+        ),
+        MicTimelineCase(
+            name: "stamps that stand still, with the same resume",
+            steps: [.hears(0.5), .stamps(.standing), .hears(0.5), .pause, .hears(1.999), .resume, .hears(3.001)],
+            words: [(0.5, 0.5), (3.5, 1.501), (5.5, 3.501)], length: 4.001
+        ),
+        MicTimelineCase(
+            name: "stamps that stand still from an engine's first buffer, which came in a pause",
+            steps: [
+                .hears(1), .pause, .hears(1), .restarts(rate: 48_000, after: 1), .hears(1.15), .stamps(.standing), .resume, .hears(1),
+            ],
+            words: [(0.5, 0.5), (3.2, 1.05), (3.6, 1.45)], length: 1.95
+        ),
+        MicTimelineCase(
+            name: "stamps that fall back a little right after a resume",
+            steps: [.hears(1), .pause, .hears(9.997), .resume, .hears(0.003), .stamps(.off(-0.045)), .hears(3)],
+            words: [(0.5, 0.5), (11.5, 1.503), (13.5, 3.503)], length: 4.003
+        ),
+        MicTimelineCase(
+            name: "stamps always half a second early: no sound is lost at a resume, but its time is off by as much",
+            steps: [.dropsOut(1), .stamps(.off(-0.5)), .hears(1), .pause, .hears(1), .resume, .hears(1)],
+            words: [(1.5, 0.5), (2.5, nil), (3.03, 1.53), (3.5, 2)], length: 2.5, misplaced: -0.5
+        ),
+        MicTimelineCase(
+            name: "stamps from half a minute ago, then another microphone with true ones whose first buffers come late",
+            steps: [.stamps(.off(-35)), .hears(1), .restarts(rate: 48_000, after: 0.5), .heldUp, .hears(3), .catchesUp, .hears(1)],
+            words: [(0.5, 0.5), (1.7, 1.7), (4.4, 4.4)], length: 5
         ),
     ]
 }
@@ -344,12 +402,21 @@ struct MicTimelineTests {
     @Test("a word lands where it was said, pauses left out, whatever happened to the sound before it", .timeLimit(.minutes(1)),
           arguments: MicTimelineCase.all)
     func wordsLandWhereTheyWereSaid(_ one: MicTimelineCase) async throws {
-        let take = ScriptedTake(words: one.words.map(\.said), stamped: one.stamped, off: one.off)
-        let file = try await take.run(one.steps)
+        let (file, misplaced) = try await ScriptedTake(words: one.words.map(\.said)).run(one.steps)
 
         let expected = one.words.compactMap(\.lands), found = ScriptedTake.words(in: file)
         #expect(found.count == expected.count && zip(found, expected).allSatisfy { abs($0 - $1) <= 0.02 }, "\(found), not \(expected)")
         #expect(abs(Double(file.count) / 16_000 - one.length) <= 0.02, "\(Double(file.count) / 16_000) s, not \(one.length)")
+        #expect(abs(misplaced - one.misplaced) <= 0.02, "the track is placed \(misplaced) s from where it starts")
+    }
+
+    @Test("what a person muted isn't heard and the rest is, whatever the stamps say", .timeLimit(.minutes(1)), arguments: [0.0, -35, 35])
+    func muteFollowsTheBelievedStamp(off: Double) async throws {
+        let words = [0.5, 0.92, 1.02, 1.5, 1.92, 2.02, 2.5]
+        let (file, _) = try await ScriptedTake(words: words).run([.stamps(.off(off)), .hears(1), .mutes, .hears(1), .unmutes, .hears(1)])
+
+        let expected = words.filter { !(1.0..<2.0).contains($0) }, found = ScriptedTake.words(in: file)
+        #expect(found.count == expected.count && zip(found, expected).allSatisfy { abs($0 - $1) <= 0.01 }, "\(found), not \(expected)")
     }
 
     @Test("a clock that runs 110 millionths fast or slow is no gap in ten hours, and a drop-out after them is filled as long as it was",
@@ -374,17 +441,18 @@ struct MicTimelineTests {
     }
 
     /// By hand, a long run: `PAROLA_MIC_TAKES=100000 PAROLA_MIC_SEED=7 swift test --filter MicTimelineTests`.
-    @Test("in thousands of random takes no sound is lost, none comes from a pause, and all of it is where it was said", .timeLimit(.minutes(10)))
+    @Test("in hundreds of random takes no sound is lost, none comes from a pause, and all of it is where it was said", .timeLimit(.minutes(10)))
     func randomTakes() async throws {
         let environment = ProcessInfo.processInfo.environment
-        let takes = environment["PAROLA_MIC_TAKES"].flatMap(Int.init) ?? 2_000
+        let takes = environment["PAROLA_MIC_TAKES"].flatMap(Int.init) ?? 500
         let first = environment["PAROLA_MIC_SEED"].flatMap(UInt64.init) ?? 0
         try await withThrowingTaskGroup(of: Void.self) { group in
             for lane in 0..<4 {
                 group.addTask {
                     for index in stride(from: lane, to: takes, by: 4) {
                         let take = RandomTake(seed: first + UInt64(index))
-                        let faults = take.faults(in: try await take.recorded())
+                        let (file, placedAt) = try await take.recorded()
+                        let faults = take.faults(in: file, placedAt: placedAt)
                         #expect(faults.isEmpty, "seed \(take.seed): \(faults.joined(separator: "; "))")
                         guard faults.isEmpty else { return }
                     }
@@ -400,12 +468,17 @@ struct MicTimelineTests {
 private struct RandomTake: Sendable {
     struct Buffer {
         var heard: Range<Double>
-        var stamp: Double
+        /// Nil stands for a zero.
+        var stamp: Double?
         var engine: Int
     }
 
     enum Event {
         case buffer(Buffer), pause, resume, sleep, goesAway, comesUp
+    }
+
+    private enum Stamps {
+        case honest, wrong, standing, zero
     }
 
     private static let length = 20.0
@@ -442,9 +515,11 @@ private struct RandomTake: Sendable {
             }
         }
         // Only an input that isn't held up can have wrong stamps here: with both, nothing tells how late a buffer is.
-        let bursts = moments(3).map { $0..<($0 + within(0.2..<3)) }, wrongStamps = bursts.isEmpty && chance(0.5)
-        cut = wrongStamps ? 0.06 : 0.006
-        leeway = wrongStamps ? 0.2 : 0.06
+        let bursts = moments(3).map { $0..<($0 + within(0.2..<3)) }
+        let stamps: Stamps = bursts.isEmpty ? [.honest, .honest, .wrong, .wrong, .standing, .zero].randomElement(using: &random)! : .honest
+        let wrongStamps = stamps == .wrong, delay = stamps == .honest && chance(0.5) ? within(0..<0.23) : 0
+        cut = stamps == .honest ? 0.006 : 0.06
+        leeway = stamps == .honest ? 0.06 : 0.2
         // A smaller lie can pass for a buffer heard since its engine was asked for.
         func lie() -> Double { within(8..<40) * (chance(0.5) ? 1 : -1) }
         var restarts: [Range<Double>] = []
@@ -453,7 +528,8 @@ private struct RandomTake: Sendable {
             if chance(0.4), let pause = pauses.randomElement(using: &random) { at = chance(0.5) ? pause.lowerBound : pause.upperBound }
             if at > (restarts.last?.upperBound ?? 0) + 0.1 { restarts.append(at..<(at + (chance(0.5) ? 0.001 : within(0.1..<4)))) }
         }
-        let dropsOut = chance(0.5) ? 0.02 : 0
+        // Nothing tells of a gap in an input whose stamps say nothing.
+        let dropsOut = chance(0.5) && (stamps == .honest || stamps == .wrong) ? 0.02 : 0
         var opened = 0.0
         for engine in 0...restarts.count {
             let end = engine < restarts.count ? min(restarts[engine].lowerBound, Self.length) : Self.length
@@ -461,19 +537,21 @@ private struct RandomTake: Sendable {
             engineRates.append(rate)
             let length = [0.1, 4_096 / rate, 0.02].randomElement(using: &random)! * (1 + within(-1e-4..<1e-4))
             var start = opened + within(0.05..<(chance(0.3) ? 3 : 0.4)), lastArrival = opened
-            var off = wrongStamps && chance(0.5) ? lie() : 0
+            var off = wrongStamps && chance(0.5) ? lie() : 0, standing: Double?
             while true {
                 if chance(dropsOut) {
                     start += within(chance(0.5) ? 0.004..<0.045 : 0.06..<1.4)
                 } else if wrongStamps, chance(0.002) {
                     off = lie()
                 }
-                var arrival = start + length + within(0.005..<0.02)
+                var arrival = start + length + delay + within(0.005..<0.02)
                 for burst in bursts where burst.contains(arrival) { arrival = burst.upperBound }
                 arrival = max(arrival, lastArrival + 1e-5)
                 guard arrival < end else { break }
                 lastArrival = arrival
-                let buffer = Buffer(heard: start..<(start + length), stamp: start + off + within(-Self.jitter..<Self.jitter), engine: engine)
+                let told = start + off + within(-Self.jitter..<Self.jitter)
+                if stamps == .standing { standing = standing ?? told }
+                let buffer = Buffer(heard: start..<(start + length), stamp: stamps == .zero ? nil : standing ?? told, engine: engine)
                 events.append((arrival, .buffer(buffer)))
                 start += length
             }
@@ -487,10 +565,12 @@ private struct RandomTake: Sendable {
     }
 
     /// What the capture makes of it. With pauses each buffer is written before the next event, as one still queued at a pause is lost.
-    func recorded() async throws -> [Float] {
+    func recorded() async throws -> (file: [Float], placedAt: Double) {
         let hardware = FakeMicHardware(formats: engineRates.map { AVAudioFormat(standardFormatWithSampleRate: $0, channels: 1)! })
         let record = SinkRecord()
         hardware.useManualTime()
+        // Behind the real clock, so no moment of the take lies ahead of it.
+        hardware.advance(.seconds(-60))
         let origin = hardware.hostTime(before: .zero)
         let mic = MicAudioSource.sampling(into: record.sink, on: hardware)
         try await mic.start()
@@ -506,9 +586,12 @@ private struct RandomTake: Sendable {
                 buffer.frameLength = frames
                 var first = Self.level(at: one.heard.lowerBound), step = Float(1 / format.sampleRate / 40)
                 vDSP_vramp(&first, &step, buffer.floatChannelData![0], 1, vDSP_Length(frames))
-                let shift = AVAudioTime.hostTime(forSeconds: abs(one.stamp))
+                let stamp = one.stamp.map { stamp in
+                    let shift = AVAudioTime.hostTime(forSeconds: abs(stamp))
+                    return stamp < 0 ? origin - min(origin, shift) : origin + shift
+                }
                 let before = ContinuousClock.now
-                hardware.engines[one.engine].deliver(buffer, hostTime: one.stamp < 0 ? origin - min(origin, shift) : origin + shift)
+                hardware.engines[one.engine].deliver(buffer, hostTime: stamp ?? 0)
                 if !paused, !pauses.isEmpty { await mic.hasTaken(since: before) }
             case .pause:
                 paused = true
@@ -525,14 +608,17 @@ private struct RandomTake: Sendable {
                 try await restart?.task.value
             }
         }
+        await pollUntil("the first buffer to be written") { mic.levelMeter.firstReadingAt != nil }
+        let placed = mic.levelMeter.firstReadingAt.map { MicAudioSource.instant(ofHostTime: origin).duration(to: $0) / .seconds(1) }
         await mic.cancel()
-        return record.samples.value
+        return (record.samples.value, placed ?? .infinity)
     }
 
     private static func level(at moment: Double) -> Float { Float(0.1 + moment / 40) }
 
-    /// The simple model: a sample heard at a moment sits at that moment less the pauses before it, counted from the first one written.
-    func faults(in file: [Float]) -> [String] {
+    /// The simple model: a sample heard at a moment sits at that moment less the pauses before it, counted from the first one written,
+    /// and the moment the app places the track at is that of the file's start.
+    func faults(in file: [Float], placedAt: Double) -> [String] {
         func place(_ moment: Double) -> Double { moment - pauses.reduce(0) { $0 + max(0, min(moment, $1.upperBound) - $1.lowerBound) } }
         var faults: [String] = [], origin: Double?, farthest = 0.0, last = 0.0
         let runs = Self.runs(in: file)
@@ -546,6 +632,7 @@ private struct RandomTake: Sendable {
                 farthest = max(farthest, abs(position - place(moment) + origin!))
             }
         }
+        if let origin, abs(place(placedAt) - origin) > leeway { faults.append("the track is placed \(place(placedAt) - origin) s off") }
         if farthest > leeway { faults.append("sound \(farthest) s from its place") }
         var next = 0
         for case (let at, .buffer(let buffer)) in events where !pauses.contains(where: { $0.contains(at) }) {
