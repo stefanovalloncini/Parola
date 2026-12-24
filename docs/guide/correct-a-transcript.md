@@ -47,6 +47,8 @@ Flags and chapters are listed in the column on the right. If the column is hidde
 2. **Play Result** plays it as it will be. Nothing is cut yet.
 3. Click **Trim**.
 
+![Trim Audio with the end pulled in and one cut in the middle, and how much it removes](../../site/src/assets/shots/trim-light.png)
+
 The whole recording stays in Recently Deleted for 30 days, and **Restore Original** under the title brings it back. An hour of video can take several minutes, because the picture is encoded again.
 
 ## Start over with another model

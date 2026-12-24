@@ -22,6 +22,8 @@ The small Whisper models (Tiny, Base, Small) are quick to download but make many
 2. Click **Download** beside a model. You can go on working meanwhile. If the connection drops, the download goes on from where it stopped.
 3. Choose it as **Default model** in Settings ▸ Transcription ▸ Transcription Defaults, or from the small waveform button at the top of the Library.
 
+![Local Models in Settings: the models on this Mac, and under them the ones to download](../../site/src/assets/shots/models-light.png)
+
 After the download a model works without the internet.
 
 To see whether it's better, try it on a recording you know: **Transcript ▸ Transcribe Again**, then **Compare with Previous**.

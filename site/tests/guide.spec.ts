@@ -76,7 +76,7 @@ test("Edit this page names the file the page is made from", async ({ page }) => 
 
 test("pictures follow the light and the dark appearance", async ({ page }) => {
   await page.goto("/guide/correct-a-transcript/");
-  const picture = page.locator("article img");
+  const picture = page.locator("article img").first();
   await picture.scrollIntoViewIfNeeded();
   const shown = () => picture.evaluate((image: HTMLImageElement) => image.currentSrc);
   await page.emulateMedia({ colorScheme: "light" });
