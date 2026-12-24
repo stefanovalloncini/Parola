@@ -7,14 +7,10 @@ public protocol APIKeyStore: Sendable {
 }
 
 extension APIKeyStore {
-    /// The key for the server at `baseURL`: its host's own, else the shared slot an older version
-    /// kept every custom endpoint's key in.
+    /// The key saved for the server at `baseURL`, and never one saved for another host.
     public func customEndpointKey(for baseURL: URL) async throws -> String? {
-        if let slot = CloudLLMProviderID.customEndpoint(baseURL: baseURL),
-           let key = try await get(for: slot), !key.isEmpty {
-            return key
-        }
-        return try await get(for: .custom)
+        guard let slot = CloudLLMProviderID.customEndpoint(baseURL: baseURL) else { return nil }
+        return try await get(for: slot)
     }
 }
 

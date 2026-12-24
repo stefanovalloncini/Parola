@@ -499,7 +499,7 @@ struct CloudTranscriptionRunTests {
         #expect(testService().transcriptModelName == "Work OpenAI · whisper-1")
     }
 
-    @Test("a server of your own with no key is sent the audio with no Authorization; with one, under its host")
+    @Test("a server of your own with no key is sent the audio with no Authorization, whatever key was saved for another; with one, under its host")
     func customServerKeys() async throws {
         let transport = ScriptedCloudTransport([.answer(Self.firstPart), .answer(Self.firstPart), .answer(Self.firstPart)])
         let (session, audio, folder) = try await makeSession(transport)
@@ -514,7 +514,7 @@ struct CloudTranscriptionRunTests {
         }
 
         let sent = await transport.sent.map { $0.request.value(forHTTPHeaderField: "Authorization") }
-        #expect(sent == [nil, "Bearer home-key", "Bearer old-key"])
+        #expect(sent == [nil, "Bearer home-key", nil])
         #expect(await transport.sent.allSatisfy { $0.request.url?.absoluteString == "http://127.0.0.1:8000/v1/audio/transcriptions" })
     }
 

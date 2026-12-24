@@ -186,12 +186,17 @@ extension AppModel {
     }
 
     func refreshAIServiceKeyStatus() {
-        guard aiEnabled, !aiServices.isEmpty else { return }
-        let store = apiKeyStore
+        guard aiEnabled else { return }
         let services = aiServices
+        let sharesOldKey = !defaults.bool(forKey: Self.keysArePerHostKey)
+        if !services.contains(where: { $0.kind == .custom }) { defaults.set(true, forKey: Self.keysArePerHostKey) }
+        guard !services.isEmpty else { return }
+        let store = apiKeyStore
         let asksOllama = mode != .test
         Task { [weak self] in
-            await Self.adoptSharedCustomKey(for: services, in: store)
+            if sharesOldKey, await Self.adoptSharedCustomKey(for: services, in: store) {
+                self?.defaults.set(true, forKey: Self.keysArePerHostKey)
+            }
             let onlineBefore = services.map(\.choice.isRemote)
             for service in services where asksOllama && service.kind == .ollama && !service.choice.isRemote {
                 _ = try? await OllamaCatalog.installedModels(endpoint: service.endpoint ?? AIServiceConfig.defaultOllamaEndpoint)
@@ -220,11 +225,15 @@ extension AppModel {
         }
     }
 
-    /// Before keys were kept per host, every custom endpoint read one shared key. Each existing custom
-    /// row takes its own copy and the shared slot goes, so a service added later on another host
-    /// can't be sent a key that was typed for this one.
-    static func adoptSharedCustomKey(for services: [AIServiceConfig], in store: any APIKeyStore) async {
-        guard let shared = try? await store.get(for: .custom), !shared.isEmpty else { return }
+    /// Set once the custom rows of an older version have their own keys, or there were none: no row added after that is given the shared one.
+    nonisolated static let keysArePerHostKey = "aiServiceKeysArePerHost"
+
+    /// Before keys were kept per host, every custom endpoint read one shared key. Each custom row of that time
+    /// takes its own copy and the shared slot goes. False when a copy could not be saved, so the next launch tries again.
+    static func adoptSharedCustomKey(for services: [AIServiceConfig], in store: any APIKeyStore) async -> Bool {
+        let stored: String?
+        do { stored = try await store.get(for: .custom) } catch { return false }
+        guard let shared = stored, !shared.isEmpty else { return true }
         var adopted = true
         for service in services where service.kind == .custom {
             guard let endpoint = service.endpoint, let slot = CloudLLMProviderID.customEndpoint(baseURL: endpoint) else { continue }
@@ -236,6 +245,7 @@ extension AppModel {
             }
         }
         if adopted { try? await store.set(nil, for: .custom) }
+        return adopted
     }
 
     // MARK: - The service list

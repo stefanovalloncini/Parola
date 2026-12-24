@@ -18,14 +18,12 @@ struct CustomEndpointKeyTests {
         #expect(try await store.customEndpointKey(for: URL(string: "https://openrouter.ai/api/v1")!) == nil)
     }
 
-    @Test("a host without its own key reads the shared one an older version stored")
-    func fallsBackToTheSharedKey() async throws {
+    @Test("a host without its own key gets none, whatever an older version stored for all of them")
+    func noKeyOfAnotherHost() async throws {
         let store = InMemoryAPIKeyStore(keys: [.custom: "old-shared-key"])
-        #expect(try await store.customEndpointKey(for: mistral) == "old-shared-key")
-
         try await store.set("mistral-key", for: try #require(CloudLLMProviderID.customEndpoint(baseURL: mistral)))
         #expect(try await store.customEndpointKey(for: mistral) == "mistral-key")
-        #expect(try await store.customEndpointKey(for: deepSeek) == "old-shared-key")
+        #expect(try await store.customEndpointKey(for: deepSeek) == nil)
     }
 
     @Test("the key slot is named for the host")

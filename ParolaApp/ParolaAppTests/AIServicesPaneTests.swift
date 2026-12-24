@@ -338,8 +338,7 @@ struct AIServicesPaneTests {
         let legacy = AIServiceConfig(
             kind: .custom, name: "Work gateway", endpoint: URL(string: "https://gateway.example.com/v1")!, model: "m"
         )
-        let seeded = makeModel(defaults: defaults, keyStore: keyStore)
-        seeded.setAIServices([legacy])
+        defaults.writeJSON([legacy], for: .aiServices)
 
         let model = makeModel(defaults: defaults, keyStore: keyStore)
         let legacyKeyAdopted = await waitUntil { (try? await keyStore.get(for: .custom)) == .some(nil) }
@@ -350,6 +349,27 @@ struct AIServicesPaneTests {
         let mistral = preset(.mistral).endpoint!
         #expect(try await keyStore.customEndpointKey(for: mistral) == nil)
         #expect(model.aiServices.first?.hasKey == true)
+    }
+
+    @Test("a custom service added after the first launch is never given a key stored before keys were per host")
+    func laterServiceGetsNoSharedKey() async throws {
+        let keyStore = InMemoryAPIKeyStore(keys: [.custom: "old-shared-key"])
+        let defaults = temporaryDefaults()
+        let first = makeModel(defaults: defaults, keyStore: keyStore)
+        first.setAIServices([AIServiceConfig(
+            kind: .custom, name: "New server", endpoint: URL(string: "https://new.example.com/v1")!, model: "m"
+        )])
+
+        let model = makeModel(defaults: defaults, keyStore: keyStore)
+        let service = try #require(model.aiServices.first)
+        let slot = try #require(service.keySlot)
+        model.setAIServices([service, AIServiceConfig(kind: .groq, name: "Groq", model: "m")])
+        try await keyStore.set("groq-key", for: .groq)
+        model.refreshAIServiceKeyStatus()
+
+        #expect(await waitUntil { model.aiServices.last?.hasKey == true })
+        #expect(model.aiServices.first?.hasKey == false)
+        #expect(try await keyStore.get(for: slot) == nil)
     }
 
     @Test("a local custom endpoint is not remote and needs no notice; a hosted preset does")
