@@ -69,8 +69,7 @@ struct LiveTextStampTests {
 
         let expected = try await library.edits(of: id)
         #expect(try await library.replaceTranscript(of: id, with: transcript(["tutto"], model: "full"), ifStill: expected, carryingWork: true))
-        try await library.setTranscriptionDetails(modelName: "full", language: "it", for: id)
-        #expect(try await library.load(id).entry.holdsLiveText == false)
+        #expect(try await library.load(id).entry.holdsLiveText == false, "gone with the words, before anything else is written")
     }
 
     @Test("an entry that never held live text is never marked")

@@ -1172,6 +1172,22 @@ public actor LibraryStore {
         notes: [Int: String]? = nil,
         expectingContent: ContentStamp? = nil
     ) async throws {
+        try await writeTranscript(
+            transcript, for: id, at: now, reindex: reindex, favorites: favorites, notes: notes, expectingContent: expectingContent
+        ) { _ in }
+    }
+
+    /// `stamping` changes the manifest in the write that goes with the words, so a crash can't leave them under the mark of the ones they replaced.
+    private func writeTranscript(
+        _ transcript: Transcript,
+        for id: LibraryEntry.ID,
+        at now: Date = Date(),
+        reindex: Bool = true,
+        favorites: Set<Int>? = nil,
+        notes: [Int: String]? = nil,
+        expectingContent: ContentStamp? = nil,
+        stamping: (inout ParolaDocument.Manifest) -> Void
+    ) async throws {
         let bundleURL = try bundle(id)
         guard FileManager.default.fileExists(atPath: bundleURL.path) else {
             throw LibraryError.notFound(id)
@@ -1199,6 +1215,7 @@ public actor LibraryStore {
                         notes.map { (String($0.key), $0.value) }, uniquingKeysWith: { first, _ in first }
                     )
                 }
+                stamping(&manifest)
             }
         } catch {
             // transcript.json lands before the manifest, so a throw in between puts disk ahead of memory.
@@ -1264,7 +1281,7 @@ public actor LibraryStore {
         guard EntryEdits(stored) == expected else { return false }
         try Self.dropFullTranscription(at: bundleURL)
         guard carryingWork else {
-            try await updateTranscript(transcript, for: id)
+            try await writeTranscript(transcript, for: id) { $0.liveText = nil }
             return true
         }
         var transcript = transcript
@@ -1272,7 +1289,7 @@ public actor LibraryStore {
         transcript.chapters = transcript.chapters ?? stored.transcript.chapters
         transcript.actionItems = transcript.actionItems ?? stored.transcript.actionItems
         transcript.chatHistory = transcript.chatHistory ?? stored.transcript.chatHistory
-        try await updateTranscript(transcript, for: id, notes: expected.notes(movedTo: transcript.segments))
+        try await writeTranscript(transcript, for: id, notes: expected.notes(movedTo: transcript.segments)) { $0.liveText = nil }
         try setFavoriteSegments(expected.favorites(movedTo: transcript.segments, markers: stored.manifest.takeMarkers ?? []), for: id)
         return true
     }
@@ -1331,7 +1348,7 @@ public actor LibraryStore {
         let replaced = try await storedTranscript(id: id, at: bundleURL)
         let manifest = try makeEntry(bundleURL: bundleURL).manifest
         try Self.dropFullTranscription(at: bundleURL)
-        try await updateTranscript(transcript, for: id)
+        try await writeTranscript(transcript, for: id) { $0.liveText = nil }
         var stamp: PreviousTranscriptStamp?
         if replaced.wordCount > 0 {
             do {
@@ -1351,7 +1368,6 @@ public actor LibraryStore {
             manifest.language = transcript.language
             manifest.transcribedAt = transcribedAt
             manifest.previousTranscript = stamp
-            manifest.liveText = nil
         }
         try recacheEntry(at: bundleURL)
     }
@@ -1377,13 +1393,12 @@ public actor LibraryStore {
               let kept = try await offActorThrowingIO({ try PreviousTranscriptFile.read(in: bundleURL) }) else { return nil }
         let replaced = try await storedTranscript(id: id, at: bundleURL)
         try Self.dropFullTranscription(at: bundleURL)
-        try await updateTranscript(kept, for: id)
+        try await writeTranscript(kept, for: id) { $0.liveText = stamp.isLiveText == true ? LiveTextStamp() : nil }
         try ParolaDocument.updateManifest(at: bundleURL) { manifest in
             manifest.modelName = stamp.modelName
             manifest.language = stamp.language
             manifest.transcribedAt = stamp.transcribedAt == manifest.createdAt ? nil : stamp.transcribedAt
             manifest.previousTranscript = nil
-            manifest.liveText = stamp.isLiveText == true ? LiveTextStamp() : nil
         }
         PreviousTranscriptFile.remove(in: bundleURL)
         try recacheEntry(at: bundleURL)
