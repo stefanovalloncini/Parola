@@ -238,7 +238,7 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
             StreamingRealtimeLoop(
                 configuration: Self.loopConfiguration(
                     engine: engine, wantsConfirmedAudio: speakerLabeler != nil, waitsForModelOnStop: waitsForModelOnStop,
-                    purpose: purpose, keepsAudio: persister != nil
+                    purpose: purpose, keepsAudio: persister != nil, isFedByTake: capture.isFedByTake
                 ),
                 dependencies: .init(
                     requestPermission: capture.requestPermission,
@@ -288,12 +288,14 @@ public actor StreamingTranscriptionSession: StreamingTranscriber {
 
     static func loopConfiguration(
         engine: EngineID, wantsConfirmedAudio: Bool, waitsForModelOnStop: Bool, purpose: StreamingPurpose = .captions,
-        keepsAudio: Bool = false
+        keepsAudio: Bool = false, isFedByTake: Bool = false
     ) -> StreamingRealtimeLoop.Configuration {
         var configuration = StreamingRealtimeLoop.Configuration(
             wantsConfirmedAudio: wantsConfirmedAudio, waitsForModelOnStop: waitsForModelOnStop
         )
-        configuration.outlivesFailedDecodes = purpose == .take && keepsAudio
+        configuration.outlivesFailedDecodes = purpose == .take && keepsAudio || isFedByTake
+        // Half a minute or more of nothing but failures is no hiccup: the live text ends, and the window says so.
+        if isFedByTake { configuration.failedDecodesAllowed = 30 }
         if engine == .parakeet {
             configuration.requiredSegmentsForConfirmation = 1
             configuration.forceConfirmAfterSeconds = 8
