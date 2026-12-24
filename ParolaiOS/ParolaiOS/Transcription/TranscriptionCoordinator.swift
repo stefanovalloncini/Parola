@@ -942,7 +942,8 @@ final class TranscriptionCoordinator {
             let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
             ParolaLog.notice(.audioCapture, "audio session interruption ended")
             guard pausedByInterruption else { return }
-            if options.contains(.shouldResume) { setPaused(false) }
+            // Without its word iOS leaves the microphone off, and nobody whose phone is in a pocket would know.
+            if options.contains(.shouldResume) { setPaused(false) } else if let interruptionNote { postTakeNotice?(interruptionNote) }
         @unknown default:
             break
         }

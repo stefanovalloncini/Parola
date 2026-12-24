@@ -138,12 +138,15 @@ struct RecordingInterruptionTests {
     @Test("An interruption that ends without resume leaves the take paused and says why", .timeLimit(.minutes(1)))
     func endWithoutResumeStaysPaused() async throws {
         let rig = try makeRig()
+        var notices: [String] = []
+        rig.coordinator.postTakeNotice = { notices.append($0) }
         rig.interruption(.began)
         try await pollUntil { rig.coordinator.isPaused }
 
         rig.interruption(.ended)
         await rig.delivered()
         #expect(rig.coordinator.interruptionNote != nil)
+        #expect(notices == [rig.coordinator.interruptionNote])
 
         #expect(rig.coordinator.isPaused)
         #expect(rig.coordinator.isRecordingSessionActive)
