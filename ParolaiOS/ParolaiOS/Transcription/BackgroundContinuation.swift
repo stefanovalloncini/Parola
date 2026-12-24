@@ -494,16 +494,21 @@ final class SystemRunNotifier: NSObject, RunNotifying, UNUserNotificationCenterD
         UNUserNotificationCenter.current().add(request)
     }
 
+    // Not the async forms: those answer the system on a background thread, and UIKit ends the app for that.
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
-        guard let id = response.notification.request.content.userInfo[Self.entryKey] as? String else { return }
-        await MainActor.run { onOpenEntry?(id) }
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if let id = response.notification.request.content.userInfo[Self.entryKey] as? String {
+            Task { @MainActor in onOpenEntry?(id) }
+        }
+        completionHandler()
     }
 
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        []
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([])
     }
 }
