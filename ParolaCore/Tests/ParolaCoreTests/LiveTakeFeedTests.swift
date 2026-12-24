@@ -75,6 +75,41 @@ struct LiveTakeFeedTests {
         #expect(!finished)
     }
 
+    @Test("a side that fell behind, by a clock or by lost sound, is heard again within moments, and a burst that catches up is left alone",
+          arguments: [0.28, 0.6, 30])
+    func sideThatFellBehindIsHeardAgain(behind: Double) {
+        let time = OSAllocatedUnfairLock(initialState: ContinuousClock.now), heard = OSAllocatedUnfairLock(initialState: [Float]())
+        let feed = LiveTakeFeed(now: { time.withLock { $0 } })
+        feed.attach { chunk in heard.withLock { $0.append(contentsOf: chunk) } }
+        /// The app in hundredths of a second, your microphone in tenths, as they come.
+        func run(_ seconds: Double, app: Bool) {
+            for hundredth in 1...Int((seconds * 100).rounded()) {
+                time.withLock { $0 += .milliseconds(10) }
+                if app { feed.mac([Float](repeating: 0.4, count: 160)) }
+                if hundredth.isMultiple(of: 10) { feed.mic([Float](repeating: 0, count: 1_600)) }
+            }
+        }
+        func share(ofLast seconds: Double) -> Double {
+            let last = heard.withLock { Array($0.suffix(Int(seconds * 16_000))) }
+            return Double(last.filter { $0 > 0.1 }.count) / Double(last.count)
+        }
+
+        run(5, app: true)
+        #expect(share(ofLast: 3) > 0.95)
+        run(behind, app: false)
+        run(5, app: true)
+        #expect(share(ofLast: 3) > 0.95, "\(behind) s behind")
+
+        // An app gone quiet: its silence comes five seconds late, the last of it at once as it plays again.
+        for tenth in 0..<100 {
+            run(0.1, app: false)
+            if tenth >= 50 { feed.mac([Float](repeating: 0, count: 1_600)) }
+        }
+        feed.mac([Float](repeating: 0, count: 80_000))
+        run(0.5, app: true)
+        #expect(share(ofLast: 0.2) > 0.95, "silence that fills a gap at once puts the side back by itself")
+    }
+
     @Test("the tee sees only chunks the file took")
     func teeFollowsTheFile() throws {
         let heard = OSAllocatedUnfairLock<[Int]>(initialState: [])

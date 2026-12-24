@@ -10,6 +10,8 @@ public final class LiveTakeFeed: Sendable {
     static let chunkSamples = sampleRate / 10
     static let windowSamples = sampleRate / 20
     static let maxSideWait = sampleRate / 4
+    /// A side that keeps losing sound for coming too late, this long, is behind for good and gets its place back.
+    static let lateLimit: Duration = .seconds(1)
     static let heldLimitSamples = 60 * sampleRate
     static let maxLevelWindows = 10 * 60 * 20
     static let mixTailSamples = 90 * sampleRate
@@ -71,14 +73,23 @@ public final class LiveTakeFeed: Sendable {
         var end = 0
         var pending: [Float] = []
         var levels = Levels()
+        private var lateSince: ContinuousClock.Instant?
+        private var lastLate: ContinuousClock.Instant?
 
-        mutating func store(_ chunk: [Float], cursor: Int, startingAt offset: Int) {
+        mutating func store(_ chunk: [Float], cursor: Int, startingAt offset: Int, now: ContinuousClock.Instant) {
             var samples = chunk[...]
             if begin == nil {
                 begin = offset
                 end = offset
                 pending = [Float](repeating: 0, count: max(0, offset - cursor))
                 levels.pad(offset)
+            }
+            if let lastLate, lastLate.duration(to: now) > LiveTakeFeed.lateLimit { lateSince = nil }
+            // Silence is no loss, and an app that is quiet gets its time as silence seconds late.
+            if end < cursor, chunk.contains(where: { $0 != 0 }) {
+                lastLate = now
+                if let lateSince, lateSince.duration(to: now) > LiveTakeFeed.lateLimit { catchUp(to: cursor) }
+                lateSince = lateSince ?? now
             }
             if end < cursor {
                 let late = min(samples.count, cursor - end)
@@ -90,6 +101,16 @@ public final class LiveTakeFeed: Sendable {
             levels.add(samples)
             pending.append(contentsOf: samples)
             end += samples.count
+        }
+
+        /// Two clocks drift apart over a long meeting, and a capture can lose a moment: what this side hears from now on
+        /// goes where the mix is, with some room to fall behind again.
+        private mutating func catchUp(to cursor: Int) {
+            let room = LiveTakeFeed.maxSideWait / 2
+            levels.pad(cursor + room - end)
+            pending = [Float](repeating: 0, count: room)
+            end = cursor + room
+            lateSince = nil
         }
 
         func addPending(into mixed: inout [Float], cursor: Int) -> Range<Int>? {
@@ -127,8 +148,14 @@ public final class LiveTakeFeed: Sendable {
     private let mixer = OSAllocatedUnfairLock(initialState: Mixer())
     private let delivery = OSAllocatedUnfairLock(initialState: Delivery())
     private let rechunker: SampleRechunker
+    private let now: @Sendable () -> ContinuousClock.Instant
 
-    public init() {
+    public convenience init() {
+        self.init(now: { .now })
+    }
+
+    init(now: @escaping @Sendable () -> ContinuousClock.Instant) {
+        self.now = now
         let delivery = delivery
         rechunker = SampleRechunker(size: Self.chunkSamples) { chunk in
             delivery.withLock { state in
@@ -216,7 +243,7 @@ public final class LiveTakeFeed: Sendable {
         guard !chunk.isEmpty else { return }
         mixer.withLock { mixer in
             guard !mixer.finished else { return }
-            let now = ContinuousClock.now
+            let now = now()
             let first = mixer.firstArrival ?? now
             mixer.firstArrival = first
             let cursor = mixer.cursor
@@ -225,8 +252,8 @@ public final class LiveTakeFeed: Sendable {
             let otherStarted = (side == .mac ? mixer.mic.begin : mixer.mac.begin) != nil
             let offset = otherStarted ? max(cursor, Int(seconds * Double(Self.sampleRate))) : 0
             switch side {
-            case .mac: mixer.mac.store(chunk, cursor: cursor, startingAt: offset)
-            case .mic: mixer.mic.store(chunk, cursor: cursor, startingAt: offset)
+            case .mac: mixer.mac.store(chunk, cursor: cursor, startingAt: offset, now: now)
+            case .mic: mixer.mic.store(chunk, cursor: cursor, startingAt: offset, now: now)
             }
             let ends = [mixer.mac.begin.map { _ in mixer.mac.end }, mixer.mic.begin.map { _ in mixer.mic.end }].compactMap { $0 }
             guard let low = ends.min(), let high = ends.max() else { return }
