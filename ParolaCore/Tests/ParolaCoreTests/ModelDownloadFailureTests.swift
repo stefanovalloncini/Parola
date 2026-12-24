@@ -34,6 +34,25 @@ struct ModelDownloadFailureTests {
         #expect(!other.contains("Error Domain") && !other.contains("UserInfo"))
     }
 
+    @Test("a hotel's login page, seen as a wrong certificate or as a page in place of the file list, says so and keeps nothing")
+    func loginPageIsNamed() async throws {
+        #expect(reason(URLError(.serverCertificateUntrusted)) == FixedFailureText.downloadIntercepted)
+        #expect(!ModelDownloadFailure.isWorthAnotherTry(URLError(.serverCertificateUntrusted)))
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("parola-login-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ModelStore(modelsDirectory: folder, managedConfiguration: ManagedConfiguration(plistOverride: [:]))
+        let source = try #require(ModelCatalog.variant(id: "cohere_transcribe-2.0-nano")).downloadSource
+        let hotel = HubStub { _ in .ok("<!DOCTYPE html><title>Welcome</title>") }
+        let failure = await #expect(throws: ParolaError.self) {
+            _ = try await store.fetchFiles(of: source, model: "m", urlSession: hotel.makeSession(), progress: nil)
+        }
+        guard case .modelDownloadFailed(_, FixedFailureText.downloadIntercepted)? = failure else {
+            Issue.record("said \(String(describing: failure))")
+            return
+        }
+    }
+
     @Test("a downloader's own failure keeps its reason under the model's name, and other Parola errors pass through")
     func keepsParolaErrors() {
         #expect(reason(ParolaError.modelDownloadFailed("argmaxinc/whisperkit-coreml", underlying: "Tree HTTP 503")) == "Tree HTTP 503")

@@ -305,6 +305,8 @@ enum FailureText {
         switch underlying {
         case FixedFailureText.downloadOffline:
             return offlineDownload(model: model, bundle: bundle)
+        case FixedFailureText.downloadIntercepted:
+            return String(localized: "Parola couldn't download \(model) because something on this network answers in place of the server. If the network has a login page, sign in there with your browser. Also check that the date is right, then try again.", bundle: bundle)
         case FixedFailureText.downloadCancelled:
             return String(localized: "The download was canceled.", bundle: bundle)
         #if os(macOS)

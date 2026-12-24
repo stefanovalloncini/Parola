@@ -162,7 +162,7 @@ actor DiarizationService {
             return ParolaError.modelDownloadFailed(ModelStore.speakerDetectionName, underlying: underlying)
         }
         let reason = ModelDownloadFailure.reason(for: error)
-        if [FixedFailureText.downloadOffline, FixedFailureText.downloadDiskFull].contains(reason) {
+        if [FixedFailureText.downloadOffline, FixedFailureText.downloadDiskFull, FixedFailureText.downloadIntercepted].contains(reason) {
             return ParolaError.modelDownloadFailed(ModelStore.speakerDetectionName, underlying: reason)
         }
         return EngineFailure.wrapping(error, engine: ModelStore.speakerDetectionName, step: .loadingSpeakers)

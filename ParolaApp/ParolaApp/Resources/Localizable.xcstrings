@@ -102229,6 +102229,35 @@
         }
       }
     },
+    "Parola couldn't download %@ because something on this network answers in place of the server. If the network has a login page, sign in there with your browser. Also check that the date is right, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola konnte %@ nicht herunterladen, weil in diesem Netzwerk etwas anstelle des Servers antwortet. Hat das Netzwerk eine Anmeldeseite, zuerst dort im Browser anmelden. Auch prüfen, ob das Datum stimmt, dann erneut versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola no ha podido descargar %@ porque algo en esta red responde en lugar del servidor. Si la red tiene una página de inicio de sesión, entra en ella con el navegador. Comprueba también que la fecha sea correcta y vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola n'a pas pu télécharger %@, car quelque chose sur ce réseau répond à la place du serveur. Si le réseau a une page de connexion, identifiez-vous-y avec votre navigateur. Vérifiez aussi que la date est juste, puis réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola non è riuscita a scaricare %@ perché qualcosa su questa rete risponde al posto del server. Se la rete ha una pagina di accesso, entra da lì con il browser. Controlla anche che la data sia giusta, poi riprova."
+          }
+        }
+      }
+    },
     "Parola couldn't download %@ because the device is full. Free up some space, then try again. The download picks up where it stopped.": {
       "extractionState": "manual",
       "localizations": {

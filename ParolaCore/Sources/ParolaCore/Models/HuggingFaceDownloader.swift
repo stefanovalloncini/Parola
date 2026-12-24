@@ -492,7 +492,10 @@ package enum HuggingFaceDownloader {
                     repo, underlying: ModelDownloadFailure.refusal("Tree HTTP \(http?.statusCode ?? -1)", retryAfter: http.flatMap(ModelDownloadFailure.retryAfter))
                 )
             }
-            entries += try JSONDecoder().decode([TreeEntry].self, from: data)
+            guard let listed = try? JSONDecoder().decode([TreeEntry].self, from: data) else {
+                throw ParolaError.modelDownloadFailed(repo, underlying: FixedFailureText.downloadIntercepted)
+            }
+            entries += listed
             cursor = try nextPageCursor(of: response, repo: repo)
             if let cursor, !seenCursors.insert(cursor).inserted {
                 throw ParolaError.modelDownloadFailed(repo, underlying: "Tree listing repeats a page")

@@ -20,6 +20,7 @@ public enum ModelDownloadFailure {
         let chain = causes(of: error)
         if chain.contains(where: isOfflineCode) { return FixedFailureText.downloadOffline }
         if chain.contains(where: isDiskFullCode) { return FixedFailureText.downloadDiskFull }
+        if chain.contains(where: isInterceptedCode) { return FixedFailureText.downloadIntercepted }
         if chain.contains(where: isBrokenAnswerCode) { return brokenAnswer }
         return error.localizedDescription
     }
@@ -52,6 +53,14 @@ public enum ModelDownloadFailure {
 
     private static func isBrokenAnswerCode(_ error: NSError) -> Bool {
         error.domain == NSURLErrorDomain && [NSURLErrorSecureConnectionFailed, NSURLErrorBadServerResponse].contains(error.code)
+    }
+
+    /// A certificate that doesn't fit: a hotel's login page, a proxy that reads along, or a clock that is wrong.
+    private static func isInterceptedCode(_ error: NSError) -> Bool {
+        error.domain == NSURLErrorDomain && [
+            NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateUntrusted,
+            NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorServerCertificateNotYetValid,
+        ].contains(error.code)
     }
 
     private static let offlineCodes: Set<Int> = [
