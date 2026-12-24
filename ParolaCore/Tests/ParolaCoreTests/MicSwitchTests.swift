@@ -369,6 +369,56 @@ struct MicSwitchTests {
         #expect(abs(written - frames(take)) <= 160, "\(take) s of take: \(written) frames")
     }
 
+    @Test("an input that drops out for a moment and carries on leaves the moment as silence, less the Mac's sleep",
+          .timeLimit(.minutes(1)), arguments: [0, 600])
+    func shortDropOutIsFilled(slept: Int) async throws {
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.useManualTime()
+        let file = scratchWAV()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let mic = watchedMic(file: file, on: hardware, clock: TestClock())
+        try await mic.start()
+        let input = try #require(hardware.latest)
+
+        deliverSecond(from: input, on: hardware)
+        hardware.sleep(.seconds(slept))
+        hardware.advance(.milliseconds(1_200))
+        deliverSecond(from: input, on: hardware)
+        _ = try await mic.prepare()
+
+        #expect(hardware.engines.count == 1)
+        let length = Int(try AVAudioFile(forReading: file).length), written = try samples(in: file)
+        #expect(abs(length - frames(3.2)) <= 16, "1 s, the 1.2 s it was out, 1 s: \(length) frames")
+        let gap = written.dropFirst(frames(1.0) + 160).prefix(frames(1.2) - 320)
+        #expect((gap.map(abs).max() ?? 1) == 0, "the drop-out is silence")
+        #expect((written.dropFirst(frames(2.2) + 160).prefix(1_600).map(abs).max() ?? 0) > 0.2, "what was said next is at its own time")
+    }
+
+    @Test("buffers stamped a few milliseconds off, or handed over seconds late in one go, add nothing", .timeLimit(.minutes(1)))
+    func jitterAndLateBuffersAddNothing() async throws {
+        let hardware = FakeMicHardware(formats: [.builtInMic])
+        hardware.useManualTime()
+        let record = SinkRecord()
+        let mic = MicAudioSource.sampling(into: record.sink, on: hardware)
+        try await mic.start()
+        let input = try #require(hardware.latest)
+
+        let jitter = AVAudioTime.hostTime(forSeconds: 0.008)
+        var late: [UInt64] = []
+        for index in 0..<1_500 {
+            hardware.advance(.milliseconds(100))
+            let stamp = hardware.hostTime(before: .milliseconds(100)) + (index.isMultiple(of: 2) ? jitter : 0)
+            late.append(stamp)
+            guard index % 100 < 70 || index % 100 == 99 else { continue }
+            for stamp in late { input.deliver(input.tone(), hostTime: stamp) }
+            late = []
+        }
+        await record.samples.wait(until: { $0.count >= frames(150) - 1_600 }, "the samples")
+        await mic.cancel()
+
+        #expect(abs(record.samples.value.count - frames(150)) <= 1, "two and a half minutes: \(record.samples.value.count) frames")
+    }
+
     @Test("an input that is out for over a minute and comes back by itself leaves the file as long as the take, less the Mac's sleep",
           .timeLimit(.minutes(1)), arguments: [0, 600])
     func longOutageIsFilled(slept: Int) async throws {

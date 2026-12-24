@@ -14,6 +14,8 @@ import CoreAudio
 public actor MicAudioSource: LiveAudioSource {
     private static let tapChunksPerMinuteAt48kHz = 700
     private static let maxBufferedTapChunks = 3 * tapChunksPerMinuteAt48kHz
+    /// Buffers no further apart than this are jitter, not a gap.
+    private static let jitter: Duration = .milliseconds(50)
     private var engine: (any MicInputEngine)?
     private let hardware: MicHardware
     /// The input the capture opens: the one it started on, until a switch moves it for the rest of the take.
@@ -71,6 +73,8 @@ public actor MicAudioSource: LiveAudioSource {
     /// When the last written buffer's last sample was captured, or when it arrived if it carries no capture time, for the mute
     /// of what its converter still held.
     private var lastCapturedEnd: ContinuousClock.Instant?
+    /// The host time the last written buffer ended at, nil if it carries none. It stands still while the Mac sleeps, as the take does.
+    private var lastHostEnd: UInt64?
     /// Take time between the last written buffer and a pause, which the pause would otherwise cut out of the take.
     private var carriedGap: Duration?
     /// The next buffer is the first since a resume. A tap's buffers don't end where a pause does, so it is lined up with the take's clock.
@@ -222,6 +226,7 @@ public actor MicAudioSource: LiveAudioSource {
         writtenEngine = nil
         converters = [:]
         lastCapturedEnd = nil
+        lastHostEnd = nil
         carriedGap = nil
         linesUpNextBuffer = false
         let (stream, cont) = AsyncStream<BufferBox>.makeStream(
@@ -501,10 +506,11 @@ public actor MicAudioSource: LiveAudioSource {
             guard !writer.isPaused else { return }
             let copied = if let mixer { mixer.mix(buffer) } else { Self.copy(buffer) }
             guard let copy = copied else { return }
-            let capturedAt = time.isHostTimeValid ? Self.instant(ofHostTime: time.hostTime) : nil
-            if case .dropped = continuation.yield(BufferBox(buffer: copy, capturedAt: capturedAt, arrivedAt: arrivedAt, engine: engineID)) {
-                writer.noteDrop()
-            }
+            let hostTime = time.isHostTimeValid ? time.hostTime : nil
+            let box = BufferBox(
+                buffer: copy, capturedAt: hostTime.map { Self.instant(ofHostTime: $0) }, hostTime: hostTime, arrivedAt: arrivedAt, engine: engineID
+            )
+            if case .dropped = continuation.yield(box) { writer.noteDrop() }
         }
 
         do {
@@ -808,10 +814,15 @@ public actor MicAudioSource: LiveAudioSource {
             } else {
                 early = AVAudioFrameCount((.zero - missed).wallSeconds * current.outputFormat.sampleRate)
             }
+        } else if let missed = droppedOut(before: box) {
+            flushConverter(of: box.engine, into: current)
+            converter.reset()
+            writeSilence(lasting: missed, into: current)
         }
         linesUpNextBuffer = false
         lastWrittenEnd = box.arrivedAt
         lastCapturedEnd = box.capturedAt.map { $0 + length } ?? box.arrivedAt
+        lastHostEnd = box.hostTime.map { $0 + AVAudioTime.hostTime(forSeconds: length.wallSeconds) }
         guard let outBuffer = StreamChunkConverter.convert(
             chunk: box.buffer,
             with: converter,
@@ -853,10 +864,18 @@ public actor MicAudioSource: LiveAudioSource {
         }
     }
 
-    /// The stretch a restart lost is written as silence, so what follows stays where it was said on the take's clock and against a meeting's other side.
+    /// How long an engine that kept running sent nothing before `box`, by when both buffers were captured: under load they arrive
+    /// late and in one go, which is no loss.
+    private func droppedOut(before box: BufferBox) -> Duration? {
+        guard let reached = lastHostEnd, let start = box.hostTime, start > reached else { return nil }
+        let missed = Duration.seconds(AVAudioTime.seconds(forHostTime: start - reached))
+        return missed > Self.jitter ? missed : nil
+    }
+
+    /// The stretch a restart or a drop-out lost is written as silence, so what follows stays where it was said on the take's clock and against a meeting's other side.
     private func writeSilence(lasting gap: Duration, into current: Session) {
-        guard gap > .milliseconds(50) else { return }
-        ParolaLog.notice(.audioCapture, "filled the microphone's restart gap with silence", [.elapsed: .duration(gap)])
+        guard gap > Self.jitter else { return }
+        ParolaLog.notice(.audioCapture, "filled the microphone's gap with silence", [.elapsed: .duration(gap)])
         current.writer.writeSilence(gap, format: current.outputFormat)
     }
 
@@ -1036,14 +1055,16 @@ private final class EngineBox: @unchecked Sendable {
 private final class BufferBox: @unchecked Sendable {
     let buffer: AVAudioPCMBuffer
     let capturedAt: ContinuousClock.Instant?
+    let hostTime: UInt64?
     /// When the tap handed it over, on the capture's own clock.
     let arrivedAt: ContinuousClock.Instant
     /// Which of the capture's engines delivered it.
     let engine: Int
-    init(buffer: AVAudioPCMBuffer, capturedAt: ContinuousClock.Instant?, arrivedAt: ContinuousClock.Instant, engine: Int) {
+    init(buffer: AVAudioPCMBuffer, capturedAt: ContinuousClock.Instant?, hostTime: UInt64?, arrivedAt: ContinuousClock.Instant, engine: Int) {
         self.arrivedAt = arrivedAt
         self.buffer = buffer
         self.capturedAt = capturedAt
+        self.hostTime = hostTime
         self.engine = engine
     }
 }
