@@ -185,6 +185,10 @@ Privacy:
 - Ollama models that run online count as an online service, so Parola asks before it sends them text.
 - A watched folder's exports no longer carry the audio file's full path, which sync could take to iCloud. A file exported before gets one numbered copy the next time.
 - Through MCP or the automation bridge, a program could read, change or delete a `.parola` document outside the library, permanently delete a transcript still in it, and open any app. None of this is possible now.
+- Parola asks before a settings file or a connected program adds a new place your transcripts go to, and before a connected program opens an unfamiliar link.
+- Documents from other people are checked more carefully when you open them.
+- Only Parola's own actions, shortcuts and links can start dictation.
+- A custom AI service gets only the key you saved for its server.
 
 AI:
 
