@@ -128,6 +128,8 @@ final class AppModel {
         let file: URL
         let title: String
         let takeID: Int?
+        /// Its last save failed: the library has no entry for it.
+        var notSaved = false
     }
 
     /// A take's transcription run, the take it belongs to and the file it reads.
@@ -6307,6 +6309,7 @@ final class AppModel {
             }
             let micKept = heldForMic.isEmpty
             if let audio, let self {
+                if self.recordedTake?.file == audio { self.recordedTake?.notSaved = entry == nil }
                 let left = (self.takeFilesBeingSaved[audio] ?? 1) - 1
                 self.takeFilesBeingSaved[audio] = left > 0 ? left : nil
             }

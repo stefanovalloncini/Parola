@@ -29,11 +29,19 @@ struct EmptyTranscriptPane: View {
                     ? "This recording has no audio, so there is nothing to transcribe."
                     : "This recording has no audio, so there is nothing to transcribe. What you wrote is in the Notes tab."
             )
+        } else if model.transcriptIsUntranscribed, model.openTakeIsNotSaved {
+            EmptyStateView(
+                systemImage: "externaldrive.badge.exclamationmark",
+                title: "Not Saved",
+                message: "Parola couldn't save this recording to your library. It's kept, and Parola offers it again the next time it opens."
+            )
         } else if model.transcriptIsUntranscribed {
             EmptyStateView(
                 systemImage: "waveform",
                 title: "Not Transcribed",
-                message: "This recording is in your library, but it hasn't been transcribed yet."
+                message: model.selectedEntryID == nil
+                    ? "This recording hasn't been transcribed yet."
+                    : "This recording is in your library, but it hasn't been transcribed yet."
             ) {
                 let variants = model.transcribeAgainModels
                 let canRun = model.canRetranscribeSelectedEntry && model.retranscribeRequest == nil
