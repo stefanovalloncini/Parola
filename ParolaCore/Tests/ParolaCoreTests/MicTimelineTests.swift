@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import Foundation
 import Testing
@@ -369,5 +370,225 @@ struct MicTimelineTests {
         }
         let gap = try #require(place(at: Double(buffers) * step + 1.2)?.gap)
         #expect(abs(gap.wallSeconds - 1.2) <= 0.001, "\(gap)")
+    }
+
+    /// By hand, a long run: `PAROLA_MIC_TAKES=100000 PAROLA_MIC_SEED=7 swift test --filter MicTimelineTests`.
+    @Test("in thousands of random takes no sound is lost, none comes from a pause, and all of it is where it was said", .timeLimit(.minutes(10)))
+    func randomTakes() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let takes = environment["PAROLA_MIC_TAKES"].flatMap(Int.init) ?? 2_000
+        let first = environment["PAROLA_MIC_SEED"].flatMap(UInt64.init) ?? 0
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for lane in 0..<4 {
+                group.addTask {
+                    for index in stride(from: lane, to: takes, by: 4) {
+                        let take = RandomTake(seed: first + UInt64(index))
+                        let faults = take.faults(in: try await take.recorded())
+                        #expect(faults.isEmpty, "seed \(take.seed): \(faults.joined(separator: "; "))")
+                        guard faults.isEmpty else { return }
+                    }
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+}
+
+/// A take with random gaps, pauses, restarts, sleeps, late bursts and jitter, some of them at the same moment. The input's level is
+/// the time, so the file says of every sample when it was heard.
+private struct RandomTake: Sendable {
+    struct Buffer {
+        var heard: Range<Double>
+        var stamp: Double
+        var engine: Int
+    }
+
+    enum Event {
+        case buffer(Buffer), pause, resume, sleep, goesAway, comesUp
+    }
+
+    private static let length = 20.0
+    private static let rates = [16_000.0, 24_000, 44_100, 48_000]
+    private static let jitter = 0.005
+    let seed: UInt64
+    /// How far a cut may be off: by the jitter of a stamp, or by a gap too short to fill when the stamp was wrong.
+    private let cut: Double
+    /// How far sound may be from its place: by a gap too short to fill, and by one more for each time the stamps jump.
+    private let leeway: Double
+    /// The cut's with what a converter blurs on either side of it.
+    private var edge: Double { cut + 0.008 }
+    private var pauses: [Range<Double>] = []
+    private var events: [(at: Double, event: Event)] = []
+    private var engineRates: [Double] = []
+
+    init(seed: UInt64) {
+        self.seed = seed
+        var random = SeededRandom(seed: seed)
+        func within(_ range: Range<Double>) -> Double { .random(in: range, using: &random) }
+        func chance(_ share: Double) -> Bool { within(0..<1) < share }
+        func moments(_ most: Int) -> [Double] {
+            (0..<Int.random(in: 0...most, using: &random)).map { _ in within(0.5..<(Self.length - 1)) }.sorted()
+        }
+        if chance(0.1) {
+            var at = within(1..<10)
+            for _ in 0..<10 {
+                pauses.append(at..<(at + within(0.01..<0.3)))
+                at = pauses.last!.upperBound + within(0.01..<0.3)
+            }
+        } else {
+            for from in moments(4) where from > (pauses.last?.upperBound ?? 0) + 0.2 {
+                pauses.append(from..<(from + within(chance(0.3) ? 0.02..<0.3 : 0.3..<5)))
+            }
+        }
+        // Only an input that isn't held up can have wrong stamps here: with both, nothing tells how late a buffer is.
+        let bursts = moments(3).map { $0..<($0 + within(0.2..<3)) }, wrongStamps = bursts.isEmpty && chance(0.5)
+        cut = wrongStamps ? 0.06 : 0.006
+        leeway = wrongStamps ? 0.2 : 0.06
+        // A smaller lie can pass for a buffer heard since its engine was asked for.
+        func lie() -> Double { within(8..<40) * (chance(0.5) ? 1 : -1) }
+        var restarts: [Range<Double>] = []
+        for from in moments(3) {
+            var at = from
+            if chance(0.4), let pause = pauses.randomElement(using: &random) { at = chance(0.5) ? pause.lowerBound : pause.upperBound }
+            if at > (restarts.last?.upperBound ?? 0) + 0.1 { restarts.append(at..<(at + (chance(0.5) ? 0.001 : within(0.1..<4)))) }
+        }
+        let dropsOut = chance(0.5) ? 0.02 : 0
+        var opened = 0.0
+        for engine in 0...restarts.count {
+            let end = engine < restarts.count ? min(restarts[engine].lowerBound, Self.length) : Self.length
+            let rate = Self.rates.randomElement(using: &random)!
+            engineRates.append(rate)
+            let length = [0.1, 4_096 / rate, 0.02].randomElement(using: &random)! * (1 + within(-1e-4..<1e-4))
+            var start = opened + within(0.05..<(chance(0.3) ? 3 : 0.4)), lastArrival = opened
+            var off = wrongStamps && chance(0.5) ? lie() : 0
+            while true {
+                if chance(dropsOut) {
+                    start += within(chance(0.5) ? 0.004..<0.045 : 0.06..<1.4)
+                } else if wrongStamps, chance(0.002) {
+                    off = lie()
+                }
+                var arrival = start + length + within(0.005..<0.02)
+                for burst in bursts where burst.contains(arrival) { arrival = burst.upperBound }
+                arrival = max(arrival, lastArrival + 1e-5)
+                guard arrival < end else { break }
+                lastArrival = arrival
+                let buffer = Buffer(heard: start..<(start + length), stamp: start + off + within(-Self.jitter..<Self.jitter), engine: engine)
+                events.append((arrival, .buffer(buffer)))
+                start += length
+            }
+            guard engine < restarts.count, restarts[engine].upperBound < Self.length else { break }
+            opened = restarts[engine].upperBound
+            events += [(end, .goesAway), (opened, .comesUp)]
+        }
+        for pause in pauses { events += [(pause.lowerBound, .pause), (pause.upperBound, .resume)] }
+        for moment in moments(2) { events.append((moment, .sleep)) }
+        events = events.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
+    }
+
+    /// What the capture makes of it. With pauses each buffer is written before the next event, as one still queued at a pause is lost.
+    func recorded() async throws -> [Float] {
+        let hardware = FakeMicHardware(formats: engineRates.map { AVAudioFormat(standardFormatWithSampleRate: $0, channels: 1)! })
+        let record = SinkRecord()
+        hardware.useManualTime()
+        let origin = hardware.hostTime(before: .zero)
+        let mic = MicAudioSource.sampling(into: record.sink, on: hardware)
+        try await mic.start()
+        var now = 0.0, paused = false, restart: (engine: DispatchSemaphore, task: Task<Void, any Error>)?
+        for (at, event) in events {
+            hardware.advance(.seconds(at - now))
+            now = at
+            switch event {
+            case .buffer(let one):
+                let format = hardware.engines[one.engine].hardwareFormat
+                let frames = AVAudioFrameCount(((one.heard.upperBound - one.heard.lowerBound) * format.sampleRate).rounded())
+                let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+                buffer.frameLength = frames
+                var first = Self.level(at: one.heard.lowerBound), step = Float(1 / format.sampleRate / 40)
+                vDSP_vramp(&first, &step, buffer.floatChannelData![0], 1, vDSP_Length(frames))
+                let shift = AVAudioTime.hostTime(forSeconds: abs(one.stamp))
+                let before = ContinuousClock.now
+                hardware.engines[one.engine].deliver(buffer, hostTime: one.stamp < 0 ? origin - min(origin, shift) : origin + shift)
+                if !paused, !pauses.isEmpty { await mic.hasTaken(since: before) }
+            case .pause:
+                paused = true
+                await mic.setPaused(true)
+            case .resume:
+                paused = false
+                await mic.setPaused(false)
+            case .sleep:
+                hardware.sleep(.seconds(3_600))
+            case .goesAway:
+                restart = await mic.beginsRestart(on: hardware)
+            case .comesUp:
+                restart?.engine.signal()
+                try await restart?.task.value
+            }
+        }
+        await mic.cancel()
+        return record.samples.value
+    }
+
+    private static func level(at moment: Double) -> Float { Float(0.1 + moment / 40) }
+
+    /// The simple model: a sample heard at a moment sits at that moment less the pauses before it, counted from the first one written.
+    func faults(in file: [Float]) -> [String] {
+        func place(_ moment: Double) -> Double { moment - pauses.reduce(0) { $0 + max(0, min(moment, $1.upperBound) - $1.lowerBound) } }
+        var faults: [String] = [], origin: Double?, farthest = 0.0, last = 0.0
+        let runs = Self.runs(in: file)
+        for run in runs {
+            if run.heard.lowerBound < last - edge { faults.append("sound of \(run.heard.lowerBound) s after that of \(last)") }
+            last = run.heard.upperBound
+            let inner = (run.heard.lowerBound + cut)..<max(run.heard.lowerBound + cut, run.heard.upperBound - cut)
+            if let pause = pauses.first(where: { $0.overlaps(inner) && !$0.clamped(to: inner).isEmpty }) { faults.append("sound from the pause \(pause)") }
+            for (moment, position) in [(run.heard.lowerBound, run.start), (run.heard.upperBound, run.start + run.length)] {
+                if origin == nil { origin = place(moment) - position }
+                farthest = max(farthest, abs(position - place(moment) + origin!))
+            }
+        }
+        if farthest > leeway { faults.append("sound \(farthest) s from its place") }
+        var next = 0
+        for case (let at, .buffer(let buffer)) in events where !pauses.contains(where: { $0.contains(at) }) {
+            for moment in stride(from: buffer.heard.lowerBound + edge, to: buffer.heard.upperBound, by: 0.004) {
+                if pauses.contains(where: { moment > $0.lowerBound - edge && moment < $0.upperBound + edge }) { continue }
+                while next < runs.count, runs[next].heard.upperBound + edge < moment { next += 1 }
+                guard next < runs.count, runs[next].heard.lowerBound - edge <= moment else { return faults + ["the sound of \(moment) s is lost"] }
+            }
+        }
+        return faults
+    }
+
+    /// The stretches of the file in which time runs on, to a millisecond, and when each was heard.
+    private static func runs(in file: [Float]) -> [(start: Double, length: Double, heard: Range<Double>)] {
+        let step = 16, rise = Float(step) / 16_000 / 40
+        var runs: [(start: Double, length: Double, heard: Range<Double>)] = [], first: Int?
+        func heard(_ index: Int) -> Double { (Double(file[index]) - 0.1) * 40 }
+        for index in stride(from: 0, to: file.count, by: step) {
+            // A converter's ripple next to a cut is far more than a millisecond's rise, or looks like one for a moment.
+            let runsOn = index + step < file.count && abs(file[index + step] - file[index] - rise) < rise / 2
+            if runsOn {
+                first = first ?? index
+            } else if let begin = first {
+                if index - begin > 2 * step { runs.append((Double(begin) / 16_000, Double(index - begin) / 16_000, heard(begin)..<heard(index))) }
+                first = nil
+            }
+        }
+        return runs
+    }
+}
+
+/// SplitMix64, so a seed gives the same take on every Mac.
+private struct SeededRandom: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed &* 0xD134_2543_DE82_EF95 &+ 0x0123_4567
+    }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var mixed = state
+        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+        return mixed ^ (mixed >> 31)
     }
 }
