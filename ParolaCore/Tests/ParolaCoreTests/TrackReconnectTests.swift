@@ -148,6 +148,21 @@ struct TrackReconnectTests {
         #expect(abs(written.withLock { $0 } - 60 * 16_000) < 400)
     }
 
+    @Test("holes too short to fill add up to silence that is, and stamps that only jitter add none", arguments: [0.03, 0.09, 0])
+    func shortHolesAddUp(hole: Double) {
+        let time = HostTimeline(oneApp: true)
+        let start = AudioGetCurrentHostTime() - Self.host(8_000)
+        time.begin(at: start)
+        var at = 0.0, holes = 0.0, filled = 0.0
+        for buffer in 0..<90_000 {
+            if hole > 0, buffer > 0, buffer.isMultiple(of: 100) { holes += hole }
+            at = Double(buffer) / 100 + holes
+            let stamp = at + (buffer.isMultiple(of: 2) ? 0.004 : 0)
+            filled += (time.gap(from: start + Self.host(stamp), to: start + Self.host(stamp + 0.01)) ?? .zero) / .seconds(1)
+        }
+        #expect(abs(filled - holes) <= 0.11, "\(filled) s of silence for \(holes) s of holes")
+    }
+
     @Test("a take whose app is quiet at first, across a pause and up to Stop has a file from its start to its Stop, less the pause",
           .timeLimit(.minutes(1)), arguments: [true, false])
     @available(macOS 14.2, *)

@@ -66,11 +66,13 @@ final class HostTimeline: Sendable {
                 return nil
             }
             guard case .counting(let reached) = state.position else { return nil }
-            defer {
-                state.position = .counting(from: max(reached, end))
-                state.endsInQuiet = false
-            }
-            return Self.silence(from: reached, to: start, counted: state.endsInQuiet)
+            let silence = Self.silence(from: reached, to: start, counted: state.endsInQuiet)
+            // A gap too short to fill stays owed, so many of them add up to one that is filled, and a buffer stamped early
+            // takes from what is owed. After a quiet stretch such a buffer lost its early part instead.
+            let staysOwed = oneApp && silence == nil && !(state.endsInQuiet && start < reached)
+            state.position = .counting(from: staysOwed ? reached + (end - start) : max(reached, end))
+            state.endsInQuiet = false
+            return silence
         }
     }
 

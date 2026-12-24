@@ -999,7 +999,7 @@ final class TapHandler: @unchecked Sendable {
         }
         if let hostTimeline {
             let now = AudioGetCurrentHostTime()
-            let length = AudioConvertNanosToHostTime(UInt64(Double(copy.frameLength) / copy.format.sampleRate * 1e9))
+            let length = AudioConvertNanosToHostTime(UInt64((Double(copy.frameLength) / copy.format.sampleRate * 1e9).rounded()))
             let start = min(hostTime ?? now - length, now)
             switch hostTimeline.lateness(from: start, to: start + length) {
             case .wholly?: return
