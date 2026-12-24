@@ -95,7 +95,6 @@ extension AppModel {
                 )
                 return
             }
-            livePassStates[entryID] = nil
             retranscribeCurrentEntry(model: modelName, language: language)
         }
     }
