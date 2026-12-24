@@ -1933,12 +1933,7 @@ public actor LibraryStore {
     /// Whether any process, this one included, has one of the bundle's media files open: an export, a run, a copy or another app playing it. A file that can't be checked counts as open.
     public nonisolated static func mediaIsOpen(in bundleURL: URL) -> Bool {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: bundleURL.path) else { return true }
-        return names.filter(isMediaFileName).contains { name in
-            var pids = [pid_t](repeating: 0, count: 16)
-            let size = Int32(pids.count * MemoryLayout<pid_t>.stride)
-            let path = bundleURL.appendingPathComponent(name).path
-            return proc_listpidspath(UInt32(PROC_ALL_PIDS), 0, path, UInt32(PROC_LISTPIDSPATH_EXCLUDE_EVTONLY), &pids, size) != 0
-        }
+        return OpenFiles.isAnyOpen(of: names.filter(isMediaFileName).map { bundleURL.appendingPathComponent($0).path })
     }
     #endif
 
