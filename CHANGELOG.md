@@ -212,6 +212,7 @@ Privacy:
 - Documents from other people are checked more carefully when you open them.
 - Only Parola's own actions, shortcuts and links can start dictation.
 - A custom AI service gets only the key you saved for its server.
+- Parola accepts updates only from a feed signed by its developer.
 
 AI:
 
