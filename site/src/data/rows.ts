@@ -39,7 +39,7 @@ export const rows: Record<Locale, Row[]> = {
       title: "Summary",
       text: "Key points, chapters and action items, written by the model you pick: one on your Mac, or a service you add with your own key. A cloud service gets the text, never the audio.",
       marks: providers,
-      alt: "A meeting summary in Parola with chapters, key points and action items.",
+      alt: "The summary of an interview in Parola, with its chapters and action items.",
     },
   ],
   it: [
@@ -60,7 +60,7 @@ export const rows: Record<Locale, Row[]> = {
       title: "Riassunto",
       text: "Punti chiave, capitoli e cose da fare, scritti dal modello che scegli: uno sul tuo Mac, o un servizio che aggiungi con la tua chiave. Un servizio cloud riceve il testo, mai l’audio.",
       marks: providers,
-      alt: "Il riassunto di una riunione in Parola, con capitoli, punti chiave e cose da fare.",
+      alt: "Il riassunto di un’intervista in Parola, con capitoli e cose da fare. La registrazione è in inglese.",
     },
   ],
 };

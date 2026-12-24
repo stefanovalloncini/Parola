@@ -12,7 +12,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/src/assets/shots/transcript-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="site/src/assets/shots/transcript-light.png">
-  <img src="site/src/assets/shots/transcript-light.png" alt="Parola with a meeting transcript open: speaker names and timestamps in the middle, the library and folders in the sidebar, and the summary, chapters and action items on the right.">
+  <img src="site/src/assets/shots/transcript-light.png" alt="Parola with the transcript of an interview open: speaker names and timestamps in the middle, the library and folders in the sidebar, and the summary, chapters and action items on the right.">
 </picture>
 
 ## Install
