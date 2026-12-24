@@ -49,6 +49,8 @@ for (const path of ["/", "/it/"]) {
     const first = page.locator("[data-hero] .buttons a").first();
     const header = page.locator("[data-header] [data-get]");
     expect(await header.getAttribute("href")).toBe(await first.getAttribute("href"));
-    expect((await header.textContent())?.trim()).toBe((await first.textContent())?.trim());
+    const label = (await header.textContent())?.trim() ?? "";
+    expect(label).not.toBe("");
+    expect((await first.textContent())?.trim().startsWith(label)).toBe(true);
   });
 }

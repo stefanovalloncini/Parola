@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { links, released } from "../src/data/links";
 
 const repository = new URL("../../", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, repository), "utf8");
@@ -33,17 +34,29 @@ for (const path of ["/", "/it/"]) {
     await expect(news.locator("time")).toHaveText(/\d{4}/);
   });
 
-  test(`${path} takes the first button to the build steps`, async ({ page }) => {
+  test(`${path} takes the first button to the download, or to the build steps until there is one`, async ({
+    page,
+  }) => {
     await page.goto(path);
-    await page.locator("[data-hero] .buttons a").first().click();
+    const button = page.locator("[data-hero] .buttons a").first();
+    if (released) {
+      await expect(button).toHaveAttribute("href", links.download);
+      return;
+    }
+    await button.click();
     await expect(page.locator("[data-steps]")).toBeInViewport({ ratio: 1 });
     await expect(page.locator("#build > h3")).toBeInViewport({ ratio: 1 });
   });
 }
 
-test("the header button on another page leads home, to the build steps", async ({ page }) => {
+test("the header button on another page leads to the same place", async ({ page }) => {
   await page.goto("/it/privacy/");
-  await page.locator("[data-header] [data-get]").click();
+  const button = page.locator("[data-header] [data-get]");
+  if (released) {
+    await expect(button).toHaveAttribute("href", links.download);
+    return;
+  }
+  await button.click();
   await expect(page).toHaveURL(/\/it\/#build$/);
   await expect(page.locator("[data-steps]")).toBeInViewport({ ratio: 1 });
 });
