@@ -6,6 +6,7 @@ struct ModelManagerView: View {
     @State private var query = ""
     @State private var filter: ModelFilter = .all
     @State private var confirmingDelete: ModelInfo?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var showsControls: Bool { model.availableModels.count >= 8 }
 
@@ -125,7 +126,10 @@ struct ModelManagerView: View {
     }
 
     private func row(_ entry: ModelInfo) -> some View {
-        HStack(spacing: DS.Spacing.regular) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Spacing.small))
+            : AnyLayout(HStackLayout(spacing: DS.Spacing.regular))
+        return layout {
             VStack(alignment: .leading, spacing: DS.Spacing.hair) {
                 Text(entry.label).font(.body)
                 Text(meta(entry))
@@ -135,7 +139,7 @@ struct ModelManagerView: View {
                     ModelNote(text: note)
                 }
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             trailing(entry)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {

@@ -64,13 +64,11 @@ struct SettingsSheet: View {
                 }
             }
             if isEnglishOnlyModel {
-                HStack {
-                    Text("settings.language")
-                    Spacer()
-                    Text("English").foregroundStyle(.secondary)
-                    Image(systemName: "lock.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                LabeledContent("settings.language") {
+                    HStack {
+                        Text("English")
+                        Image(systemName: "lock.fill").font(.footnote)
+                    }
                 }
             } else {
                 NavigationLink {
@@ -78,12 +76,7 @@ struct SettingsSheet: View {
                         .navigationTitle(Text("language.choose"))
                         .navigationBarTitleDisplayMode(.inline)
                 } label: {
-                    HStack {
-                        Text("settings.language")
-                        Spacer()
-                        Text(LanguageCatalog.label(for: settings.language))
-                            .foregroundStyle(.secondary)
-                    }
+                    LabeledContent("settings.language") { Text(LanguageCatalog.label(for: settings.language)) }
                 }
             }
             ForEach(modelsForTheLanguage) { variant in
@@ -96,7 +89,9 @@ struct SettingsSheet: View {
                 }
             }
             if supportsTranslate {
-                Toggle("settings.translate", isOn: $settings.translate)
+                Toggle(isOn: $settings.translate) {
+                    Text("settings.translate").lineLimit(nil)
+                }
             }
             Toggle("settings.wordTimestamps", isOn: $settings.wordTimestamps)
         } header: {
@@ -134,7 +129,9 @@ struct SettingsSheet: View {
         @Bindable var settings = model.settings
         if model.intelligence.isOffered {
             Section {
-                Toggle("Write a title and summary with Apple Intelligence", isOn: $settings.generatesCardMetadata)
+                Toggle(isOn: $settings.generatesCardMetadata) {
+                    Text("Write a title and summary with Apple Intelligence").lineLimit(nil)
+                }
             } footer: {
                 if let note = model.intelligence.note {
                     Text(verbatim: note)
