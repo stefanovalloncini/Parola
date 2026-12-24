@@ -64,7 +64,7 @@ final class HelperTranscriber: Transcriber {
         defer { HelperAudio.discard(audio) }
         let work = HelperWork.transcribe(owner: owner, engine: engine, model: model, models: store.directory, file: audio, options: options)
         do {
-            let outcome = try await link.run(work) { Self.deliver($0, to: handlers) }
+            let outcome = try await runTwiceIfStopped(work, handlers: handlers)
             state.withLock { $0.loaded = (model, outcome.channel) }
             guard var transcript = outcome.transcript else { throw ParolaError.transcriptionFailed(FixedFailureText.noResults) }
             if transcript.sourceURL == audio { transcript.sourceURL = url }
@@ -76,6 +76,18 @@ final class HelperTranscriber: Transcriber {
             return try await local.transcribe(url: url, options: options, handlers: handlers)
         } catch is HelperStopped {
             throw EngineHelperError.transcriptionStopped
+        }
+    }
+
+    /// Runs `work` once more from its beginning when the helper ends under it: Core ML can crash hours into a long file, and a second run
+    /// rarely does. `preparingAudio` tells the front end to begin again.
+    private func runTwiceIfStopped(_ work: HelperWork, handlers: TranscribeHandlers) async throws -> EngineHelperLink.Outcome {
+        do {
+            return try await link.run(work) { Self.deliver($0, to: handlers) }
+        } catch is HelperStopped {
+            ParolaLog.notice(.models, "the helper process ended during a transcription; running it once more")
+            handlers.onStage?(.preparingAudio)
+            return try await link.run(work) { Self.deliver($0, to: handlers) }
         }
     }
 

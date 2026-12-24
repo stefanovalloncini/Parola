@@ -133,7 +133,7 @@ struct EngineHelperTests {
     }
 
     @Test(
-        "a transcription in the helper reads the app's copy of the audio, streams its progress and ends; a helper that dies mid-job fails only that job, and the next starts a new helper",
+        "a transcription in the helper reads the app's copy of the audio, streams its progress and ends; a helper that dies twice under a job fails only that job, and the next starts a new helper",
         .timeLimit(.minutes(1))
     )
     func helperRunsStreamAndSurviveACrash() async throws {
@@ -189,14 +189,26 @@ struct EngineHelperTests {
         for await _ in second.progressedStream { break }
         try #require(helpers.withLock { $0.count } == 1)
         helpers.withLock { $0[0] }.die()
+        for await _ in second.progressedStream { break }
+        try #require(helpers.withLock { $0.count } == 2)
+        helpers.withLock { $0[1] }.die()
         await #expect(throws: EngineHelperError.transcriptionStopped) { try await dying.value }
-        #expect(second.partials.withLock { $0 } == ["Half"])
+        #expect(second.partials.withLock { $0 } == ["Half", "Half"])
         #expect(await whisper.loadedModelName() == nil)
 
         try await whisper.load(model: "tiny")
         let again = try await whisper.transcribe(url: file, options: TranscriptionOptions(), handlers: Recorder().handlers)
         #expect(again.text == "Hello from the helper.")
-        #expect(helpers.withLock { $0.count } == 2)
+        #expect(helpers.withLock { $0.count } == 3)
+
+        let third = Recorder()
+        let saved = Task { try await parakeet.transcribe(url: file, options: TranscriptionOptions(), handlers: third.handlers) }
+        for await _ in third.progressedStream { break }
+        helpers.withLock { $0[2] }.die()
+        for await _ in third.progressedStream { break }
+        await gate.open()
+        #expect(try await saved.value.modelName == "tiny")
+        #expect(third.stages.withLock { $0 } == [.preparingAudio, .transcribing, .preparingAudio, .transcribing])
     }
 
     @Test("letting go of a speech model while the language model answers holds up no job behind it", .timeLimit(.minutes(1)))

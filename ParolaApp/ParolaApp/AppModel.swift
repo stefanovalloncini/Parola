@@ -3691,6 +3691,10 @@ final class AppModel {
         return { [weak self] stage in
             Task { @MainActor in
                 guard let self, self.fileRunGeneration == runToken else { return }
+                if stage == .preparingAudio, self.fileTranscribeFraction != nil || !self.liveRun.transcript.segments.isEmpty {
+                    self.liveRun.clear()
+                    self.fileTranscribeFraction = nil
+                }
                 self.fileTranscribeStage = stage
                 // First stage event means the model finished loading/downloading; until then the
                 // phase keeps showing that wait instead of jumping straight to "transcribing".
@@ -3764,13 +3768,17 @@ final class AppModel {
         var lastFraction: Double = 0
         var checking: TranscribeStage?
 
+        func startOver() {
+            lastPercent = -1
+            lastFraction = 0
+        }
+
         /// The fraction to show for `seconds` of `duration`, never lower than the last; nil while it rounds to the percent already shown.
         /// Each check counts from zero again.
         func advance(to seconds: Double, of duration: Double, during stage: TranscribeStage?) -> Double? {
             if let stage, stage == .checkingSignOffs || stage == .checkingLanguages, stage != checking {
                 checking = stage
-                lastPercent = -1
-                lastFraction = 0
+                startOver()
             }
             guard duration > 0 else { return nil }
             let fraction = min(1, max(lastFraction, seconds / duration))
@@ -3790,8 +3798,9 @@ final class AppModel {
     func makeFileProgressCoalescer(runToken: Int) -> MainActorCoalescer<Double> {
         let throttle = ProgressThrottle()
         return MainActorCoalescer { [weak self] seconds in
-            guard let self, self.fileRunGeneration == runToken, let duration = self.liveRun.seconds ?? self.mediaDurationSeconds,
-                  let fraction = throttle.advance(to: seconds, of: duration, during: self.fileTranscribeStage) else { return }
+            guard let self, self.fileRunGeneration == runToken, let duration = self.liveRun.seconds ?? self.mediaDurationSeconds else { return }
+            if self.fileTranscribeFraction == nil { throttle.startOver() }
+            guard let fraction = throttle.advance(to: seconds, of: duration, during: self.fileTranscribeStage) else { return }
             self.fileTranscribeFraction = fraction
             self.fileEtaFraction = Self.etaFraction(fraction, seconds: seconds, profile: self.fileWorkProfile, stage: self.fileTranscribeStage)
         }

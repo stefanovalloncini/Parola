@@ -152,6 +152,25 @@ struct FileHandlerCoalescingTests {
         #expect(model.fileTranscribeFraction == 0.2)
     }
 
+    @Test("a run that starts over counts from zero and drops the lines it had shown")
+    func startingOverClearsTheRun() async {
+        let model = makeModel()
+        model.mediaDurationSeconds = 100
+        let token = model.fileRunGeneration
+        let progress = model.makeFileProgressCoalescer(runToken: token)
+        let stage = model.makeFileStageHandler(fileURL: URL(fileURLWithPath: "/tmp/FileHandlerCoalescingTests/again.wav"), runToken: token)
+        stage(.transcribing)
+        model.makeFileLinesHandler(runToken: token)([LiveLine(start: 0, text: "Hello")])
+        progress.send(70)
+        #expect(await waitUntil { model.fileTranscribeFraction == 0.7 && !model.liveRun.transcript.segments.isEmpty })
+
+        stage(.preparingAudio)
+        #expect(await waitUntil { model.fileTranscribeFraction == nil && model.liveRun.transcript.segments.isEmpty })
+        stage(.transcribing)
+        progress.send(20)
+        #expect(await waitUntil { model.fileTranscribeFraction == 0.2 })
+    }
+
     @Test("the endings' check counts from zero again, and the language check after it does too")
     func signOffCheckRestartsTheFraction() async {
         let model = makeModel()
