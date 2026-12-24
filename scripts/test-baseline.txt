@@ -1,9 +1,9 @@
 # How many tests and suites each step of scripts/check.sh ran in the last recorded full run.
 # A step fails when it runs fewer; more is fine. core-slow holds the suites --quick leaves out.
 # To record new counts, for example after removing tests on purpose: scripts/check.sh --update-baseline
-core 5082 583
+core 5268 605
 core-slow 3 1
-app 5772 708
+app 5865 725
 scenarios 18 10
 bench 38 6
-ios 364 52
+ios 378 54
