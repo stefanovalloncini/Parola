@@ -30,7 +30,7 @@ Settings ▸ AI ▸ AI Services has three kinds.
 
 - **Apple Intelligence** is what you get if you change nothing. It runs on your Mac. It's fine for summaries and for finding one fact in one recording. Don't expect much when an answer has to be put together from several recordings, and it refuses some topics altogether.
 - **Qwen3.5 4B** also runs on your Mac, after a 2.7 GB download. Your Mac needs at least 8 GB of memory.
-- **Your services** are online ones such as OpenAI or Anthropic, with your own key, or a program like Ollama on your own Mac. A larger model does better with questions across many recordings. An online service gets the text of the transcript, never the sound, and Parola asks before the first time.
+- **Your services** are online ones such as OpenAI or Anthropic, with your own key, or a program like Ollama. Ollama counts as online too when it is on another computer or runs one of its online models. A larger model does better with questions across many recordings. An online service gets the text of the transcript, never the sound, and Parola asks before the first time.
 
 Under **Which AI does what** you choose for each task, so summaries can stay on the Mac while **Library questions** go to a larger model.
 

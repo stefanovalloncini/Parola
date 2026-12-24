@@ -29,7 +29,7 @@ export const english: Question[] = [
     answer: [
       {
         text: [
-          "Yes. Parola includes an MCP server. Add it to Claude Code, then ask in plain words:",
+          "Yes. Parola includes an MCP server. Add it to Claude Code, then ask in plain words. It can then read your transcripts, and Claude passes what it reads to its online service.",
         ],
       },
       { code: `claude mcp add parola -- ${cli} mcp` },

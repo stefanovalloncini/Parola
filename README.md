@@ -33,7 +33,7 @@ The app is in English, Italian, Spanish, French and German. An iPhone and iPad a
 
 ## Privacy
 
-Everything runs on your Mac. Audio leaves it only if you choose an online service to transcribe files with. A transcript leaves it only for an AI service or a Send To destination you set up yourself. There is no account, and Parola sends no usage data. [More on the website](https://parola.stefanovalloncini.com/privacy/).
+Everything runs on your Mac. Audio leaves it only if you choose an online service to transcribe files with. A transcript leaves it only for an AI service or a Send To destination you set up yourself, or through a program you connect, such as Claude. There is no account, and Parola sends no usage data. [More on the website](https://parola.stefanovalloncini.com/privacy/).
 
 ## In the terminal, and from other apps
 

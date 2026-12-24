@@ -29,7 +29,7 @@ export const italian: Question[] = [
     answer: [
       {
         text: [
-          "Sì. Parola include un server MCP. Aggiungilo a Claude Code e chiedi quello che ti serve con parole tue:",
+          "Sì. Parola include un server MCP. Aggiungilo a Claude Code e chiedi quello che ti serve con parole tue. Da quel momento può leggere le tue trascrizioni, e Claude passa quello che legge al suo servizio online.",
         ],
       },
       { code: `claude mcp add parola -- ${cli} mcp` },
