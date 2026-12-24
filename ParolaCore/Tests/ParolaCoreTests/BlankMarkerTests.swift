@@ -11,7 +11,8 @@ struct BlankMarkerTests {
         }
         #expect(text(" [BLANK_AUDIO]") == "")
         #expect(text(" See you at seven. [BLANK_AUDIO]") == "See you at seven.")
-        #expect(text(" Blank audio is silence.") == "Blank audio is silence.")
+        #expect(text(" The driver checks the mirror. [ Silence ]") == "The driver checks the mirror.")
+        #expect(text(" Blank audio is silence, not [music].") == "Blank audio is silence, not [music].")
 
         let (stream, continuation) = AsyncStream.makeStream(of: StreamingEvent.self)
         let sink = EventSink(continuation: continuation)

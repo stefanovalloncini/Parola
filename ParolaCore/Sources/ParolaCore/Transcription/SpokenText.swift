@@ -9,11 +9,10 @@ enum SpokenText {
         return trimmed.contains(where: { $0.isLetter || $0.isNumber }) ? trimmed : ""
     }
 
-    /// What Whisper writes for a stretch of silence. Nobody says it, and a dictation would type it into a document.
-    private static let blankMarker = "[BLANK_AUDIO]"
-
+    /// Leaves out what Whisper writes for a stretch of silence. Nobody says it, and a dictation would type it into a document.
     static func withoutBlankMarker(_ text: String) -> String {
-        guard text.contains(blankMarker) else { return text }
-        return text.split(separator: blankMarker).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+        let marker = /\[\s*(?:BLANK_AUDIO|silence|no speech)\s*\]/.ignoresCase()
+        guard text.contains("["), text.contains(marker) else { return text }
+        return text.split(separator: marker).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
