@@ -36,6 +36,17 @@ extension AppModel {
     /// "Again" is for a transcript whose voices were told apart before.
     var hasDetectedSpeakers: Bool { !peopleController.transcriptSpeakers.isEmpty }
 
+    /// A voice note is nearly always one person; a lecture or a talk across a table runs longer.
+    nonisolated static let voiceNoteSeconds: Double = 180
+
+    /// Whether the column offers to tell the voices apart: a transcript with its audio where nobody has yet, and no run on it that will. The sheet, once open, keeps the offer behind it.
+    var offersSpeakerDetection: Bool {
+        guard !hasDetectedSpeakers, let entry = selectedEntryID.flatMap({ libraryEntry(id: $0) }), entry.category != .dictation,
+              showingRelabelSheet || canDetectSpeakersAgain, [nil, .failed].contains(livePassStates[entry.id]) else { return false }
+        guard entry.manifest.source == .microphone, entry.category == .transcription else { return true }
+        return (transcript?.durationSeconds ?? 0) >= Self.voiceNoteSeconds
+    }
+
     var detectSpeakersClearsNames: Bool { !peopleController.speakerAssignments.isEmpty }
 
     /// Gone once any segment has a speaker, from Detect Speakers Again or by hand.

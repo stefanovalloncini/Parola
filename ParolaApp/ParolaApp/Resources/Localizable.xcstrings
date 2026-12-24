@@ -28762,6 +28762,35 @@
         }
       }
     },
+    "Choose Detect Speakers to see who says what.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Sprecher erkennen“ wählen, um zu sehen, wer was sagt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige Detectar hablantes para ver quién dice qué."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez Détecter les intervenants pour voir qui dit quoi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli Identifica gli speaker per vedere chi dice cosa."
+          }
+        }
+      }
+    },
     "Choose Video…": {
       "extractionState": "manual",
       "localizations": {

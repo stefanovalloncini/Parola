@@ -25,6 +25,27 @@ struct OverviewPeople: View {
     }
 }
 
+/// In the place of the people while nobody has told the voices apart.
+struct OverviewDetectSpeakers: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        OverviewSection(title: Text("People")) {
+            VStack(alignment: .leading, spacing: DS.Spacing.small) {
+                Text("Choose Detect Speakers to see who says what.")
+                    .font(DS.Font.secondary)
+                    .foregroundStyle(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Detect Speakers…") { model.openDetectSpeakersAgain() }
+                    .sheetButton()
+                    .controlSize(.small)
+                    .axLeaf("Overview.Button.DetectSpeakers")
+            }
+            .inspectorRow(vertical: DS.Spacing.small)
+        }
+    }
+}
+
 /// The line each speaker's play button plays: their first of about two seconds, or their first when none is that long.
 enum SpeakerFirstLine {
     static let minimumSeconds = 1.95

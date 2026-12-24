@@ -144,7 +144,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - Sheets, the Queue and the library's pages have a clearer order. The Library shows one row of folders, and Show All brings the rest.
 - Controls light up under the pointer, speaker colors are easier to tell apart, and scrolling a transcript is smoother.
 - A transcript with a title from the AI shows the name of its file too, under the title and when you search for it.
-- Transcript ▸ Detect Speakers… finds out who is talking in a transcript without speakers. It says Again only after that.
+- Detect Speakers… finds out who is talking in a transcript without speakers. It is in the Transcript menu and, under People, in the column beside the text.
 - At the usual window size a transcript's Share button is in the toolbar. Format and Ask AI are under … beside it.
 - Right-click a wrong word and choose Edit Segment to correct its line.
 - The empty Library says what Microphone and System Audio are for, and Dictations names the key to hold.
