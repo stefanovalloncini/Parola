@@ -1148,7 +1148,9 @@ final class TranscriptionCoordinator {
                     _ = await Task.detached { WAVHeaderRepair.makeReadable(audio) }.value
                 }
                 do {
-                    let entry = try await land(processed, audio: final.sourceURL, extras: extras)
+                    let entry = try await land(
+                        processed, audio: final.sourceURL, extras: extras, isLiveText: missedWords && !final.modelName.isEmpty
+                    )
                     guard generation != cancelledGeneration else {
                         try? await library.purge(entry.id)
                         await removeFiles(audio: final.sourceURL, extras: extras)
@@ -1238,14 +1240,15 @@ final class TranscriptionCoordinator {
     }
 
     /// Saves a take, then what was written while it was being saved. Until both are done the audio and its checkpoint stay for a launch after a crash.
-    private func land(_ transcript: Transcript, audio: URL?, extras: TakeExtras) async throws -> LibraryEntry {
+    /// `isLiveText` marks words that miss part of the audio, until a run over all of it replaces them.
+    private func land(_ transcript: Transcript, audio: URL?, extras: TakeExtras, isLiveText: Bool = false) async throws -> LibraryEntry {
         let written = extras.notes.handOver()
         extras.checkpoint?.saveNotes(written)
         if !written.isEmpty { await extras.checkpoint?.settle(beside: audio) }
         let entry = try await library.add(
             transcript: transcript, audioSource: audio,
             title: audio.map { InflightRecovery.takeName(for: $0) } ?? InflightRecovery.takeName(startedAt: Date()),
-            source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written
+            source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written, isLiveText: isLiveText
         )
         if await extras.notes.landed(in: entry.id) { await removeFiles(audio: audio, extras: extras) }
         return entry

@@ -188,6 +188,8 @@ struct TranscriptDetailView: View {
             summary: part == .summary ? nil : (listedEntry ?? loaded.entry).shortSummary,
             labels: (listedEntry ?? loaded.entry).labels,
             onLabels: { showingLabels = true },
+            missesWords: loaded.entry.holdsLiveText && model.coordinator.transcribingEntryID != entryID,
+            onTranscribe: loaded.document.audioURL == nil ? nil : { confirmingTranscribeAgain = true },
             transcript: loaded.document.transcript,
             speakerCount: speakers.count,
             speakers: speakers,
@@ -645,6 +647,9 @@ private struct TranscriptHeader: View {
     let summary: String?
     let labels: [String]
     let onLabels: () -> Void
+    /// A take whose run over the whole audio never came to an end.
+    let missesWords: Bool
+    let onTranscribe: (() -> Void)?
     let transcript: Transcript
     let speakerCount: Int
     let speakers: [String]
@@ -685,6 +690,13 @@ private struct TranscriptHeader: View {
                     .foregroundStyle(.secondary)
                     .padding(.top, DS.Spacing.tight)
             }
+            if missesWords {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.small) { missingWordsLine }
+                    VStack(alignment: .leading, spacing: 0) { missingWordsLine }
+                }
+                .font(.footnote)
+            }
             if parts.count > 1 {
                 PartPicker(parts: parts, part: $part)
                     .padding(.top, DS.Spacing.small)
@@ -697,6 +709,19 @@ private struct TranscriptHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, DS.Spacing.small)
+    }
+
+    @ViewBuilder
+    private var missingWordsLine: some View {
+        Text("Part of this recording isn't transcribed.")
+            .foregroundStyle(.secondary)
+        if let onTranscribe {
+            Button(action: onTranscribe) {
+                Text("Transcribe Again")
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
     }
 
     private var meta: String? {

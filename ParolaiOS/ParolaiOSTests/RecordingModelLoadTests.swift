@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Parola
 import ParolaCore
@@ -185,7 +186,12 @@ struct RecordingModelLoadTests {
         )
         session.backlog.markDropped()
         let (coord, library) = try makeCoordinator(session: session)
-        coord.transcribeFile = { _, _, _ in Transcript(segments: [early, late], language: "en", modelName: model) }
+        let markedMeanwhile = Mutex(false)
+        coord.transcribeFile = { _, _, _ in
+            let marked = await library.list().first?.holdsLiveText == true
+            markedMeanwhile.withLock { $0 = marked }
+            return Transcript(segments: [early, late], language: "en", modelName: model)
+        }
         var completed: [LibraryEntry] = []
         coord.onComplete = { completed.append($0) }
         coord.startRecording()
@@ -196,7 +202,10 @@ struct RecordingModelLoadTests {
 
         try await pollUntil { !completed.isEmpty }
         let id = try #require(completed.first?.id)
-        #expect(try await library.load(id).document.transcript.segments.map(\.text) == ["Early words.", "Late words."])
+        #expect(markedMeanwhile.withLock { $0 }, "an app killed before the run ends leaves an entry that says words are missing")
+        let landed = try await library.load(id)
+        #expect(landed.document.transcript.segments.map(\.text) == ["Early words.", "Late words."])
+        #expect(!landed.entry.holdsLiveText)
         #expect(completed.count == 1)
         #expect(await library.list().count == 1)
     }
