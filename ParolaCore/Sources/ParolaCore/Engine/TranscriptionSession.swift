@@ -807,7 +807,7 @@ public actor TranscriptionSession {
 
     var queuedRunCount: Int { transcribeWaiters.count }
 
-    /// Labels an existing transcript's speakers again from its audio. Only the speakers change: text, timings, words and ids stay.
+    /// Labels an existing transcript's speakers again from its audio. The text stays; a line two people share is cut where the voice changes.
     /// A meeting's `speakerSides` label your side again, as its first run did.
     public func relabelSpeakers(
         transcript: Transcript, audioURL: URL, numberOfSpeakers: Int?, speakerSides: SpeakerSides? = nil
@@ -819,7 +819,8 @@ public actor TranscriptionSession {
         bare.segments = transcript.segments.map { segment in
             var bare = segment
             bare.speaker = nil
-            bare.words = nil
+            // Words an edit left behind would put the old text back.
+            if let words = segment.words, !SegmentSurgery.holds(words, in: segment.text) { bare.words = nil }
             return bare
         }
         let heard = try await heardAudio(of: audioURL)

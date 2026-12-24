@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import ParolaTestSupport
+@preconcurrency import SpeakerKit
 @testable import ParolaCore
 
 @Suite("Relabel speakers")
@@ -47,6 +48,54 @@ struct SpeakerRelabelTests {
         #expect(relabelled.segments.map(\.end) == original.segments.map(\.end))
         #expect(relabelled.segments[1].words?.map(\.word) == ["Right", "then."])
         #expect(relabelled.segments[1].words?.allSatisfy { $0.speaker == "Speaker 2" } == true)
+    }
+
+    private func relabelled(_ segments: [TranscriptSegment], voices: [(Int, Float, Float)]) async throws -> Transcript {
+        let session = TranscriptionSession(observesMemoryPressure: false)
+        let heard = voices.map { SpeakerSegment(speaker: .speakerId($0.0), startTime: $0.1, endTime: $0.2, frameRate: 100) }
+        await session.useDiarization { bare, _, _ in
+            DiarizationService.merge(
+                transcript: bare, diarization: DiarizationResult(speakerCount: 2, totalFrames: 0, frameRate: 100, segments: heard)
+            )
+        }
+        let relabelled = try await session.relabelSpeakers(
+            transcript: Transcript(segments: segments, language: "it", modelName: "m", durationSeconds: 20),
+            audioURL: URL(fileURLWithPath: "/tmp/none.wav"), numberOfSpeakers: nil
+        )
+        await session.unloadModel()
+        return relabelled
+    }
+
+    @Test("a line two people share is cut, its first part keeps its id and break, and text edited by hand stays as edited")
+    func cutsSharedLines() async throws {
+        let stale = [
+            WordTiming(id: "1-0", word: "Alle", start: 10, end: 11, probability: 1), WordTiming(id: "1-1", word: "novve.", start: 11, end: 14, probability: 1),
+            WordTiming(id: "1-2", word: "Perfetto.", start: 16, end: 19, probability: 1),
+        ]
+        let result = try await relabelled(
+            [
+                TranscriptSegment(id: 0, start: 0, end: 9, text: "Ci vediamo lunedì? Sì, volentieri.", speaker: "Anna", paragraphBreak: true),
+                TranscriptSegment(id: 1, start: 10, end: 19, text: "Alle nove. Perfetto.", speaker: "Anna", words: stale),
+            ],
+            voices: [(0, 0, 5), (1, 5.1, 14.2), (0, 14.4, 19)]
+        )
+        #expect(result.segments.map(\.text) == ["Ci vediamo lunedì?", "Sì, volentieri.", "Alle nove.", "Perfetto."])
+        #expect(result.segments.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 2", "Speaker 1"])
+        #expect(result.segments.map(\.id) == [0, 2, 1, 3])
+        #expect(result.segments.map(\.paragraphBreak) == [true, nil, nil, nil])
+    }
+
+    @Test("a line edited while its speakers were being found is not cut")
+    func editedSinceStaysWhole() {
+        let edited = Transcript(segments: [TranscriptSegment(id: 0, start: 0, end: 9, text: "Ci vediamo martedì? Sì.")], language: "it", modelName: "m")
+        var labelled = edited
+        labelled.segments = [
+            TranscriptSegment(id: 0, start: 0, end: 6, text: "Ci vediamo lunedì?", speaker: "Speaker 1"),
+            TranscriptSegment(id: 1, start: 6, end: 9, text: "Sì.", speaker: "Speaker 2"),
+        ]
+        let result = edited.takingSpeakers(from: labelled)
+        #expect(result.segments.map(\.text) == ["Ci vediamo martedì? Sì."])
+        #expect(result.segments.map(\.speaker) == ["Speaker 1"])
     }
 
     @Test("a meeting's two sides are labelled again, so your side keeps its name")

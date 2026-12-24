@@ -138,6 +138,11 @@ public enum SegmentSurgery {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Whether `line` still has every one of `words`, in order.
+    static func holds(_ words: [WordTiming], in line: String) -> Bool {
+        places(of: words.map(\.word), in: line) != nil
+    }
+
     private static func places(of words: [String], in line: String) -> [Range<String.Index>]? {
         var places: [Range<String.Index>] = []
         var cursor = line.startIndex
