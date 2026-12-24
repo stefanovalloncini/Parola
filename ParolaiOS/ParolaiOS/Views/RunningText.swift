@@ -19,7 +19,7 @@ struct RunningText: View {
                 Text("You can leave this page while it is written.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                if let note = model.backgroundRuns.foregroundOnlyNote {
+                if let note = model.backgroundRuns.foregroundOnlyNote ?? model.backgroundRuns.timeNote {
                     Text(verbatim: note)
                         .font(.footnote)
                         .foregroundStyle(.secondary)

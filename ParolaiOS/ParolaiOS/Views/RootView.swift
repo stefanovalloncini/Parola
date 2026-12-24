@@ -135,7 +135,7 @@ struct RootView: View {
             banner
                 .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: model.coordinator.phase)
                 .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.takeEntry, value: finishedElsewhere)
-            if let note = model.backgroundRuns.foregroundOnlyNote {
+            if let note = model.backgroundRuns.foregroundOnlyNote ?? model.backgroundRuns.timeNote {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(.secondary)

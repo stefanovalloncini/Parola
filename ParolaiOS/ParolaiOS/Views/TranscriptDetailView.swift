@@ -232,7 +232,7 @@ struct TranscriptDetailView: View {
                     WorkCapsule(stop: { model.coordinator.cancelFileTranscription() }) {
                         RunWords(phase: model.coordinator.phase, progress: model.coordinator.progress)
                     }
-                    if let note = model.backgroundRuns.foregroundOnlyNote {
+                    if let note = model.backgroundRuns.foregroundOnlyNote ?? model.backgroundRuns.timeNote {
                         Text(verbatim: note)
                             .font(.footnote)
                             .multilineTextAlignment(.center)

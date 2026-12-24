@@ -52,6 +52,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - Live Captions work with Parakeet and Apple Speech too, and go on after a call.
 - Without Apple Intelligence, as on an iPhone 12, summaries, prompts and chat aren't shown, and Settings says why. A summary or chat that came with a transcript can still be read.
 - Only models your iPhone has the memory for are offered. With 6 GB, Whisper Small is the recommended one. A first start chooses it on every phone, no longer Whisper Tiny.
+- For an hour of sound or more, an iPhone 12 or 13 says about how long the transcription takes.
 - Settings, menus and lists are in a clearer order, with your own ignored phrases before the suggested ones.
 - After a call, a notification says so when the recording is still paused.
 - The app is in Spanish, French and German too.

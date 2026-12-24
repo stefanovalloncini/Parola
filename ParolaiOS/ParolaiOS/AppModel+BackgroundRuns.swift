@@ -8,6 +8,7 @@ extension AppModel {
         runNotifier.onOpenEntry = { [weak self] id in self?.pendingOpenEntryID = id }
         backgroundRuns.start(processing: ContinuedProcessingSubmitter(), notifier: runNotifier)
         backgroundRuns.modelIsInstalled = { [settings] in ModelStore.shared.isInstalled(settings.modelName) }
+        backgroundRuns.timeNoteFor = { [settings] in ReadingSpeed.note(for: $0, model: settings.modelName) }
         // Asked once a take is safe, so the question never sits over a recording; without it the notices below reach nobody.
         coordinator.onTakeSaved = { [backgroundRuns, runNotifier] in
             #if DEBUG

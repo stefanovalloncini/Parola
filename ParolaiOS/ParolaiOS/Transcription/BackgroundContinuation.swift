@@ -164,12 +164,15 @@ final class BackgroundRunController: FileRunObserving {
     }
 
     private(set) var foregroundOnlyNote: String?
+    /// How long a long file takes, while it may go on in the background.
+    private(set) var timeNote: String?
 
     @ObservationIgnored var processing: any ContinuedProcessing = UnavailableProcessing()
     @ObservationIgnored var notifier: (any RunNotifying)?
     @ObservationIgnored var conditions: @MainActor () -> DeviceConditions = BackgroundRunController.currentConditions
     @ObservationIgnored var isForeground: @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
     @ObservationIgnored var modelIsInstalled: @MainActor () -> Bool = { true }
+    @ObservationIgnored var timeNoteFor: @MainActor (Double) -> String? = { _ in nil }
     @ObservationIgnored private var batch: Batch?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
 
@@ -243,6 +246,7 @@ final class BackgroundRunController: FileRunObserving {
                 subtitle: String(localized: "Running in the background"),
                 launch: { [weak self] handle in self?.launched(handle) }
             )
+            if current.total == 1, let duration, modelIsInstalled() { timeNote = timeNoteFor(duration) }
             Task { await notifier?.requestAuthorizationIfNeeded() }
         } catch {
             foregroundOnlyNote = String(localized: "This won't keep going in the background. Keep Parola open until it finishes.")
@@ -323,6 +327,7 @@ final class BackgroundRunController: FileRunObserving {
         guard let finished = batch else { return }
         batch = nil
         foregroundOnlyNote = nil
+        timeNote = nil
         let succeeded = finished.currentRun == nil && !finished.outcomes.contains { outcome in
             switch outcome.end {
             case .saved: false
