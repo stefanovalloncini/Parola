@@ -29,7 +29,7 @@ public enum MediaSniff {
             let tag = Array(tag.utf8)
             return bytes.count >= offset + tag.count && Array(bytes[offset..<offset + tag.count]) == tag
         }
-        if text("RIFF", at: 0) || text("RF64", at: 0) {
+        if ["RIFF", "RF64", "BW64"].contains(where: { text($0, at: 0) }) {
             if text("WAVE", at: 8) { return "wav" }
             return text("AVI ", at: 8) ? "avi" : nil
         }

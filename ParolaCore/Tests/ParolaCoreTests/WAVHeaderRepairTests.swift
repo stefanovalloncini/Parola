@@ -36,6 +36,26 @@ struct WAVHeaderRepairTests {
         #expect(try AVAudioFile(forReading: url).length == 1_600)
     }
 
+    @Test("a take of over 4 GB, a weekend nobody pressed Stop, opens again too")
+    func repairsALongTake() throws {
+        let url = try makeWAV(frames: 1_600)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try zeroSizes(of: url)
+        let header = try #require(try Data(contentsOf: url).range(of: Data("data".utf8))).upperBound + 4
+        let frames: UInt64 = 1_100_000_000
+        // Sparse: the length without the bytes.
+        try FileHandle(forWritingTo: url).truncate(atOffset: UInt64(header) + frames * 4)
+
+        #expect(WAVHeaderRepair.makeReadable(url))
+
+        let file = try AVAudioFile(forReading: url)
+        #expect(file.length == Int64(frames))
+        file.framePosition = file.length - 100
+        let end = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 100))
+        try file.read(into: end)
+        #expect(end.frameLength == 100)
+    }
+
     @Test("a file that already opens is left as it is")
     func leavesAGoodFileAlone() throws {
         let url = try makeWAV(frames: 800)
