@@ -169,6 +169,9 @@ The changes you are most likely to notice:
 - The recording page's buttons light up under the pointer. Pause, Mute, Mark and Notes share one bar, with Stop beside it and Discard as a small trash button.
 - Join & Record, on an upcoming meeting with a call link, opens the call and starts recording once the call starts, with the event's title and guests. Record stays there for a call Parola can't see.
 - Copy Notice for Participants, in the Recording menu and the menu bar item during a call, copies a line for the call's chat that says you are recording.
+- A recording of one app keeps its time when the app is quiet. After a silence, what the app played came too early, on top of your own words, and lines could go missing from the transcript.
+- In a recording of one app, the last second or two of your side was cut off if the app had gone quiet before you pressed Stop. It stays now.
+- The live text hears an app again after a silence. It could show only your side from then on.
 - A microphone that drops out of a recording for more than half a minute and comes back by itself no longer puts your words too early. The time it was away is kept as silence, so in a meeting your side stays in step with the other one.
 - A meeting's live text goes on when the speech model fails for a moment. One failure used to stop it for the rest of the recording.
 
