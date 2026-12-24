@@ -596,22 +596,21 @@ extension AppModel {
         releaseMicFile(record.mic.file)
     }
 
-    /// Labels your side of a meeting entry's transcript from its stereo audio, segment by segment as it stands now.
+    /// Labels your side of a meeting entry's transcript from its stereo audio, cutting the lines both sides share.
     private func labelSides(ofEntry entryID: LibraryEntry.ID) async {
         guard let loaded = try? await library.load(entryID), let stereo = loaded.document.audioURL,
               !loaded.document.transcript.segments.isEmpty else { return }
-        let segments = loaded.document.transcript.segments
+        let transcript = loaded.document.transcript
         let label = meetingMeLabel
         guard let labelled = try? await OffMain.io({
-            try SpeakerSideAttribution.label(segments: segments, stereo: stereo, meLabel: label)
+            var sided = transcript
+            sided.segments = try SpeakerSideAttribution.label(segments: transcript.segments, stereo: stereo, meLabel: label)
+            return sided
         }) else { return }
-        let sides = Dictionary(labelled.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         guard let updated = try? await library.mutateTranscript(for: entryID, { transcript in
-            for index in transcript.segments.indices {
-                guard let side = sides[transcript.segments[index].id], side.text == transcript.segments[index].text else { continue }
-                transcript.segments[index].speaker = side.speaker
-                transcript.segments[index].words = side.words
-            }
+            let skipped = transcript.speakersSkipped
+            transcript = transcript.takingSpeakers(from: labelled)
+            transcript.speakersSkipped = skipped
         }) else { return }
         peopleController.assignMePerson(in: entryID, transcript: updated)
         guard selectedEntryID == entryID else { return }

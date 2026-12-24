@@ -15,7 +15,9 @@ public struct SpeakerSides: Sendable, Codable {
 
 /// Tells a meeting's segments apart by side: one where your microphone (the right channel) is clearly louder than the Mac's
 /// audio (the left) is yours and takes `meLabel`; where the mic also hears the Mac side through the speakers, one where most
-/// of what it holds is well over that echo is. Every other segment keeps the speaker it had.
+/// of what it holds is well over that echo is. A speaker who is you through most of what they say is you in the rest too, as where the
+/// call talks over you. A segment both sides speak in is cut where one takes over from the other. Every other segment keeps the speaker
+/// it had.
 public enum SpeakerSideAttribution {
     /// How much louder your side has to be, in decibels.
     public static let dominance: Double = 6
@@ -35,6 +37,9 @@ public enum SpeakerSideAttribution {
         return level >= floor && level - decibels(mean(other)) >= margin
     }
 
+    /// How much of what a speaker says has to be yours, in time, for all of it to be.
+    static let yourShare = 0.7
+
     static func mean(_ meanSquares: ArraySlice<Double>) -> Double {
         meanSquares.isEmpty ? 0 : meanSquares.reduce(0, +) / Double(meanSquares.count)
     }
@@ -45,8 +50,12 @@ public enum SpeakerSideAttribution {
 
     public static func label(segments: [TranscriptSegment], stereo: URL, meLabel: String) throws -> [TranscriptSegment] {
         guard !segments.isEmpty, let sides = try SideLevels(reading: stereo) else { return segments }
-        return segments.map { segment in
-            guard sides.micDominates(from: segment.start, to: segment.end) else { return segment }
+        var nextID = (segments.map(\.id).max() ?? -1) + 1
+        let judged = segments.flatMap { sides.cut($0, nextID: &nextID) }
+        let segments = judged.map(\.segment), isYours = judged.map(\.isYours)
+        let yourVoices = speakersMostlyYours(segments, isYours: isYours)
+        return zip(segments, isYours).map { segment, isYours in
+            guard isYours || segment.speaker.map(yourVoices.contains) == true else { return segment }
             var labelled = segment
             labelled.speaker = meLabel
             labelled.words = segment.words?.map { word in
@@ -56,6 +65,16 @@ public enum SpeakerSideAttribution {
             }
             return labelled
         }
+    }
+
+    static func speakersMostlyYours(_ segments: [TranscriptSegment], isYours: [Bool]) -> Set<String> {
+        var seconds: [String: (yours: Double, all: Double)] = [:]
+        for (segment, isYours) in zip(segments, isYours) {
+            guard let speaker = segment.speaker else { continue }
+            seconds[speaker, default: (0, 0)].all += segment.duration
+            if isYours { seconds[speaker, default: (0, 0)].yours += segment.duration }
+        }
+        return Set(seconds.filter { $0.value.yours > 0 && $0.value.yours >= yourShare * $0.value.all }.keys)
     }
 }
 
@@ -207,8 +226,62 @@ struct SideLevels {
         let first = max(0, Int(start / Self.window))
         let last = min(mac.count, Int((end / Self.window).rounded(.up)))
         guard last > first else { return false }
-        let lower = max(0, min((first + last - Self.echoContext) / 2, mac.count - Self.echoContext))
-        return micDominates(first..<last, echoFrom: lower..<(lower + Self.echoContext))
+        return micDominates(first..<last, echoFrom: echoContext(around: first..<last))
+    }
+
+    /// A segment in the parts each side says, by the side rule; whole when the rule gives every part to the same side. The windows only
+    /// propose where to cut.
+    func cut(_ segment: TranscriptSegment, nextID: inout Int) -> [(segment: TranscriptSegment, isYours: Bool)] {
+        let heard = voices(from: segment.start, to: segment.end)
+        let line = CuttableLine(segment, near: heard)
+        let sides = SpeakerNaming.voices(of: line.units, among: heard)
+        let runs = sides.indices.filter { $0 == 0 || sides[$0] != sides[$0 - 1] }
+        guard runs.count > 1 else { return [(segment, micDominates(from: segment.start, to: segment.end))] }
+        var isYours = Array(repeating: false, count: sides.count)
+        for (from, to) in zip(runs, runs.dropFirst() + [sides.count]) {
+            let yours = micDominates(from: line.units[from].start, to: line.units[to - 1].end)
+            for unit in from..<to { isYours[unit] = yours }
+        }
+        guard Set(isYours).count > 1 else { return [(segment, micDominates(from: segment.start, to: segment.end))] }
+        let parts = line.parts(labels: isYours.map { $0 ? "yours" : nil }, nextID: &nextID)
+        return parts.map { part in
+            var kept = part
+            kept.speaker = segment.speaker
+            kept.words = part.words?.map { word in
+                var word = word
+                word.speaker = segment.speaker
+                return word
+            }
+            return (kept, part.speaker != nil)
+        }
+    }
+
+    /// The windows of a stretch in which one side stands out: the Mac's as voice 0, yours as voice 1.
+    private func voices(from start: TimeInterval, to end: TimeInterval) -> HeardVoices {
+        let first = max(0, Int(start / Self.window))
+        let last = min(min(mac.count, mic.count), Int((end / Self.window).rounded(.up)))
+        guard last > first else { return HeardVoices(numbers: [0, 1], spans: []) }
+        let context = echoContext(around: first..<last)
+        let echo = SpeakerEcho(mac: mac[context.clamped(to: mac.indices)], mic: mic[context.clamped(to: mic.indices)])
+        let floor = pow(10, SpeakerSideAttribution.floor / 10), margin = pow(10, SpeakerSideAttribution.dominance / 10)
+        var spans: [(start: Double, end: Double, voice: Int)] = []
+        for window in first..<last {
+            let isYours = mic[window] >= floor && echo.holdsYou(window, mic: mic, mac: mac)
+            let isTheirs = !isYours && mac[window] >= floor && (echo != .none || mac[window] >= margin * mic[window])
+            guard isYours || isTheirs else { continue }
+            let voice = isYours ? 1 : 0, start = Double(window) * Self.window
+            if let open = spans.last, open.voice == voice, open.end >= start - Self.window / 2 {
+                spans[spans.count - 1].end = start + Self.window
+            } else {
+                spans.append((start, start + Self.window, voice))
+            }
+        }
+        return HeardVoices(numbers: [0, 1], spans: spans)
+    }
+
+    private func echoContext(around span: Range<Int>) -> Range<Int> {
+        let lower = max(0, min((span.lowerBound + span.upperBound - Self.echoContext) / 2, mac.count - Self.echoContext))
+        return lower..<(lower + Self.echoContext)
     }
 
     /// The side rule for a span of windows, with the echo estimated over `context`; each side's levels end where its audio does.
@@ -281,19 +354,29 @@ struct SpeakerEcho: Equatable {
     /// call: on the lecture its echo lines came out at most 8.4 dB over theirs.
     func holdsYou(_ span: Range<Int>, mic: [Double], mac: [Double]) -> Bool {
         guard !span.isEmpty else { return false }
-        let margin = max(pow(10, Self.ownMargin / 10) * gain, pow(10, SpeakerSideAttribution.dominance / 10))
         let count = Double(span.count)
         var own = 0.0
         var heard = 0.0
         var echoed = 0.0
         for window in span {
             heard += mic[window]
-            if mic[window] >= margin * loudestSource(of: window, in: mac) { own += mic[window] }
+            if holdsYou(window, mic: mic, mac: mac) { own += mic[window] }
             if mac.indices.contains(window - lag) { echoed += mac[window - lag] }
         }
         let floor = SpeakerSideAttribution.floor
         if heard >= margin * echoed, SpeakerSideAttribution.decibels(heard / count) >= floor { return true }
         return own >= Self.ownShare * heard && SpeakerSideAttribution.decibels(own / count) >= floor
+    }
+
+    /// Whether one window of the mic is you, over the echo and over the Mac side itself.
+    func holdsYou(_ window: Int, mic: [Double], mac: [Double]) -> Bool {
+        self == .none
+            ? mic[window] >= margin * mac[window]
+            : mic[window] >= margin * loudestSource(of: window, in: mac)
+    }
+
+    private var margin: Double {
+        max(pow(10, Self.ownMargin / 10) * gain, pow(10, SpeakerSideAttribution.dominance / 10))
     }
 
     /// The loudest of the Mac-side windows a lag before `window` and on either side of it, as the lag falls between windows.

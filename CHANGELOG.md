@@ -240,6 +240,7 @@ Everything else:
 - A transcription no longer slows down for a call when there is none.
 - Texts that stayed in English, also in Shortcuts, follow the interface language, and many translations are corrected.
 - Speakers are numbered as they first speak. A transcript could start with Speaker 2.
+- Lines two people share are split where the voice changes, also between you and the call and in Detect Speakers Again. Many were under the wrong name, or none.
 
 ## 1.0.0 — 2026-12-05
 

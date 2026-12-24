@@ -84,6 +84,45 @@ struct SpeakerSideAttributionTests {
         #expect(labelled[1].words?.map(\.speaker) == [nil], "a word that carried no speaker gets none")
     }
 
+    @Test("a speaker who is you through most of what they say is you in the rest, and one who is you half the time is not")
+    func aVoiceMostlyYoursIsYours() throws {
+        let loud = TestAudio.sine(seconds: 1, hz: 220, amplitude: 0.5)
+        let quiet = TestAudio.sine(seconds: 1, hz: 440, amplitude: 0.01)
+        let stereo = FileManager.default.temporaryDirectory.appendingPathComponent("parola-test-sides-\(UUID().uuidString).wav")
+        try TestAudio.write(channels: [quiet + quiet + quiet + loud, loud + loud + loud + loud], sampleRate: TestAudio.sampleRate, to: stereo)
+        defer { try? FileManager.default.removeItem(at: stereo) }
+        func label(_ speakers: [String]) throws -> [String?] {
+            let segments = speakers.enumerated().map {
+                TranscriptSegment(id: $0, start: Double($0), end: Double($0) + 1, text: "Line", speaker: $1)
+            }
+            return try SpeakerSideAttribution.label(segments: segments, stereo: stereo, meLabel: "Me").map(\.speaker)
+        }
+        #expect(try label(["Speaker 1", "Speaker 1", "Speaker 1", "Speaker 1"]) == ["Me", "Me", "Me", "Me"])
+        #expect(try label(["Speaker 1", "Speaker 1", "Speaker 2", "Speaker 2"]) == ["Me", "Me", "Me", "Speaker 2"])
+    }
+
+    @Test("a segment both sides speak in is cut where you take over, and keeps all its text", arguments: [true, false])
+    func sharedSegmentIsCut(hasWordTimes: Bool) throws {
+        let loud = TestAudio.sine(seconds: 3, hz: 220, amplitude: 0.5)
+        let quiet = TestAudio.sine(seconds: 3, hz: 440, amplitude: 0.01)
+        let stereo = FileManager.default.temporaryDirectory.appendingPathComponent("parola-test-sides-\(UUID().uuidString).wav")
+        try TestAudio.write(channels: [loud + quiet, quiet + loud], sampleRate: TestAudio.sampleRate, to: stereo)
+        defer { try? FileManager.default.removeItem(at: stereo) }
+        let texts = ["Ci", "vediamo", "lunedì?", "Sì,", "va", "benissimo."]
+        let words = texts.enumerated().map { index, text in
+            WordTiming(id: "7-\(index)", word: text, start: Double(index), end: Double(index) + 0.9, probability: 1)
+        }
+        let segment = TranscriptSegment(
+            id: 7, start: 0, end: 6, text: "Ci vediamo lunedì? Sì, va benissimo.", speaker: "Speaker 1", words: hasWordTimes ? words : nil
+        )
+
+        let labelled = try SpeakerSideAttribution.label(segments: [segment], stereo: stereo, meLabel: "Me")
+
+        #expect(labelled.map(\.text) == ["Ci vediamo lunedì?", "Sì, va benissimo."])
+        #expect(labelled.map(\.speaker) == ["Speaker 1", "Me"])
+        #expect(labelled.map(\.id) == [7, 8])
+    }
+
     @Test("a file with one channel has no sides, so every segment keeps its speaker")
     func monoHasNoSides() throws {
         let mono = FileManager.default.temporaryDirectory.appendingPathComponent("parola-test-mono-\(UUID().uuidString).wav")
