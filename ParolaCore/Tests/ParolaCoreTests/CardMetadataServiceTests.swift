@@ -281,8 +281,13 @@ struct CardMetadataServiceTests {
     @Test("asking again for fresh wording samples the JSON fallback as freely as the structured card")
     func freshWordingOptions() {
         guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
-        #expect(CardMetadataService.options(freshWording: true) == GenerationOptions(samplingMode: .random(top: 40), temperature: 1))
-        #expect(CardMetadataService.options(freshWording: false) == GenerationOptions())
+        let fresh = CardMetadataService.options(freshWording: true), usual = CardMetadataService.options(freshWording: false)
+
+        #expect(fresh.samplingMode == .random(top: 40))
+        #expect(fresh.temperature == 1)
+        #expect(usual.samplingMode == nil)
+        #expect(usual.temperature == nil)
+        #expect(fresh.maximumResponseTokens != nil && usual.maximumResponseTokens != nil)
     }
 
     @Test("only a refusal or a safety stop counts as declined")

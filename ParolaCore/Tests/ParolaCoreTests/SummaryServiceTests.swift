@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 import Testing
 @testable import ParolaCore
 
@@ -514,17 +517,26 @@ struct SummaryServiceTests {
 #if canImport(FoundationModels)
 @Suite("Structured summary")
 struct GenerableSummaryTests {
+    @Test("an answer cut off at its limit is asked for again as plain text")
+    func cutOffAnswerIsUnfinished() {
+        guard #available(macOS 27.0, iOS 27.0, visionOS 27.0, *) else { return }
+        let cut = GeneratedContent.ParsingError(rawContent: #"{"chapters": [{"start": "00:00""#, debugDescription: "no summary")
+
+        #expect(SummaryService.isUnfinished(cut))
+        #expect(!SummaryService.isUnfinished(CancellationError()))
+    }
+
     @Test("chapter clock strings become seconds, and one that isn't a time is dropped")
     func clockStringsBecomeSeconds() {
         guard #available(macOS 26.0, iOS 26.0, visionOS 26.0, *) else { return }
         let generated = GenerableSummary(
-            summary: " A recap. ",
             chapters: [
                 GenerableChapter(start: "19:30", title: "Budget"),
                 GenerableChapter(start: "1:02:03", title: "Wrap up"),
                 GenerableChapter(start: "soon", title: "Nowhere")
             ],
-            actionItems: []
+            actionItems: [],
+            summary: " A recap. "
         )
 
         let summary = generated.draft

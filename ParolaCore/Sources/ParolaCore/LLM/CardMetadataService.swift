@@ -249,10 +249,15 @@ public enum CardMetadataService {
         return try await session.respond(to: excerpt, options: options(freshWording: freshWording)).content
     }
 
+    /// Tokens a title and its line of summary never reach; an answer that does has lost its way.
+    private static let longestAnswer = 600
+
     /// Temperature 1 is the top of the range the SDK documents.
     @available(macOS 26.0, iOS 26.0, visionOS 26.0, *)
     static func options(freshWording: Bool) -> GenerationOptions {
-        freshWording ? GenerationOptions(samplingMode: .random(top: 40), temperature: 1) : GenerationOptions()
+        freshWording
+            ? GenerationOptions(samplingMode: .random(top: 40), temperature: 1, maximumResponseTokens: longestAnswer)
+            : GenerationOptions(maximumResponseTokens: longestAnswer)
     }
     #endif
 }
