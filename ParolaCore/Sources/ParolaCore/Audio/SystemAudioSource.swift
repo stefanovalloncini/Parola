@@ -16,8 +16,11 @@ protocol SystemAudioStream: Sendable {
 public actor SystemAudioSource: LiveAudioSource {
     typealias OpenStream = @Sendable (SampleHandler) async throws -> any SystemAudioStream
 
-    /// How many times one take brings a stream ScreenCaptureKit stopped back up before it tells the end.
+    /// How many times a stream ScreenCaptureKit stopped is brought back up before the end is told; one that then held for `steadyAfter` starts the count anew.
     static let rebuildLimit = 3
+    private static let steadyAfter: Duration = .seconds(5 * 60)
+    /// The wait before each try of one rebuild: while a screen is unplugged or a lid closes, there may be no display to open the stream on.
+    static let reopenWaits: [Duration] = [.zero, .seconds(1), .seconds(3), .seconds(6)]
 
     private var stream: (any SystemAudioStream)?
     private var starting = false
@@ -33,6 +36,8 @@ public actor SystemAudioSource: LiveAudioSource {
     private var endedByItself = false
     private var reopening: Task<Bool, Never>?
     private var rebuildsLeft = SystemAudioSource.rebuildLimit
+    private var rebuiltAt: ContinuousClock.Instant?
+    private let reopenWaits: [Duration]
     private let sink: (@Sendable ([Float]) -> Void)?
     private let tee = CaptureTee()
     private let openStream: OpenStream
@@ -46,8 +51,10 @@ public actor SystemAudioSource: LiveAudioSource {
         self.init(sink: sink)
     }
 
-    init(samples sink: @escaping @Sendable ([Float]) -> Void, openStream: @escaping OpenStream) {
-        self.init(sink: sink, openStream: openStream)
+    init(
+        samples sink: @escaping @Sendable ([Float]) -> Void, reopenWaits: [Duration] = SystemAudioSource.reopenWaits, openStream: @escaping OpenStream
+    ) {
+        self.init(sink: sink, reopenWaits: reopenWaits, openStream: openStream)
     }
 
     /// Writes its levels to `levelMeter`, so a source that chose this route hands out the meter it already gave.
@@ -56,11 +63,12 @@ public actor SystemAudioSource: LiveAudioSource {
     }
 
     private init(
-        sink: (@Sendable ([Float]) -> Void)?, levelMeter: LevelMeter = LevelMeter(),
+        sink: (@Sendable ([Float]) -> Void)?, levelMeter: LevelMeter = LevelMeter(), reopenWaits: [Duration] = SystemAudioSource.reopenWaits,
         openStream: @escaping OpenStream = { try await SystemAudioSource.openDisplayStream(for: $0) }
     ) {
         self.sink = sink
         self.levelMeter = levelMeter
+        self.reopenWaits = reopenWaits
         self.openStream = openStream
         self.outputURL = sink == nil ? RecordingScratch.fileURL(prefix: "parola-system") : nil
         guard let format = AVAudioFormat(
@@ -242,25 +250,35 @@ public actor SystemAudioSource: LiveAudioSource {
     }
 
     private func reopen() async -> Bool {
+        if let rebuiltAt, rebuiltAt.duration(to: .now) > Self.steadyAfter { rebuildsLeft = Self.rebuildLimit }
         guard rebuildsLeft > 0, let writer = handler?.writer else { return false }
         rebuildsLeft -= 1
-        let opened: any SystemAudioStream
-        let fresh: SampleHandler
-        do {
-            fresh = try makeHandler(writer: writer, gapStart: .now)
-            opened = try await openStream(fresh)
-        } catch {
-            ParolaLog.error(.audioCapture, "could not bring the system audio capture back", [.error: .error(error)])
-            return false
-        }
-        guard !stopping else {
-            await opened.stop()
+        let gapStart = ContinuousClock.now
+        for wait in reopenWaits {
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            guard !stopping else { return true }
+            let opened: any SystemAudioStream
+            let fresh: SampleHandler
+            do {
+                fresh = try makeHandler(writer: writer, gapStart: gapStart)
+                opened = try await openStream(fresh)
+            } catch {
+                ParolaLog.error(.audioCapture, "could not bring the system audio capture back", [.error: .error(error)])
+                // Without the permission each try could put macOS's question up again.
+                if case ParolaError.captureUnavailable(FixedFailureText.systemAudioNotAllowed) = error { return false }
+                continue
+            }
+            guard !stopping else {
+                await opened.stop()
+                return true
+            }
+            stream = opened
+            handler = fresh
+            rebuiltAt = .now
+            ParolaLog.notice(.audioCapture, "system audio capture came back on a new stream")
             return true
         }
-        stream = opened
-        handler = fresh
-        ParolaLog.notice(.audioCapture, "system audio capture came back on a new stream")
-        return true
+        return false
     }
 
     public func cancel() async {

@@ -67,7 +67,7 @@ struct SystemAudioSourceTests {
     @Test("a stream that stops by itself is opened again into the same writer, and only one that won't open is told as the end")
     func stoppedStreamIsRebuiltOnce() async throws {
         let opener = StreamOpener(failsFrom: 3)
-        let source = SystemAudioSource(samples: { _ in }, openStream: { try await opener.open($0) })
+        let source = SystemAudioSource(samples: { _ in }, reopenWaits: [.zero], openStream: { try await opener.open($0) })
         let ended = OSAllocatedUnfairLock(initialState: 0)
         try await source.start()
         await source.whenCaptureEnds { ended.withLock { $0 += 1 } }
@@ -80,6 +80,22 @@ struct SystemAudioSourceTests {
         await source.captureEnded(DisplayWentAway())
         #expect(opener.opened == 3)
         #expect(ended.withLock { $0 } == 1)
+        await source.cancel()
+    }
+
+    @Test("a screen unplugged in a meeting: with no display to open on at first, the stream is tried again before the end is told")
+    func reopensOnceADisplayIsThere() async throws {
+        let opener = StreamOpener(failsFrom: 2, until: 4)
+        let source = SystemAudioSource(samples: { _ in }, reopenWaits: [.zero, .zero, .milliseconds(1)], openStream: { try await opener.open($0) })
+        let ended = OSAllocatedUnfairLock(initialState: 0)
+        try await source.start()
+        await source.whenCaptureEnds { ended.withLock { $0 += 1 } }
+
+        await source.captureEnded(DisplayWentAway())
+
+        #expect(opener.opened == 4)
+        #expect(ended.withLock { $0 } == 0)
+        #expect(opener.sharesOneWriter)
         await source.cancel()
     }
 
@@ -213,9 +229,9 @@ private final class StreamOpener: Sendable {
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
-    private let failsFrom: Int
+    private let failing: Range<Int>
 
-    init(failsFrom: Int) { self.failsFrom = failsFrom }
+    init(failsFrom first: Int, until end: Int = .max) { failing = first..<end }
 
     var opened: Int { state.withLock { $0.opened } }
     var sharesOneWriter: Bool { Set(state.withLock { $0.writers }).count == 1 }
@@ -226,7 +242,7 @@ private final class StreamOpener: Sendable {
             state.writers.append(ObjectIdentifier(handler.writer))
             return state.opened
         }
-        if count >= failsFrom { throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart) }
+        if failing.contains(count) { throw ParolaError.captureUnavailable(FixedFailureText.systemAudioDidNotStart) }
         return FakeStream()
     }
 }

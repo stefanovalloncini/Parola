@@ -166,6 +166,7 @@ Recordings:
 - Recording an app picks up again when its sound stalls, and no longer hangs or plays at the wrong speed when the output device changes.
 - The recording shortcut works while the last recording is still being saved.
 - A recording no longer gets the title of a colleague's meeting on a shared calendar.
+- When a screen is unplugged or a lid closed in a meeting, Parola tries for ten seconds to get the Mac's sound back. It used to give up at once.
 - A recording of more than 18 hours opens again after a crash.
 
 Transcripts and lists:
