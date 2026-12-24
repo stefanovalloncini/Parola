@@ -106,6 +106,7 @@ actor WholeMacTapSource: LiveAudioSource {
         timeline.begin(at: now)
         if isPaused { timeline.setPaused(true, at: now) }
         // The file counts from here, so the take's clock does too, before any app plays.
+        levelMeter.keepTime(from: MicAudioSource.instant(ofHostTime: now))
         levelMeter.record(0)
         startDevice(built)
         await waitForStart(atMost: Self.firstStartLimit)
@@ -392,13 +393,15 @@ actor WholeMacTapSource: LiveAudioSource {
         parts = nil
         handler = nil
         let stoppedAt = AudioGetCurrentHostTime()
-        defer { levelMeter.reset() }
+        var filledTo: ContinuousClock.Instant?
+        defer { levelMeter.reset(endingAt: filledTo) }
         await stopWatching()
         if let running { await release(running) }
         guard let stopping else { return }
         await callbackQueue.drain()
         if !discarded, !endedByItself, let tail = timeline.close(at: stoppedAt) {
             stopping.writer.writeSilence(tail, format: outputFormat)
+            filledTo = MicAudioSource.instant(ofHostTime: stoppedAt)
         }
         captureFailure = stopping.failure
         stopping.writer.close()

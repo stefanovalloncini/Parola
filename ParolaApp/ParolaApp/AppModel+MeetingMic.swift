@@ -19,14 +19,16 @@ struct MicTrack {
     /// Its file stopped taking writes: the input may still be heard, but nothing more of it is kept.
     var lostFile = false
     private var macQuietTicks = 0
-    /// The Mac audio sent nothing for a while in the middle of the take. Its file may lack that time, so where the two files
-    /// end no longer says how the microphone's clock ran.
-    private(set) var macSkipped = false
+    /// The Mac audio sent nothing for a while in the middle of the take and its file may lack that time, or the take was
+    /// stopped in a pause, in which the microphone's meter runs on. Where the two files end then doesn't say how the
+    /// microphone's clock ran.
+    var endsSayNothing = false
 
     /// One look at the Mac audio's last reading; three in a row with nothing new are a skip, one or two follow any resume.
-    mutating func look(atMac reading: ContinuousClock.Instant?) {
+    /// A capture that `keepsTime` writes what it misses as silence, so its file skips nothing.
+    mutating func look(atMac reading: ContinuousClock.Instant?, keepsTime: Bool = false) {
         macQuietTicks = reading != nil && reading == lastMacReading ? macQuietTicks + 1 : 0
-        if macQuietTicks >= 3 { macSkipped = true }
+        if macQuietTicks >= 3, !keepsTime { endsSayNothing = true }
         lastMacReading = reading
     }
 }
@@ -230,7 +232,7 @@ extension AppModel {
                 if micTrackStalled(&track, take: take.id, heard: micReading != nil) { return peak }
             }
             track.lastMicReading = micReading
-            track.look(atMac: macReading)
+            track.look(atMac: macReading, keepsTime: macMeter.keepsTimeFrom != nil)
         }
         micTrack = track
         return track.lostFile ? nil : peak
@@ -349,6 +351,7 @@ extension AppModel {
     /// Stop's detach: a microphone whose last reading trails the Mac audio's by more than the limit stopped before the take did.
     func detachMicTrackAtStop(of takeID: Int?, macMeter: LevelMeter?) -> MicTrack? {
         guard var track = detachMicTrack(of: takeID) else { return nil }
+        if recording?.isPaused == true { track.endsSayNothing = true }
         if !track.stoppedEarly, let mac = macMeter?.lastReadingAt, let mic = track.capture?.levelMeter.lastReadingAt,
            mic.duration(to: mac) > Self.micTrackTrailLimit {
             track.stoppedEarly = true
@@ -378,7 +381,7 @@ extension AppModel {
         switch finish {
         case .finished(let file)?:
             var stopped = StoppedMicTrack(file: file, offset: track.offset ?? 0, stoppedEarly: track.stoppedEarly)
-            if !track.macSkipped, let mac = macMeter?.endedAt, let mic = capture.levelMeter.endedAt { stopped.ranOn = mac.duration(to: mic) / .seconds(1) }
+            if !track.endsSayNothing, let mac = macMeter?.endedAt, let mic = capture.levelMeter.endedAt { stopped.ranOn = mac.duration(to: mic) / .seconds(1) }
             return stopped
         case .cutShort(let file)?:
             return StoppedMicTrack(file: file, offset: track.offset ?? 0, stoppedEarly: true)
