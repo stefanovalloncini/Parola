@@ -133,6 +133,7 @@ extension AppModel {
         // Full words Transcribe Again didn't make are the pass's own: a crash cut its landing off, and the take still gets its steps.
         guard entry.deletedAt == nil, entry.holdsLiveText || entry.manifest.transcribedAt == nil else { return endRecovery(recovery) }
         let untouched = (try? await library.untouchedLiveText(of: entryID)) ?? nil
+        let keptAudio = await library.keptAudio()
         // Nothing suspends from here on, so a quit, a run on the entry or another round of this that came first is seen.
         guard !quitPending, recoveryCheckpoints[recovery] != nil, !entryAudioIsBusy(entryID) else { return }
         let asked = checkpoint.options ?? makeOptions(
@@ -153,6 +154,8 @@ extension AppModel {
             finishLiveLanding(of: pass, entry: entry, using: pass.live)
         case .now(let options):
             pass.options = options
+            // The take's landing ends only now, so Keep only the transcript applies, unless its audio was kept by hand since.
+            if let keptAudio, !keptAudio.contains(entryID) { audioRemoval.entryLanded(entryID) }
             ParolaLog.notice(.appRecovery, "a take's full transcription goes on from the last launch")
             livePassQueue.append(pass)
             livePassStates[entryID] = .waiting
