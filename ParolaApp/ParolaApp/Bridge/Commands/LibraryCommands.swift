@@ -209,7 +209,7 @@ extension ParolaAutomationServer {
                             "waiting": .bool(true),
                         ])
                     }
-                    guard let request = ctx.model.retranscribeRequest else {
+                    guard let request = ctx.model.retranscribeRequest, request.entryID == id else {
                         throw AutomationError.precondition(
                             ctx.model.retranscribeUnavailableReason ?? "a re-transcription is already running"
                         )
