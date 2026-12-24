@@ -137,7 +137,7 @@ struct ExportSheet: View {
         SettingsSection("Text") {
             if model.hasTranslation { contentRow }
             if model.selectedEntryHasFavorites || spec.options.favoritesOnly { favoritesRow }
-            optionRows([.speakers, .captionLength, .grouping])
+            optionRows(model.hasDetectedSpeakers ? [.speakers, .captionLength, .grouping] : [.captionLength, .grouping])
         }
     }
 
