@@ -47,3 +47,13 @@ enum StreamChunkConverter {
         return outBuffer
     }
 }
+
+extension AVAudioPCMBuffer {
+    /// Leaves out the first `frames` of a mono float buffer.
+    func dropFirst(_ frames: AVAudioFrameCount) {
+        guard let channel = floatChannelData?[0] else { return }
+        let dropped = min(frames, frameLength), kept = frameLength - dropped
+        memmove(channel, channel + Int(dropped), Int(kept) * MemoryLayout<Float>.size)
+        frameLength = kept
+    }
+}

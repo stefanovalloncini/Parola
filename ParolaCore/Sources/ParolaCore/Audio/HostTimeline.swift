@@ -4,8 +4,9 @@ import CoreAudio
 import Foundation
 import os
 
-/// The host time a whole-Mac tap's file has reached. A tap sends no buffers while nothing plays or while it is built again,
-/// and that stretch goes into the file as silence, so the file keeps the take's own time.
+/// The host time a tap's file has reached. A tap sends no buffers while nothing plays or while it is built again, and that
+/// stretch goes into the file as silence, so the file keeps the take's own time. Host time stands still while the Mac sleeps,
+/// as the recording does.
 final class HostTimeline: Sendable {
     /// Buffers closer together than this are jitter, not a gap.
     static let threshold: Duration = .milliseconds(100)
@@ -24,9 +25,24 @@ final class HostTimeline: Sendable {
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
+    private let oneApp: Bool
+
+    /// `oneApp` is a take of one app: its file starts with the first buffer unless something began it before.
+    init(oneApp: Bool = false) {
+        self.oneApp = oneApp
+    }
 
     func begin(at hostTime: UInt64) {
         state.withLock { $0 = State(position: .counting(from: hostTime)) }
+    }
+
+    /// Begins at `hostTime` unless the file has already begun; true when it began now.
+    func beginUnlessStarted(at hostTime: UInt64) -> Bool {
+        state.withLock { state in
+            guard case .notStarted = state.position else { return false }
+            state = State(position: .counting(from: hostTime))
+            return true
+        }
     }
 
     func setPaused(_ paused: Bool, at hostTime: UInt64) {
@@ -45,12 +61,31 @@ final class HostTimeline: Sendable {
     /// The silence owed before a buffer that runs from `start` to `end`; the file then reaches `end`.
     func gap(from start: UInt64, to end: UInt64) -> Duration? {
         state.withLock { state in
+            if oneApp, case .notStarted = state.position {
+                state = State(position: .counting(from: end), endsInQuiet: false)
+                return nil
+            }
             guard case .counting(let reached) = state.position else { return nil }
             defer {
                 state.position = .counting(from: max(reached, end))
                 state.endsInQuiet = false
             }
             return Self.silence(from: reached, to: start, counted: state.endsInQuiet)
+        }
+    }
+
+    enum Lateness: Equatable {
+        /// The first part of the buffer comes after its place went into the file as silence.
+        case partly(Duration)
+        case wholly
+    }
+
+    /// Whether a one-app take's buffer from `start` to `end` comes too late for its place. What does is left out: written
+    /// now, it would push everything after it out of step.
+    func lateness(from start: UInt64, to end: UInt64) -> Lateness? {
+        state.withLock { state in
+            guard oneApp, state.endsInQuiet, case .counting(let reached) = state.position, start < reached else { return nil }
+            return end <= reached ? .wholly : .partly(.nanoseconds(Int64(AudioConvertHostTimeToNanos(reached - start))))
         }
     }
 

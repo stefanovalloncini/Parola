@@ -17,6 +17,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private let outputURL: URL?
     private let outputFormat: AVAudioFormat
     private let callbackQueue = DispatchQueue(label: "com.parola.process-tap")
+    /// How often a quiet stretch is written out, and how far behind the present that stays: a buffer a busy Mac hands over
+    /// seconds late still finds its place free, and nobody waits for the silence.
+    private static let quietTick: Duration = .milliseconds(100)
+    static let quietMargin: Duration = .seconds(5)
+    /// A take whose app plays nothing this long starts where the tap opened, a shorter one with its first buffer: under the two
+    /// seconds after which the app starts a take's clock without a reading, so both start in the same place.
+    private static let lateStart: Duration = .milliseconds(1_500)
+
     public nonisolated let levelMeter = LevelMeter()
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var tapDescription: CATapDescription?
@@ -40,7 +48,12 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     private var rebuildWaiters: [CheckedContinuation<Void, Never>] = []
     private var wait: TapWait?
     private let pulse = TapPulse()
+    /// Captions only: what a tap that takes over had missed.
     private let timeline = TapTimeline()
+    /// A take's file gets all the time its app was quiet, or everything after would sit too early against your microphone.
+    nonisolated let takeTime: HostTimeline?
+    private var openedAt: UInt64?
+    private var writingQuiet: Task<Void, Never>?
     private let trackWatch: TrackReconnect.Watch?
     private var track: TrackReconnect?
     private var stopListening: [@Sendable () -> Void] = []
@@ -143,6 +156,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         self.processList = processList
         self.subscribeToProcessList = subscribeToProcessList
         self.sink = sink
+        takeTime = sink == nil ? HostTimeline(oneApp: true) : nil
         self.processObjects = processObjects
         self.watchedObjects = processObjects
         self.outputURL = sink == nil ? RecordingScratch.fileURL(prefix: "parola-system") : nil
@@ -161,6 +175,11 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         guard ioProcID == nil, wait == nil, !starting else { return }
         if processObjects.isEmpty {
             wait = TapWait(writer: try Self.makeWriter(outputFormat: outputFormat, outputURL: outputURL, sink: sink, tee: tee))
+            if let takeTime, let writer = wait?.writer {
+                let now = AudioGetCurrentHostTime()
+                Self.startInSilence(takeTime, openedAt: now, now: now, writer: writer, format: outputFormat)
+            }
+            writeQuietStretches()
             ParolaLog.notice(.audioCapture, "app audio tap waits for the app's first audio process")
             return
         }
@@ -174,12 +193,12 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let meter = levelMeter
         let tee = tee
         let pulse = pulse
-        let timeline = timeline
+        let takeTime = takeTime, captionTime = takeTime == nil ? timeline : nil
         let formatChanged = formatChangeHook()
         let build: @Sendable () throws -> TapParts = {
             let parts = try Self.installTap(
-                .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
-                onFormatChange: formatChanged
+                .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: captionTime,
+                hostTimeline: takeTime, onFormatChange: formatChanged
             ) {
                 try Self.makeWriter(outputFormat: output, outputURL: url, sink: sink, tee: tee)
             }
@@ -206,12 +225,66 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             throw CancellationError()
         }
         adopt(parts)
+        openedAt = AudioGetCurrentHostTime()
+        writeQuietStretches()
         await watchTrack()
+    }
+
+    /// The file fills with silence while its app plays nothing, as it goes, so an hour of it is never written at once.
+    private func writeQuietStretches() {
+        guard takeTime != nil, writingQuiet == nil else { return }
+        let pulse = pulse
+        writingQuiet = Task { [weak self] in
+            var seen = -1
+            while (try? await Task.sleep(for: Self.quietTick)) != nil {
+                let beats = pulse.beats
+                if beats == seen {
+                    guard let self else { return }
+                    await self.writeQuiet()
+                }
+                seen = beats
+            }
+        }
+    }
+
+    /// The meter stays as it is: no reading is how the app tells that this track brings nothing.
+    private func writeQuiet() {
+        guard !cancelled, let takeTime, let writer = handler?.writer ?? wait?.writer else { return }
+        let openedAt = openedAt, meter = levelMeter, format = outputFormat
+        callbackQueue.async {
+            let now = AudioGetCurrentHostTime()
+            if let openedAt, now > openedAt + AudioConvertNanosToHostTime(UInt64(Self.lateStart / .nanoseconds(1))), !writer.isPaused,
+               Self.startInSilence(takeTime, openedAt: openedAt, now: now, writer: writer, format: format) {
+                meter.record(0, capturedAt: MicAudioSource.instant(ofHostTime: openedAt))
+            }
+            Self.writeQuiet(in: takeTime, upTo: now - AudioConvertNanosToHostTime(UInt64(Self.quietMargin / .nanoseconds(1))), to: writer, format: format)
+        }
+    }
+
+    /// Starts a file whose app plays nothing yet with the time since `openedAt`; false when it had started. Only the last
+    /// hundredth is told on: the live text puts this side where its first sound arrives, and that is now.
+    @discardableResult
+    static func startInSilence(
+        _ takeTime: HostTimeline, openedAt: UInt64, now: UInt64, writer: CaptureFileWriter, format: AVAudioFormat
+    ) -> Bool {
+        let told: Duration = .milliseconds(10)
+        guard takeTime.beginUnlessStarted(at: now + AudioConvertNanosToHostTime(UInt64(told / .nanoseconds(1)))) else { return false }
+        let passed = Double(AudioConvertHostTimeToNanos(now - openedAt)) / 1e9
+        writer.writeSilence(frames: AVAudioFrameCount(passed * format.sampleRate), format: format, telling: false)
+        writer.writeSilence(told, format: format)
+        return true
+    }
+
+    static func writeQuiet(in takeTime: HostTimeline, upTo hostTime: UInt64, to writer: CaptureFileWriter, format: AVAudioFormat) {
+        guard !writer.isPaused, let frames = takeTime.quiet(upTo: hostTime, sampleRate: format.sampleRate) else { return }
+        writer.writeSilence(frames: frames, format: format)
     }
 
     /// Lets a test stand a handler in for a running tap, which a test host has no consent to build.
     func adoptRunningTap(_ handler: TapHandler) {
         self.handler = handler
+        openedAt = AudioGetCurrentHostTime()
+        writeQuietStretches()
     }
 
     private func adopt(_ parts: TapParts) {
@@ -533,6 +606,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
     public func setPaused(_ paused: Bool) async {
         handler?.setPaused(paused)
         timeline.setPaused(paused)
+        takeTime?.setPaused(paused, at: AudioGetCurrentHostTime())
         wait?.setPaused(paused)
         wait?.writer.setPaused(paused)
     }
@@ -606,14 +680,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let queue = callbackQueue
         let meter = levelMeter
         let pulse = pulse
-        let timeline = timeline
+        let takeTime = takeTime, captionTime = takeTime == nil ? timeline : nil
         let formatChanged = formatChangeHook()
         let parts: TapParts
         do {
             parts = try await Self.offCooperativePool {
                 try Self.installTap(
-                    .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
-                    onFormatChange: formatChanged
+                    .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: captionTime,
+                    hostTimeline: takeTime, onFormatChange: formatChanged
                 ) { writer }
             }
         } catch {
@@ -646,14 +720,14 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         let queue = callbackQueue
         let meter = levelMeter
         let pulse = pulse
-        let timeline = timeline
+        let takeTime = takeTime, captionTime = takeTime == nil ? timeline : nil
         let formatChanged = formatChangeHook()
         let parts: TapParts
         do {
             parts = try await Self.offCooperativePool {
                 try Self.installTap(
-                    .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: timeline,
-                    onFormatChange: formatChanged
+                    .processes(objects), outputFormat: output, queue: queue, levelMeter: meter, pulse: pulse, timeline: captionTime,
+                    hostTimeline: takeTime, onFormatChange: formatChanged
                 ) { writer }
             }
         } catch {
@@ -664,7 +738,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
             Self.tearDown(parts)
             return false
         }
-        writer.writeSilence(waited.elapsed, format: output)
+        if takeTime == nil { writer.writeSilence(waited.elapsed, format: output) }
         guard Self.startDevice(parts) else {
             Self.tearDown(parts)
             return false
@@ -708,6 +782,10 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
 
     private func stop() async {
         cancelled = true
+        let stoppedAt = AudioGetCurrentHostTime()
+        writingQuiet?.cancel()
+        writingQuiet = nil
+        var ranOnQuiet = false
         releaseRebuildWaiters()
         for unsubscribe in stopListening { unsubscribe() }
         stopListening = []
@@ -715,7 +793,7 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         track = nil
         endWatch?.cancel()
         endWatch = nil
-        defer { levelMeter.reset() }
+        defer { levelMeter.reset(keepingEnd: !ranOnQuiet) }
         if let ioProcID, aggregateID != kAudioObjectUnknown {
             AudioDeviceStop(aggregateID, ioProcID)
             AudioDeviceDestroyIOProcID(aggregateID, ioProcID)
@@ -725,7 +803,12 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         await watching?.stop()
         if let waited = wait {
             wait = nil
-            if !discarded { waited.writer.writeSilence(waited.elapsed, format: outputFormat) }
+            await callbackQueue.drain()
+            if takeTime != nil {
+                ranOnQuiet = writeLastQuiet(to: waited.writer, endingAt: stoppedAt)
+            } else if !discarded {
+                waited.writer.writeSilence(waited.elapsed, format: outputFormat)
+            }
             waited.writer.close()
             captureFailure = waited.writer.failure
         }
@@ -735,8 +818,17 @@ public actor ProcessTapAudioSource: LiveAudioSource, TargetsGoneReporting {
         handler = nil
         guard let stopping else { return }
         await callbackQueue.drain()
+        ranOnQuiet = writeLastQuiet(to: stopping.writer, endingAt: stoppedAt)
         captureFailure = stopping.failure
         stopping.writer.close()
+    }
+
+    /// What an app that was quiet up to the Stop, or up to the pause a take is stopped in, still owes the file; false when nothing.
+    private func writeLastQuiet(to writer: CaptureFileWriter, endingAt stoppedAt: UInt64) -> Bool {
+        guard !discarded, let tail = takeTime?.close(at: stoppedAt) else { return false }
+        writer.setPaused(false)
+        writer.writeSilence(tail, format: outputFormat)
+        return true
     }
 
     private func teardownAll() {
@@ -909,6 +1001,11 @@ final class TapHandler: @unchecked Sendable {
             let now = AudioGetCurrentHostTime()
             let length = AudioConvertNanosToHostTime(UInt64(Double(copy.frameLength) / copy.format.sampleRate * 1e9))
             let start = min(hostTime ?? now - length, now)
+            switch hostTimeline.lateness(from: start, to: start + length) {
+            case .wholly?: return
+            case .partly(let late)?: outBuffer.dropFirst(AVAudioFrameCount(late.wallSeconds * outputFormat.sampleRate))
+            case nil: break
+            }
             if let gap = hostTimeline.gap(from: start, to: start + length) { writer.writeSilence(gap, format: outputFormat) }
             if !AudioLevel.isAllZeros(outBuffer) { pulse?.heard() }
         }
