@@ -234,7 +234,7 @@ struct TranscriptPane: View {
     var body: some View {
         let _ = BodyProbe.hit("TranscriptPane", model)
         transcriptColumn
-            .frame(minWidth: MainWindowLayout.pageFloor, maxWidth: .infinity)
+            .frame(minWidth: MainWindowLayout.pageFloor, maxWidth: .infinity, minHeight: MainWindowLayout.pageHeightFloor, maxHeight: .infinity)
             .inspector(isPresented: inspectorPresented) {
                 Group {
                     if isRunning { RunInspector() } else { TranscriptInspector() }
