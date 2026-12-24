@@ -304,10 +304,12 @@ struct LanguageModelSelectionTests {
     @Test("a custom endpoint speaks OpenAI chat completions under the base URL")
     func customEndpointRequest() async throws {
         try await withMocks([:]) {
-        let keyStore = InMemoryAPIKeyStore(keys: [.custom: "sk-custom"])
+        let server = URL(string: "http://10.0.0.2:8080/v1/")!
+        let slot = try #require(CloudLLMProviderID.customEndpoint(baseURL: server))
+        let keyStore = InMemoryAPIKeyStore(keys: [slot: "sk-custom"])
         let model = try await LanguageModelFactory.make(
             for: .prompts,
-            selection: selection(.custom(baseURL: URL(string: "http://10.0.0.2:8080/v1/")!, model: "qwen"), for: .prompts),
+            selection: selection(.custom(baseURL: server, model: "qwen"), for: .prompts),
             instructions: "be brief",
             keyStore: keyStore,
             managed: ManagedConfiguration(storage: temporaryDefaults("parola-selection-"))

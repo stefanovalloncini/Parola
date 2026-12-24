@@ -62,12 +62,12 @@ struct UnreadableFileErrorTests {
         #expect(await TranscriptionSession.unreadableFileReason(at: url) == "The file is empty.")
     }
 
-    @Test("unreadableFileReason stays quiet for a non-empty file")
-    func reasonQuietForNonEmptyFile() async throws {
+    @Test("unreadableFileReason says that a file of something else can't be read")
+    func reasonForAFileThatIsNoSound() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("garbage-\(UUID().uuidString).m4a")
         try Data("this is not audio".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
-        #expect(await TranscriptionSession.unreadableFileReason(at: url) == nil)
+        #expect(await TranscriptionSession.unreadableFileReason(at: url) == FixedFailureText.audioNotReadable)
     }
 
     @Test("an empty file's raw engine error becomes a plain sentence, not the OSStatus")
@@ -91,7 +91,7 @@ struct UnreadableFileErrorTests {
         }
     }
 
-    @Test("a non-empty unreadable file gets the plain sentence with no guessed reason")
+    @Test("a non-empty unreadable file gets a plain sentence, not the OSStatus")
     func garbageFileGetsPlainMessage() async throws {
         let rawError = NSError(domain: "com.apple.coreaudio.avfaudio", code: 1_954_115_647)
         let transcriber = ThrowingTranscriber(error: rawError)
@@ -107,7 +107,7 @@ struct UnreadableFileErrorTests {
             )
             Issue.record("expected a throw")
         } catch let error as ParolaError {
-            #expect(error.description == "Parola couldn't read \(audioURL.lastPathComponent).")
+            #expect(error.description == "Parola couldn't read \(audioURL.lastPathComponent). \(FixedFailureText.audioNotReadable)")
         }
     }
 
