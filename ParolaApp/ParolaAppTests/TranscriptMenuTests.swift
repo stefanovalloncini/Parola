@@ -41,7 +41,7 @@ struct TranscriptMenuTests {
         let sheets = try source("Views/ContentSheets")
         #expect(sheets.contains(#"Button("Transcribe Again") { model.confirmTranscribeAgain() }"#))
         let speakers = try source("Views/SpeakersSheet")
-        #expect(speakers.contains("Transcript ▸ Detect Speakers Again"))
+        #expect(speakers.contains("Transcript ▸ Detect Speakers to find them"))
     }
 
     @Test("the layouts are a checked pair in the View menu, with keys, named as the toolbar's Aa names them")
@@ -117,7 +117,7 @@ struct TranscriptMenuTests {
                 #"Button("Split Segment") { model.splitFocusedSegment() }"#, "MergeSegmentMenuItem(model: model",
                 #"Button("Delete Segment") { model.deleteFocusedSegment() }"#,
             ],
-            [#"Button("Rename Speakers…")"#, #"Button("Detect Speakers Again…")"#],
+            [#"Button("Rename Speakers…")"#, #""Detect Speakers Again…" : "Detect Speakers…")"#],
             [
                 #"Button("Copy Transcript")"#, #"Button("Copy with Timestamps")"#, #"Button("Copy Time")"#, #"Button("Copy as Markdown")"#,
                 #"Button("Copy as SRT")"#, #"Button("Copy Favorites")"#, #"Button("Copy Source Link")"#,

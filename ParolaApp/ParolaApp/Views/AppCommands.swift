@@ -676,7 +676,7 @@ struct TranscriptCommands: View {
         Button("Rename Speakers…") { model.showingSpeakersSheet = true }
             .disabled(!model.mainTranscriptCommandsEnabled)
             .axLeaf("Menu.Transcript.RenameSpeakers")
-        Button("Detect Speakers Again…") { model.openDetectSpeakersAgain() }
+        Button(model.hasDetectedSpeakers ? "Detect Speakers Again…" : "Detect Speakers…") { model.openDetectSpeakersAgain() }
             .disabled(!model.canDetectSpeakersAgain)
             .axLeaf("Menu.Transcript.DetectSpeakersAgain")
         Divider()

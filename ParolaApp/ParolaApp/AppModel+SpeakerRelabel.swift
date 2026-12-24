@@ -33,15 +33,18 @@ extension AppModel {
         return count
     }
 
+    /// "Again" is for a transcript whose voices were told apart before.
+    var hasDetectedSpeakers: Bool { !peopleController.transcriptSpeakers.isEmpty }
+
     var detectSpeakersClearsNames: Bool { !peopleController.speakerAssignments.isEmpty }
 
     /// Gone once any segment has a speaker, from Detect Speakers Again or by hand.
     var speakersSkippedNotice: String? {
         guard let transcript, let skipped = transcript.speakersSkipped, transcript.uniqueSpeakers.isEmpty else { return nil }
         if skipped == .failed {
-            return String(localized: "Speaker detection failed, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.")
+            return String(localized: "Speaker detection failed, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers.")
         }
-        return String(localized: "Speaker detection took too long, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.")
+        return String(localized: "Speaker detection took too long, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers.")
     }
 
     func openDetectSpeakersAgain() {
@@ -100,7 +103,7 @@ extension AppModel {
         if let me = peopleController.meAssignment(in: relabelled) { clearing.assign = me.assign }
         applyTranscriptEdit(
             relabelled,
-            actionName: String(localized: "Detect Speakers Again"),
+            actionName: hasDetectedSpeakers ? String(localized: "Detect Speakers Again") : String(localized: "Detect Speakers"),
             assignments: clearing.isEmpty ? nil : clearing
         )
         peopleController.nameSuggester.labelsGivenAnew(in: entryID)

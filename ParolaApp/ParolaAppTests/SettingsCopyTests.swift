@@ -59,7 +59,7 @@ struct SettingsCopyTests {
         }
     }
 
-    @Test("the speaker switch is Detect speakers on the Library page, and the Speakers sheet points at Detect Speakers Again")
+    @Test("the speaker switch is Detect speakers on the Library page, and the Speakers sheet points at Detect Speakers")
     func detectSpeakersEverywhere() {
         let model = makeModel("settings-copy-detect-speakers")
         model.settings.diarize = true
@@ -68,7 +68,7 @@ struct SettingsCopyTests {
         #expect(!intake.contains { $0.localizedCaseInsensitiveContains("identify speakers") || $0.contains("diariz") }, "\(intake)")
 
         let sheet = words(SpeakersSheet(transcript: Transcript(segments: [], language: "en", modelName: "mock")), model: model)
-        let hint = "This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them."
+        let hint = "This transcript has no speakers. Choose Transcript ▸ Detect Speakers to find them."
         #expect(sheet.contains(hint), "\(sheet)")
     }
 

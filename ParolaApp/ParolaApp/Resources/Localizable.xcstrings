@@ -13436,60 +13436,60 @@
         }
       }
     },
-    "Speaker detection failed, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.": {
+    "Speaker detection failed, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Sprechererkennung ist fehlgeschlagen, daher hat dieses Transkript keine Sprecher. Für einen neuen Versuch „Transkript“ › „Sprecher erneut erkennen“ wählen."
+            "value": "Die Sprechererkennung ist fehlgeschlagen, daher hat dieses Transkript keine Sprecher. Für einen neuen Versuch „Transkript“ › „Sprecher erkennen“ wählen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La detección de hablantes ha fallado, así que esta transcripción no tiene hablantes. Para volver a intentarlo, elige Transcripción › Detectar hablantes otra vez."
+            "value": "La detección de hablantes ha fallado, así que esta transcripción no tiene hablantes. Para volver a intentarlo, elige Transcripción › Detectar hablantes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La détection des intervenants a échoué ; cette transcription n'a donc pas d'intervenants. Pour réessayer, choisissez Transcription › Détecter à nouveau les intervenants."
+            "value": "La détection des intervenants a échoué ; cette transcription n'a donc pas d'intervenants. Pour réessayer, choisissez Transcription › Détecter les intervenants."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'identificazione degli speaker non è riuscita, quindi questa trascrizione non ha speaker. Per riprovare, scegli Trascrizione › Identifica di nuovo gli speaker."
+            "value": "L'identificazione degli speaker non è riuscita, quindi questa trascrizione non ha speaker. Per riprovare, scegli Trascrizione › Identifica gli speaker."
           }
         }
       }
     },
-    "Speaker detection took too long, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers Again.": {
+    "Speaker detection took too long, so this transcript has no speakers. To try again, choose Transcript › Detect Speakers.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Sprechererkennung hat zu lange gedauert, daher hat dieses Transkript keine Sprecher. Für einen neuen Versuch „Transkript“ › „Sprecher erneut erkennen“ wählen."
+            "value": "Die Sprechererkennung hat zu lange gedauert, daher hat dieses Transkript keine Sprecher. Für einen neuen Versuch „Transkript“ › „Sprecher erkennen“ wählen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La detección de hablantes ha tardado demasiado, así que esta transcripción no tiene hablantes. Para volver a intentarlo, elige Transcripción › Detectar hablantes otra vez."
+            "value": "La detección de hablantes ha tardado demasiado, así que esta transcripción no tiene hablantes. Para volver a intentarlo, elige Transcripción › Detectar hablantes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La détection des intervenants a pris trop de temps ; cette transcription n'a donc pas d'intervenants. Pour réessayer, choisissez Transcription › Détecter à nouveau les intervenants."
+            "value": "La détection des intervenants a pris trop de temps ; cette transcription n'a donc pas d'intervenants. Pour réessayer, choisissez Transcription › Détecter les intervenants."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'identificazione degli speaker ha richiesto troppo tempo, quindi questa trascrizione non ha speaker. Per riprovare, scegli Trascrizione › Identifica di nuovo gli speaker."
+            "value": "L'identificazione degli speaker ha richiesto troppo tempo, quindi questa trascrizione non ha speaker. Per riprovare, scegli Trascrizione › Identifica gli speaker."
           }
         }
       }
@@ -33747,6 +33747,35 @@
         }
       }
     },
+    "Detect Speakers…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprecher erkennen …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detectar hablantes…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détecter les intervenants…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifica gli speaker…"
+          }
+        }
+      }
+    },
     "Checking for other languages… · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -44393,6 +44422,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Indica di nuovo chi parla, a partire dall'audio salvato. Il testo e i tempi restano come sono."
+          }
+        }
+      }
+    },
+    "Finds out from the stored audio who is talking. Your text and timings stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erkennt anhand des gespeicherten Audios, wer spricht. Text und Zeiten bleiben erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Averigua quién habla a partir del audio guardado. Tu texto y los tiempos se mantienen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repère qui parle, à partir de l'audio enregistré. Votre texte et les temps restent."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riconosce chi parla, a partire dall'audio salvato. Il testo e i tempi restano come sono."
           }
         }
       }
@@ -75473,31 +75531,31 @@
         }
       }
     },
-    "This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them.": {
+    "This transcript has no speakers. Choose Transcript ▸ Detect Speakers to find them.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieses Transkript hat keine Sprecher. Zum Finden „Transkript“ ▸ „Sprecher erneut erkennen“ wählen."
+            "value": "Dieses Transkript hat keine Sprecher. Zum Finden „Transkript“ ▸ „Sprecher erkennen“ wählen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta transcripción no tiene hablantes. Elige Transcripción ▸ Detectar hablantes otra vez para encontrarlos."
+            "value": "Esta transcripción no tiene hablantes. Elige Transcripción ▸ Detectar hablantes para encontrarlos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette transcription n'a pas d'intervenants. Choisissez Transcription ▸ Détecter à nouveau les intervenants pour les trouver."
+            "value": "Cette transcription n'a pas d'intervenants. Choisissez Transcription ▸ Détecter les intervenants pour les trouver."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa trascrizione non ha speaker. Scegli Trascrizione ▸ Identifica di nuovo gli speaker per trovarli."
+            "value": "Questa trascrizione non ha speaker. Scegli Trascrizione ▸ Identifica gli speaker per trovarli."
           }
         }
       }

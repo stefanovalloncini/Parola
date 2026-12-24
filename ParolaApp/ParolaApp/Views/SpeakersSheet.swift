@@ -42,7 +42,7 @@ struct SpeakersSheet: View {
             SettingsForm {
                 SettingsSection {
                     if speakers.isEmpty {
-                        Text("This transcript has no speakers. Choose Transcript ▸ Detect Speakers Again to find them.")
+                        Text("This transcript has no speakers. Choose Transcript ▸ Detect Speakers to find them.")
                             .foregroundStyle(DS.Color.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if filteredSpeakers.isEmpty {

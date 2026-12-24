@@ -4,18 +4,26 @@ import ParolaCore
 struct DetectSpeakersAgainSheet: View {
     @Environment(AppModel.self) private var model
     @State private var count = 0
+    /// Held from the opening: the labels land a moment before the sheet goes.
+    @State private var isAgain: Bool?
 
     var body: some View {
+        let isAgain = isAgain ?? model.hasDetectedSpeakers
         SheetFrame(
-            title: "Detect Speakers Again",
+            title: isAgain ? "Detect Speakers Again" : "Detect Speakers",
             onClose: { model.closeDetectSpeakersAgain() },
             content: { contentBody },
             footer: { footerBody }
         )
-        .sheetDescription(Text("Labels who is talking again from the stored audio. Your text and timings stay."))
+        .sheetDescription(isAgain
+            ? Text("Labels who is talking again from the stored audio. Your text and timings stay.")
+            : Text("Finds out from the stored audio who is talking. Your text and timings stay."))
         .sheetSize(width: 420, minHeight: 200, maxHeight: 420)
         .footerHasCancel()
-        .onAppear { count = model.detectSpeakersPrefilledCount ?? 0 }
+        .onAppear {
+            count = model.detectSpeakersPrefilledCount ?? 0
+            self.isAgain = model.hasDetectedSpeakers
+        }
         .axBranch("DetectSpeakersAgain")
     }
 

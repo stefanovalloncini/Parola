@@ -15,7 +15,7 @@ When Parola has told the voices apart, they're called Speaker 1, Speaker 2 and s
 
 Sometimes two voices got mixed up, or one person was split in two. **Transcript ▸ Rename Speakers…** lists everyone with a button to hear them, and **Merge Into…** puts two together.
 
-If there are no speakers at all, use **Transcript ▸ Detect Speakers Again…** and tell it how many people there were, if you know. The text stays as it is, but names you gave before are cleared.
+If there are no speakers at all, use **Transcript ▸ Detect Speakers…** and tell it how many people there were, if you know. The text stays as it is. Later the same item is called **Detect Speakers Again…**, and it clears the names you gave.
 
 Parola can learn a voice when you name it, and name it for you next time. That's **Recognize people by voice** in Settings ▸ People, off until you turn it on. The voices stay on your Mac.
 
