@@ -355,7 +355,8 @@ extension TranscriberMockSuites {
 
                 #expect(model.recoveryCheckpointFiles.isEmpty)
                 #expect(try await model.library.load(entry.id).entry.holdsLiveText)
-                #expect(model.showsLiveTextLine(for: entry.id))
+                let shown = await waitUntil { model.showsLiveTextLine(for: entry.id) }
+                #expect(shown)
                 await gate.open()
             }
         }
