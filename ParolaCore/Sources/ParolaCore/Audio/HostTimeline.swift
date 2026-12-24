@@ -1,6 +1,4 @@
-#if os(macOS)
 import AVFoundation
-import CoreAudio
 import Foundation
 import os
 
@@ -74,7 +72,7 @@ final class HostTimeline: Sendable {
     func lateness(from start: UInt64, to end: UInt64) -> Lateness? {
         state.withLock { state in
             guard oneApp, state.endsInQuiet, case .counting(let reached) = state.position, start < reached else { return nil }
-            return end <= reached ? .wholly : .partly(.nanoseconds(Int64(AudioConvertHostTimeToNanos(reached - start))))
+            return end <= reached ? .wholly : .partly(.nanoseconds(Int64(Self.nanoseconds(reached - start))))
         }
     }
 
@@ -85,7 +83,7 @@ final class HostTimeline: Sendable {
             guard case .counting(let reached) = state.position,
                   let silence = Self.silence(from: reached, to: hostTime, counted: false) else { return nil }
             let frames = AVAudioFrameCount(silence.wallSeconds * sampleRate)
-            let written = AudioConvertNanosToHostTime(UInt64((Double(frames) * 1e9 / sampleRate).rounded()))
+            let written = Self.ticks(UInt64((Double(frames) * 1e9 / sampleRate).rounded()))
             state.position = .counting(from: reached + written)
             state.endsInQuiet = true
             return frames
@@ -106,7 +104,7 @@ final class HostTimeline: Sendable {
 
     private static func silence(from: UInt64, to: UInt64, counted: Bool) -> Duration? {
         guard to > from else { return nil }
-        let gap = Duration.nanoseconds(Int64(AudioConvertHostTimeToNanos(to - from)))
+        let gap = Duration.nanoseconds(Int64(Self.nanoseconds(to - from)))
         return counted || gap >= threshold ? gap : nil
     }
 
@@ -114,5 +112,22 @@ final class HostTimeline: Sendable {
         let time = stamp.pointee
         return time.mFlags.contains(.hostTimeValid) && time.mHostTime != 0 ? time.mHostTime : nil
     }
+
+    private static let timebase: mach_timebase_info = {
+        var info = mach_timebase_info()
+        mach_timebase_info(&info)
+        return info
+    }()
+
+    static func nanoseconds(_ ticks: UInt64) -> UInt64 {
+        scaled(ticks, by: timebase.numer, over: timebase.denom)
+    }
+
+    static func ticks(_ nanoseconds: UInt64) -> UInt64 {
+        scaled(nanoseconds, by: timebase.denom, over: timebase.numer)
+    }
+
+    private static func scaled(_ value: UInt64, by factor: UInt32, over divisor: UInt32) -> UInt64 {
+        UInt64(divisor).dividingFullWidth(value.multipliedFullWidth(by: UInt64(factor))).quotient
+    }
 }
-#endif
