@@ -76,6 +76,22 @@ struct QuitFlushTests {
         return seeded
     }
 
+    @Test("a quit writes the words still being typed")
+    func wordsBeingTypedAreWritten() async throws {
+        let clock = TestClock()
+        let model = makeModel(clock: clock)
+        let entry = try await openedEntry(in: model)
+        model.transcriptTextFlush = TranscriptTextFlush(owner: ObjectIdentifier(model)) {
+            _ = model.commitTranscriptText(
+                entryID: entry.id, runs: [TranscriptTextRun(segmentID: 0, text: "said twice", paragraph: 0)],
+                layout: TranscriptParagraphBuilder.Options(showsSpeakers: false), actionName: "Typing"
+            )
+        }
+        await QuitFlush(model: model, flushDiagnostics: nil).run()
+        let stored = try await LibraryStore(libraryURL: model.library.libraryURL, extraIndexer: nil).load(entry.id)
+        #expect(stored.document.transcript.segments.map(\.text) == ["said twice"])
+    }
+
     @Test("a transcript edit still waiting for its save is on disk when the quit says yes, and the teardown owes nothing")
     func pendingEditLandsBeforeTheReply() async throws {
         let model = makeModel(clock: TestClock())

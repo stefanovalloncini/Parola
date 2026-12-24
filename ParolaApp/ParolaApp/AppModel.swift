@@ -7207,6 +7207,7 @@ final class AppModel {
     /// False when an edit was waiting and its write failed.
     @discardableResult
     func flushPendingTranscriptSave() async -> Bool {
+        flushTranscriptText()
         let hadEdit = pendingTranscriptSaveTask != nil
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil
@@ -7229,6 +7230,7 @@ final class AppModel {
 
     /// Synchronously cancels a pending save and returns the snapshot to write, with the stars and notes it carries.
     func cancelAndDrainPendingTranscriptSave() -> UnsavedTranscript? {
+        flushTranscriptText()
         let hadEdit = pendingTranscriptSaveTask != nil
         pendingTranscriptSaveTask?.cancel()
         pendingTranscriptSaveTask = nil
