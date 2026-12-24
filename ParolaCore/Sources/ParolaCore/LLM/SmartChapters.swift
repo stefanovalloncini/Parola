@@ -61,7 +61,7 @@ public enum SmartChapters {
         let cap = transcript.segments.map(\.end).max()
         guard windows.count > 1 else {
             let response = try await model.respond(to: prompt(transcript, Ask(firstMarker: "00:00", markers: wholeCount, part: nil)))
-            return Markers(responses: [response], chapters: parseResponse(response, maxSeconds: cap))
+            return Markers(responses: [response], chapters: ChapterLines.settled(parseResponse(response, maxSeconds: cap), on: transcript.segments))
         }
         var responses: [String] = []
         var chapters: [Chapter] = []
@@ -71,7 +71,7 @@ public enum SmartChapters {
             let response = try await model.respond(to: prompt(window.transcript, request))
             responses.append(response)
             let next = index + 1 < windows.count ? windows[index + 1].transcript.segments.first?.start : nil
-            chapters += parseResponse(response, maxSeconds: cap).filter { chapter in
+            chapters += ChapterLines.settled(parseResponse(response, maxSeconds: cap), on: window.transcript.segments).filter { chapter in
                 chapter.start >= from && next.map { chapter.start < $0 } ?? true
             }
         }
