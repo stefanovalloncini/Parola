@@ -76,9 +76,10 @@ if [ -z "$TEAM" ]; then
   exit 0
 fi
 
-if [ "$UPLOAD" -eq 1 ]; then DESTINATION="upload"; else DESTINATION="export"; fi
-OPTIONS="$DIST/export-options.plist"
-cat > "$OPTIONS" <<PLIST
+# export_archive <export|upload>: signs the archive for the store and keeps it here, or sends it to Apple.
+export_archive() {
+  local options="$DIST/export-options.plist"
+  cat > "$options" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -86,7 +87,7 @@ cat > "$OPTIONS" <<PLIST
 	<key>method</key>
 	<string>app-store-connect</string>
 	<key>destination</key>
-	<string>$DESTINATION</string>
+	<string>$1</string>
 	<key>teamID</key>
 	<string>$TEAM</string>
 	<key>signingStyle</key>
@@ -98,13 +99,25 @@ cat > "$OPTIONS" <<PLIST
 </dict>
 </plist>
 PLIST
-xcodebuild -exportArchive -allowProvisioningUpdates -archivePath "$ARCHIVE" -exportOptionsPlist "$OPTIONS" \
-  -exportPath "$DIST/Parola-$VERSION-$BUILD" > "$DIST/export.log" 2>&1 || {
-    grep -E "(^|: )error: |✘" "$DIST/export.log" | sort -u | head -20
-    echo "✘ Apple or Xcode refused it. The whole log is in $DIST/export.log."
-    exit 1
-  }
+  xcodebuild -exportArchive -allowProvisioningUpdates -archivePath "$ARCHIVE" -exportOptionsPlist "$options" \
+    -exportPath "$DIST/Parola-$VERSION-$BUILD" > "$DIST/$1.log" 2>&1 || {
+      grep -E "(^|: )error: |✘" "$DIST/$1.log" | sort -u | head -20
+      echo "✘ Apple or Xcode refused it. The whole log is in $DIST/$1.log."
+      exit 1
+    }
+}
+
+export_archive export
+# The package itself, as Apple gets it.
+ditto -x -k "$DIST/Parola-$VERSION-$BUILD/Parola.ipa" "$BUILD_FOLDER/package"
+codesign --verify --deep --strict "$BUILD_FOLDER/package/Payload/Parola.app"
+if ! scripts/find-private.sh "$BUILD_FOLDER/package"; then
+  echo "✘ That may not leave this Mac. Nothing was sent."
+  exit 1
+fi
+
 if [ "$UPLOAD" -eq 1 ]; then
+  export_archive upload
   echo "✓ Sent. It appears in App Store Connect under TestFlight once Apple has processed it. Nothing is published."
 else
   echo "✓ Signed, in $DIST/Parola-$VERSION-$BUILD. --upload sends it to App Store Connect."

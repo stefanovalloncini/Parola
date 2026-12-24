@@ -41,11 +41,12 @@ for key in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
   done
 done
 
-# The archive is signed for development, with the owner's address in it, and signed again for the store: only what is under the signature counts.
+# An archive is signed for development, with the owner's address in it. The app and its extensions are signed again for the store, so their own
+# signatures don't count; what other parts carry goes out as it is.
 bare="$(mktemp -d)"
 trap 'rm -rf "$bare"' EXIT
 cp -Rc "$app" "$bare/"
-find "$bare" \( -name _CodeSignature -o -name embedded.mobileprovision \) -prune -exec rm -rf {} +
+for bundle in "$bare/Parola.app" "$bare"/Parola.app/PlugIns/*.appex; do rm -rf "$bundle/_CodeSignature" "$bundle/embedded.mobileprovision"; done
 while IFS= read -r -d '' file; do
   [[ "$(file -b "$file")" == Mach-O* ]] && codesign --remove-signature "$file" 2>/dev/null
 done < <(find "$bare" -type f -print0)

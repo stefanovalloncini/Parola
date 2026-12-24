@@ -6,6 +6,8 @@ set -euo pipefail
 
 bundle="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 rm -rf "$bundle/FluidAudio_LuxTtsG2pResources.bundle"
+# Signed for development, with the developer's e-mail address in it, and not signed again for the store; the app's own signature covers it.
+rm -rf "$bundle"/*.bundle/_CodeSignature
 
 # The extensions inside the app run this step themselves.
 unexpected="$(cd "$bundle" && find . -path ./PlugIns -prune -o \
