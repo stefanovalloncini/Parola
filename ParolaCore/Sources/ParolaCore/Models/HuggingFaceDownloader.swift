@@ -473,6 +473,7 @@ package enum HuggingFaceDownloader {
         revision: String,
         urlSession: URLSession = .shared
     ) async throws -> [ListedFile] {
+        try RealDownloads.requireAllowed(for: repo, over: urlSession)
         let basePath = path.map { $0.hasSuffix("/") ? String($0.dropLast()) : $0 } ?? ""
         let endpoint = makeTreeURL(repo: repo, path: basePath, revision: revision)
 

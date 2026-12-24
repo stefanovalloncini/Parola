@@ -93,6 +93,7 @@ actor WhisperKitTranscriber: Transcriber {
         progress: (@Sendable (Double) -> Void)?
     ) async throws -> URL {
         do {
+            try RealDownloads.requireAllowed(for: variant, over: nil)
             return try await WhisperKit.download(
                 variant: variant,
                 downloadBase: downloadBase,
