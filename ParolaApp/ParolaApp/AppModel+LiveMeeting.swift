@@ -137,6 +137,7 @@ extension AppModel {
                 live.failed = true
                 live.feed.detach()
                 updateSession(of: take.id) {
+                    $0.liveBehind = false
                     guard live.landsLive else {
                         $0.liveTextNote = .stopped
                         return
@@ -178,7 +179,12 @@ extension AppModel {
             live.partial = ""
         case .failed:
             live.failed = true
-            if liveMeeting === live { updateSession(of: live.takeID) { $0.liveTextNote = .stopped } }
+            if liveMeeting === live {
+                updateSession(of: live.takeID) {
+                    $0.liveTextNote = .stopped
+                    $0.liveBehind = false
+                }
+            }
         case .voiceActivity, .warning, .finished:
             break
         }
@@ -216,7 +222,7 @@ extension AppModel {
     }
 
     func sampleLiveBehind(take: TakeContext) {
-        guard let live = liveMeeting, live.takeID == take.id, let session = live.session,
+        guard let live = liveMeeting, live.takeID == take.id, !live.failed, !live.isStopping, let session = live.session,
               let current = recording, current.takeID == take.id else { return }
         let undecoded = session.backlog.undecodedSeconds
         let behind = current.liveBehind ? undecoded >= Self.liveCaughtUpBelow : undecoded > Self.liveBehindAfter
@@ -228,7 +234,10 @@ extension AppModel {
         guard let live = liveMeeting, live.takeID == takeID, !live.isStopping else { return nil }
         live.isStopping = true
         endLiveNaming()
-        updateSession(of: takeID) { if $0.liveTextNote == .loading { $0.liveTextNote = nil } }
+        updateSession(of: takeID) {
+            if $0.liveTextNote == .loading { $0.liveTextNote = nil }
+            $0.liveBehind = false
+        }
         guard live.landsLive else {
             cancelSession(of: live)
             return live

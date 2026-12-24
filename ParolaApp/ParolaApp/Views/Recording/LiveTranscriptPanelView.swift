@@ -106,13 +106,15 @@ struct LiveTranscriptPanelView: View {
     enum FooterNote: Equatable {
         case finishing
         case micMuted
+        case stopped
         case behind
     }
 
-    /// The one line under the words: the take finishing, else your microphone muted, else live text running behind.
+    /// The one line under the words: the take finishing, else your microphone muted, else live text stopped or running behind.
     nonisolated static func footerNote(for take: RecordingSession, micMuted: Bool) -> FooterNote? {
         if take.state == .finishing { return .finishing }
         if micMuted, take.isCapturing { return .micMuted }
+        if take.liveTextNote == .stopped { return .stopped }
         return take.liveBehind ? .behind : nil
     }
 
@@ -123,6 +125,8 @@ struct LiveTranscriptPanelView: View {
             strip(Text("Finishing…"), symbol: "hourglass")
         case .micMuted:
             strip(Text("Microphone muted"), symbol: "mic.slash")
+        case .stopped:
+            strip(Text("Live text stopped."), symbol: "text.badge.xmark")
         case .behind:
             strip(Text("Live text is running behind. The full transcript comes when you stop."), symbol: "hourglass")
         case nil:
