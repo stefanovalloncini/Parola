@@ -78,6 +78,7 @@ struct RootView: View {
             }
         }
         .failureAlert(.root)
+        .keepsScreenAwake(model.backgroundRuns.foregroundOnlyNote != nil)
         .onAppear {
             showingLiveCaptions = model.widgets.liveCaptionsOpen
             openPendingEntry()
