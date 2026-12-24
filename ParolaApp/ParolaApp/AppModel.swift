@@ -130,6 +130,8 @@ final class AppModel {
         let takeID: Int?
         /// Its last save failed: the library has no entry for it.
         var notSaved = false
+        /// Landed as live text whose full transcription is about to start.
+        var startsLivePass = false
     }
 
     /// A take's transcription run, the take it belongs to and the file it reads.
@@ -368,7 +370,7 @@ final class AppModel {
     var recordingPillHiddenTake: Int?
     /// Where each take's full pass stands, by entry; a pass leaves when it replaces the live transcript or is dropped.
     var livePassStates: [LibraryEntry.ID: LivePassState] = [:]
-    /// Passes waiting for the session, newest first, ahead of the watched lane; they live in memory only.
+    /// Passes waiting for the session, newest first, ahead of the watched lane; each has a checkpoint the next launch reads.
     @ObservationIgnored var livePassQueue: [LivePass] = []
     @ObservationIgnored var runningLivePass: LivePass?
     @ObservationIgnored var livePassTask: Task<Void, Never>?

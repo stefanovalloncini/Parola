@@ -45,10 +45,10 @@ extension TranscriberMockSuites {
     @MainActor
     @Suite("Live meeting landing", .serialized)
     struct LiveMeetingLandingTests {
-        private func makeModel(clock: any Clock<Duration> = ContinuousClock()) -> AppModel {
+        private func makeModel(clock: any Clock<Duration> = ContinuousClock(), library: URL? = nil) -> AppModel {
             let model = AppModel(bootstrap: AppBootstrap(
                 mode: .test,
-                library: makeTempLibraryURL("live-meeting"),
+                library: library ?? makeTempLibraryURL("live-meeting"),
                 defaultsOverride: temporaryDefaults(),
                 sideEffects: [],
                 filePicker: TestFilePicker(),
@@ -131,8 +131,159 @@ extension TranscriberMockSuites {
                 let stored = try await model.library.load(entry.id)
                 #expect(stored.document.transcript.modelName == "mock")
                 #expect(stored.document.audioURL != nil)
-                let cleared = await waitUntil { model.livePassStates[entry.id] == nil }
+                let cleared = await waitUntil { model.livePassStates[entry.id] == nil && model.recoveryCheckpointFiles.isEmpty }
                 #expect(cleared)
+                #expect(try await model.library.load(entry.id).entry.holdsLiveText == false)
+            }
+        }
+
+        /// A take with a named speaker whose full pass a quit cuts off; nothing of that run of Parola holds its checkpoint any more.
+        private func quitDuringThePass(gate: MockTranscriberGate) async throws -> (library: URL, entry: LibraryEntry.ID) {
+            let model = makeModel()
+            try await stopNamedTake(model)
+            let entry = try #require(await landedEntry(model))
+            let running = await waitUntil { model.runningLivePass?.entryID == entry.id }
+            #expect(running)
+            model.quitPending = true
+            await waitUntil { !model.hasPendingTakeWork }
+
+            let files = model.recoveryCheckpointFiles
+            #expect(files.count == 1)
+            for file in files {
+                var checkpoint = try JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
+                #expect(checkpoint.kind == .livePass)
+                checkpoint.owner = nil
+                try JSONEncoder().encode(checkpoint).write(to: file)
+            }
+            return (model.library.libraryURL, entry.id)
+        }
+
+        private static let installedModel = "apple-speech-analyzer"
+
+        @Test("a full pass a quit cut off is finished by the next launch, names included")
+        func nextLaunchFinishesThePass() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installFullPass([(0, 1.9, "full one", "Speaker 1"), (2, 2.9, "full two", "Speaker 2")], gate: gate)
+                let quit = try await quitDuringThePass(gate: gate)
+                await gate.open()
+
+                let relaunched = makeModel(library: quit.library)
+                relaunched.settings.selectedModel = Self.installedModel
+
+                let replaced = await waitUntil { (try? await storedTexts(relaunched, quit.entry)) == ["full one", "full two"] }
+                #expect(replaced)
+                #expect(try await storedSpeakers(relaunched, quit.entry) == ["Anna", "Speaker 2"])
+                let settled = await waitUntil {
+                    relaunched.livePassStates[quit.entry] == nil && relaunched.recoveryCheckpointFiles.isEmpty
+                }
+                #expect(settled)
+                #expect(relaunched.pendingRecovery == nil)
+                #expect(try await relaunched.library.load(quit.entry).entry.holdsLiveText == false)
+                #expect(await relaunched.library.list().count == 1)
+            }
+        }
+
+        enum Hindrance: CaseIterable {
+            case edited, starred, audioDeleted, modelGone, triedTooOften
+        }
+
+        @Test("the next launch leaves live text alone that somebody changed or that can't be transcribed, and it stays marked", arguments: Hindrance.allCases)
+        func nextLaunchLeavesItAlone(_ hindrance: Hindrance) async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installFullPass([(0, 2.9, "full pass words", "Speaker 1")], gate: gate)
+                let quit = try await quitDuringThePass(gate: gate)
+                await gate.open()
+                let store = LibraryStore(libraryURL: quit.library, extraIndexer: nil)
+                switch hindrance {
+                case .edited: try await store.mutateTranscript(for: quit.entry) { $0.segments[0].text = "edited by hand" }
+                case .starred: try await store.setFavoriteSegments([1], for: quit.entry)
+                case .audioDeleted: try await store.deleteAudio(of: quit.entry)
+                case .modelGone: break
+                case .triedTooOften:
+                    let folder = quit.library.appendingPathComponent("recovery", isDirectory: true)
+                    for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+                        var checkpoint = try JSONDecoder().decode(RecoveryCheckpoint.self, from: Data(contentsOf: file))
+                        checkpoint.launches = AppModel.livePassLaunchLimit
+                        try JSONEncoder().encode(checkpoint).write(to: file)
+                    }
+                }
+                let before = try await store.load(quit.entry).document.transcript.segments
+
+                let relaunched = makeModel(library: quit.library)
+                relaunched.settings.selectedModel = hindrance == .modelGone ? "openai_whisper-tiny" : Self.installedModel
+
+                let settled = await waitUntil { relaunched.recoveryCheckpointFiles.isEmpty }
+                #expect(settled)
+                await relaunched.awaitLandingSteps()
+                await settle()
+                #expect(relaunched.livePassStates[quit.entry] == nil)
+                let kept = try await relaunched.library.load(quit.entry)
+                #expect(kept.document.transcript.segments == before)
+                #expect(kept.entry.holdsLiveText)
+                #expect(relaunched.showsLiveTextLine(for: quit.entry))
+                #expect(relaunched.canTranscribeLiveText(of: quit.entry) == (hindrance != .audioDeleted))
+            }
+        }
+
+        @Test("Stop on the full pass is final: the live text stays marked and no launch goes on with it")
+        func stoppedPassIsNotTakenUp() async throws {
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installMockTranscriber(segments: [(0, 1, "full pass words")], gate: gate)
+                let model = makeModel()
+                try await stopLiveTake(model, session: ScriptedLiveSession(), lines: ["live words"])
+                let entry = try #require(await landedEntry(model))
+                await waitUntil { model.runningLivePass?.entryID == entry.id }
+
+                model.dropLivePass(for: entry.id)
+
+                #expect(model.recoveryCheckpointFiles.isEmpty)
+                #expect(try await model.library.load(entry.id).entry.holdsLiveText)
+                #expect(model.showsLiveTextLine(for: entry.id))
+                await gate.open()
+            }
+        }
+
+        @Test("the line's button runs live text nobody touched at once, and asks before it replaces text somebody edited", arguments: [false, true])
+        func lineAsksBeforeReplacingAnEdit(edited: Bool) async throws {
+            let wav = try makeTakeWAV("live-text-line")
+            defer { try? FileManager.default.removeItem(at: wav) }
+            try await withMocksCleared(.transcriber) {
+                let gate = MockTranscriberGate()
+                await installMockTranscriber(segments: [(0, 1, "full pass words")], gate: gate)
+                let model = makeModel()
+                await model.awaitModelListRefresh()
+                model.settings.selectedModel = Self.installedModel
+                let live = Transcript(
+                    segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "live words")], language: "en", modelName: "live"
+                )
+                let entry = try await model.library.add(transcript: live, audioSource: wav, category: .meeting, isLiveText: true)
+                try await model.library.stampLiveText(of: entry.id, landed: model.library.edits(of: entry.id))
+                if edited { try await model.library.mutateTranscript(for: entry.id) { $0.segments[0].text = "edited by hand" } }
+                await model.refreshLibraryAndWait()
+                _ = try await model.openEntry(entry.id)
+
+                model.transcribeFromPassLine()
+
+                if edited {
+                    let asked = await waitUntil { model.pendingRetranscribe != nil }
+                    #expect(asked)
+                    #expect(model.retranscribeRequest == nil)
+                    await gate.open()
+                    await settle()
+                    #expect(try await storedTexts(model, entry.id) == ["edited by hand"])
+                } else {
+                    let running = await waitUntil { model.retranscribeRequest?.entryID == entry.id }
+                    #expect(running)
+                    #expect(model.pendingRetranscribe == nil)
+                    await gate.open()
+                    let replaced = await waitUntil { (try? await storedTexts(model, entry.id)) == ["full pass words"] }
+                    #expect(replaced)
+                    await waitUntil { model.retranscribeRequest == nil }
+                    #expect(try await model.library.load(entry.id).entry.holdsLiveText == false)
+                }
             }
         }
 
@@ -479,6 +630,8 @@ extension TranscriberMockSuites {
                 let settled = await waitUntil { model.livePassStates[entry.id] == nil && model.runningLivePass == nil }
                 #expect(settled)
                 #expect(try await storedTexts(model, entry.id) == ["edited by hand"])
+                #expect(try await model.library.load(entry.id).entry.holdsLiveText)
+                #expect(model.recoveryCheckpointFiles.isEmpty)
             }
         }
 

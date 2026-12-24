@@ -12,6 +12,8 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         case recording
         /// A meeting's mic track that couldn't be folded in, waiting beside the entry its take was saved as.
         case micTrack
+        /// A take's full transcription still to come, beside the entry that holds its live text.
+        case livePass
     }
 
     /// Names the checkpoint's file; one written before the field gets a fresh id when it is read.
@@ -38,7 +40,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var companionStopped: Bool?
     /// Mixes of the microphone track that failed.
     var companionFailedMixes: Int?
-    /// The entry a waiting mic track goes into, or the one that couldn't take the lines typed after its take was saved.
+    /// The entry a waiting mic track goes into, the one a full transcription is owed to, or the one that couldn't take the lines typed after its take was saved.
     var entryID: String?
     /// A title the user typed for the take; nil while it has its generated name.
     var typedTitle: String?
@@ -52,6 +54,10 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
     var notes: [TakeNote]?
     /// The take saves its audio without a transcript, so an entry found untranscribed is left that way; nil in a file written before the field.
     var savesAudioOnly: Bool?
+    /// The names the live text's speakers were given, for the full transcription to carry over.
+    var liveNaming: LiveSpeakerNaming?
+    /// Launches that have started this full transcription without finishing it.
+    var launches: Int?
 
     init(
         kind: Kind,
@@ -72,6 +78,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         entryID: String? = nil,
         annotations: AppModel.TakeAnnotations? = nil,
         savesAudioOnly: Bool? = nil,
+        liveNaming: LiveSpeakerNaming? = nil,
         id: UUID = UUID()
     ) {
         self.id = id
@@ -97,6 +104,7 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         self.folderID = annotations?.folderID
         self.notes = annotations.flatMap { $0.notes.isEmpty ? nil : $0.notes }
         self.savesAudioOnly = savesAudioOnly
+        self.liveNaming = liveNaming
     }
 
     init(from decoder: any Decoder) throws {
@@ -124,6 +132,8 @@ struct RecoveryCheckpoint: Codable, Equatable, Sendable {
         folderID = try c.decodeIfPresent(UUID.self, forKey: .folderID)
         notes = try? c.decodeIfPresent([TakeNote].self, forKey: .notes)
         savesAudioOnly = try c.decodeIfPresent(Bool.self, forKey: .savesAudioOnly)
+        liveNaming = try? c.decodeIfPresent(LiveSpeakerNaming.self, forKey: .liveNaming)
+        launches = try? c.decodeIfPresent(Int.self, forKey: .launches)
     }
 
     /// What the take's session held for its entry, which a recovered take lands with as its own landing would have.
@@ -309,6 +319,23 @@ extension AppModel {
         return landed
     }
 
+    /// A full transcription that waits or runs has a checkpoint until it lands or is given up, so the next launch finishes what a quit or a crash cut off.
+    func keepLivePass(_ pass: LivePass) async -> Int {
+        recoveryGeneration += 1
+        let generation = recoveryGeneration
+        recoveryFileIDs[generation] = UUID()
+        let write = writeRecoveryFile(generation: generation, RecoveryCheckpoint(
+            kind: .livePass,
+            startedAt: Date(),
+            modelName: pass.options.model ?? settings.selectedModel,
+            language: pass.options.language,
+            entryID: pass.entryID,
+            liveNaming: pass.naming
+        ))
+        _ = await write?.value
+        return generation
+    }
+
     /// The take's own checkpoint went with its save, so lines typed since that its entry couldn't take get one of their own, which the next launch saves as an entry; no lines means they are all in.
     func keepLateNotes(_ lines: [TakeNote], of session: RecordingSession, missingFrom entryID: LibraryEntry.ID) async {
         let earlier = recoveryCheckpoints.filter { $0.value.kind == .recording && $0.value.entryID == entryID }.map(\.key)
@@ -466,6 +493,7 @@ extension AppModel {
         RecoveryOwner.removeDeadLocks(in: owners)
         var found: [RecoveryCheckpoint] = []
         var waiting: [RecoveryCheckpoint] = []
+        var owedPasses: [RecoveryCheckpoint] = []
         var live = Set<String>()
         for file in recoveryCheckpointFiles {
             guard let data = try? Data(contentsOf: file),
@@ -494,15 +522,16 @@ extension AppModel {
                 keepRecoveredNotes(claimed)
                 continue
             }
-            if claimed.kind == .micTrack {
-                waiting.append(claimed)
-            } else {
-                found.append(claimed)
+            switch claimed.kind {
+            case .micTrack: waiting.append(claimed)
+            case .livePass: owedPasses.append(claimed)
+            case .fileTranscription, .recording: found.append(claimed)
             }
         }
         found = collapsingShared(found)
         recoveryReferencedFiles = live.union((found + waiting).flatMap(\.referencedPaths))
         foldWaitingMicTracks(waiting)
+        resumeLivePasses(owedPasses)
         guard let newest = found.max(by: { $0.startedAt < $1.startedAt }) else { return }
         for older in found where older.id != newest.id {
             keepRecoveredTake(older, releasingReferencesWhenSaved: true)
@@ -594,6 +623,8 @@ extension AppModel {
         case .micTrack:
             guard checkpoint.entryID != nil, let mic = checkpoint.companionAudioURL else { return false }
             return FileManager.default.fileExists(atPath: mic.path)
+        case .livePass:
+            return checkpoint.entryID != nil
         }
     }
 
@@ -655,7 +686,7 @@ extension AppModel {
             }
         case .recording:
             restoreRecoveredRecording(checkpoint)
-        case .micTrack:
+        case .micTrack, .livePass:
             break
         }
     }
@@ -766,7 +797,7 @@ extension AppModel {
                     onSaved: release
                 )
             }
-        case .micTrack:
+        case .micTrack, .livePass:
             break
         }
     }

@@ -403,6 +403,7 @@ The changes you are most likely to notice:
 - In a meeting, your microphone stays in step with the other side after a pause.
 - When the disk is full, Parola no longer says a recording was saved to the library when it wasn't. It says the recording is kept and offers it at the next launch.
 - The page of a recording that couldn't be saved says so. It could say that the recording is in your library.
+- Quitting in the minutes after a meeting's Stop left its rough live text in the library for good. Parola now finishes the full transcription at the next launch. If the text was edited meanwhile, the model is gone or the audio was deleted, the transcript says that it is the live text, and Transcribe beside it runs the full transcription while the audio is there. It asks before it replaces text you changed.
 - When a recording's live text stops, Parola says only that, also in the floating panel. It could say at the same time that the live text was running behind, even after you stopped.
 - Parola makes its models folder again when you delete it in the Finder. It used to say that the disk isn't connected until the next launch.
 - A Whisper model brings its tokenizer along, so its first transcription works offline too.

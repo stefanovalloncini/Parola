@@ -12,7 +12,7 @@ enum LivePassState: Equatable, Sendable {
     case failed
 }
 
-/// A take's full transcription, waiting in memory to replace the live transcript its entry landed with.
+/// A take's full transcription, waiting to replace the live transcript its entry landed with.
 struct LivePass: Sendable {
     let entryID: LibraryEntry.ID
     var options: TranscriptionOptions
@@ -24,6 +24,8 @@ struct LivePass: Sendable {
     var takeID: Int?
     var audioDuration: TimeInterval?
     var naming = LiveSpeakerNaming()
+    /// The checkpoint the next launch finishes it from.
+    var recovery: Int?
 }
 
 private struct LivePassNeedsAudio: Error {}
@@ -46,7 +48,7 @@ extension AppModel {
         let named = annotations.typedTitle ?? title
         let inPlace = opensAsItLands(take)
         if inPlace {
-            recordedTake = RecordedTake(file: url, title: named, takeID: take)
+            recordedTake = RecordedTake(file: url, title: named, takeID: take, startsLivePass: true)
             clearDerivedArtifacts()
             selectedEntryID = nil
             restorePlaybackSource(url)
@@ -71,14 +73,17 @@ extension AppModel {
         }
         Task { @MainActor [weak self] in
             guard (try? await saving.value) == nil else { return }
+            self?.recordedTake?.startsLivePass = false
             self?.resolveRecordingOutcome(.failure(IntentActionError.failed(Self.transcriptionFailureMessage(for: LivePassEditedEntry()))), take: take)
         }
     }
 
     /// Once the landing's save and Me assignment are in: what the entry holds is the snapshot an edit is measured against.
+    /// Take work, so a quit waits until the next launch can finish the pass.
     func scheduleLivePass(for entry: LibraryEntry, pass: LivePass) {
-        Task { @MainActor [weak self] in
+        trackTakeWork { [weak self] in
             guard let self else { return }
+            defer { recordedTake?.startsLivePass = false }
             var pass = pass
             await peopleController.awaitSpeakerAssignmentWrites()
             let unfolded = micTrackRecords[entry.id] != nil
@@ -87,14 +92,71 @@ extension AppModel {
                 return
             }
             pass.snapshot = edits
+            _ = try? await library.stampLiveText(of: entry.id, landed: edits)
+            pass.recovery = await keepLivePass(pass)
             livePassQueue.insert(pass, at: 0)
             livePassStates[entry.id] = .waiting
             pumpLivePasses()
         }
     }
 
+    /// Launches that may start the same pass; one that brings Parola down each time then waits for the person.
+    static let livePassLaunchLimit = 5
+
+    /// The passes a quit or a crash cut off, back in line in the order their takes were made.
+    func resumeLivePasses(_ checkpoints: [RecoveryCheckpoint]) {
+        let owed = checkpoints.sorted { $0.startedAt < $1.startedAt }.map { ($0, adoptRecovery($0)) }
+        guard !owed.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if !libraryLoaded { await refreshLibraryAndWait() }
+            for (checkpoint, recovery) in owed { await resumeLivePass(checkpoint, recovery: recovery) }
+        }
+    }
+
+    /// The pass goes on only over live text nobody changed, on a model this Mac has. Otherwise the live text stays, and the take gets its steps now.
+    private func resumeLivePass(_ checkpoint: RecoveryCheckpoint, recovery: Int) async {
+        let loaded: LoadedEntry
+        do {
+            guard let entryID = checkpoint.entryID else { return endRecovery(recovery) }
+            loaded = try await library.load(entryID)
+        } catch is LibraryStore.LibraryError {
+            return endRecovery(recovery)
+        } catch {
+            return
+        }
+        let entry = loaded.entry
+        guard entry.holdsLiveText, entry.deletedAt == nil else { return endRecovery(recovery) }
+        let untouched = (try? await library.untouchedLiveText(of: entry.id)) ?? nil
+        let model = [checkpoint.modelName, settings.selectedModel].first(where: isModelInstalled)
+        let pass = LivePass(
+            entryID: entry.id,
+            options: makeOptions(
+                task: settings.translate ? .translate : .transcribe, model: model ?? checkpoint.modelName,
+                language: checkpoint.language, source: entry.manifest.source
+            ),
+            snapshot: untouched ?? EntryEdits(loaded.document), live: loaded.document.transcript, source: entry.manifest.source,
+            category: entry.category, title: LibraryEntryDisplay.title(for: entry), takeID: nil,
+            audioDuration: loaded.document.transcript.durationSeconds, naming: checkpoint.liveNaming ?? LiveSpeakerNaming(),
+            recovery: recovery
+        )
+        let launches = (checkpoint.launches ?? 0) + 1
+        guard untouched != nil, model != nil, loaded.document.audioURL != nil, launches <= Self.livePassLaunchLimit else {
+            finishLiveLanding(of: pass, entry: entry, using: pass.live)
+            return
+        }
+        await rewriteRecoveryCheckpoint(recovery) { $0.launches = launches }
+        // Transcribe pressed meanwhile, or a quit: the checkpoint stays for the next launch, which finds what became of it.
+        guard !quitPending, !entryAudioIsBusy(entry.id) else { return }
+        ParolaLog.notice(.appRecovery, "a take's full transcription goes on from the last launch")
+        livePassQueue.append(pass)
+        livePassStates[entry.id] = .waiting
+        pumpLivePasses()
+    }
+
     /// The landing steps and the Stop Recording intent's answer, on the transcript the entry ends up with.
     private func finishLiveLanding(of pass: LivePass, entry: LibraryEntry, using transcript: Transcript) {
+        if let recovery = pass.recovery { endRecovery(recovery) }
         runLandingSteps(
             for: entry,
             landing: RunLanding(
@@ -106,7 +168,7 @@ extension AppModel {
     }
 
     func pumpLivePasses() {
-        guard livePassTask == nil, takesAfterRecording.running == nil, !foregroundIsHeld, let next = livePassQueue.first else { return }
+        guard !quitPending, livePassTask == nil, takesAfterRecording.running == nil, !foregroundIsHeld, let next = livePassQueue.first else { return }
         livePassQueue.removeFirst()
         runningLivePass = next
         livePassRun &+= 1
@@ -127,7 +189,7 @@ extension AppModel {
         livePassStates[running.entryID] = .waiting
     }
 
-    /// The Stop button, Transcribe Again, a delete or a quit: the live transcript stays, and its entry gets the steps now.
+    /// The Stop button, Transcribe Again or a delete: the live transcript stays, and its entry gets the steps now.
     func dropLivePass(for entryID: LibraryEntry.ID, runningSteps: Bool = true) {
         var dropped: LivePass?
         if runningLivePass?.entryID == entryID {
@@ -139,11 +201,13 @@ extension AppModel {
             dropped = livePassQueue.remove(at: index)
         }
         livePassStates[entryID] = nil
+        if let recovery = dropped?.recovery { endRecovery(recovery) }
         if runningSteps, let dropped, let entry = libraryEntry(id: entryID) { finishLiveLanding(of: dropped, entry: entry, using: dropped.live) }
         pumpLivePasses()
         pumpWatchedLane()
     }
 
+    /// A quit: each pass's checkpoint stays, for the next launch to go on from.
     func dropAllLivePasses() {
         livePassTask?.cancel()
         livePassTask = nil
@@ -220,6 +284,7 @@ extension AppModel {
     }
 
     private func endLivePassRun() {
+        if let recovery = runningLivePass?.recovery { endRecovery(recovery) }
         runningLivePass = nil
         livePassTask = nil
         pumpLivePasses()

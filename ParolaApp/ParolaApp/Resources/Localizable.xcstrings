@@ -98223,6 +98223,64 @@
         }
       }
     },
+    "This is the live text from the recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist der Live-Text aus der Aufnahme."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este es el texto en directo de la grabación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ceci est le texte en direct de l'enregistrement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo è il testo in tempo reale della registrazione."
+          }
+        }
+      }
+    },
+    "Runs the full transcription on this recording's audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Führt die vollständige Transkription mit dem Audio dieser Aufnahme aus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hace la transcripción completa con el audio de esta grabación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lance la transcription complète sur l'audio de cet enregistrement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fa partire la trascrizione completa dall'audio di questa registrazione"
+          }
+        }
+      }
+    },
     "Full transcription in progress · %@": {
       "extractionState": "manual",
       "localizations": {
