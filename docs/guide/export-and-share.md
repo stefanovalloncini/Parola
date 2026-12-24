@@ -6,7 +6,7 @@ Press ⇧⌘C to copy the whole transcript, or ⌥⌘C to copy it with the times
 
 ## A file
 
-1. Choose **Transcript ▸ Export…** (⇧⌘E).
+1. Click the share button at the top and choose **Export…** (⇧⌘E).
 2. Pick a **Style**: transcript, subtitles or segments. Then a **Format**.
 3. Look at the preview. Turn times and speaker names on or off until it's right.
 4. Click **Export…** and choose where the file goes.

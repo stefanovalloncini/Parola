@@ -25,7 +25,7 @@ struct TranscriptLeadingItems: ToolbarContent {
     }
 }
 
-/// The document's own controls as one glass capsule before Record, the read split leading; a narrow detail column folds them into More.
+/// The document's own controls as one glass capsule before Record, the read split leading; a narrow detail column folds them into More, Share after Format and Ask AI.
 struct TranscriptActionItems: ToolbarContent {
     @Environment(AppModel.self) private var model
 
@@ -42,16 +42,17 @@ struct TranscriptActionItems: ToolbarContent {
                 if model.transcriptEditorEnabled {
                     TranscriptEditToggle()
                 }
-                if !fit.foldsFormat {
+                if !fit.foldsAskAndFormat {
                     TranscriptFormatMenu()
-                }
-                if fit.foldsAskAndShare {
-                    TranscriptMoreMenu(includesFormat: fit.foldsFormat, includesReadAloud: fit.foldsReadAloud && !model.readingIsOfShownEntry)
-                } else {
                     if model.features.isEnabled(.ai) {
                         AskAIMenu()
                     }
+                }
+                if !fit.foldsShare {
                     TranscriptShareMenu()
+                }
+                if fit.foldsAskAndFormat {
+                    TranscriptMoreMenu(includesShare: fit.foldsShare, includesReadAloud: fit.foldsReadAloud && !model.readingIsOfShownEntry)
                 }
             }
             .disabled(model.runIsOnScreen)
@@ -74,9 +75,9 @@ struct TranscriptEditToggle: View {
     }
 }
 
-/// Ask AI, Share and, when the window is narrower still, Format, as submenus of one button.
+/// Format, Ask AI and, when the window is narrower still, Share, as submenus of one button.
 struct TranscriptMoreMenu: View {
-    let includesFormat: Bool
+    let includesShare: Bool
     var includesReadAloud = false
 
     @Environment(AppModel.self) private var model
@@ -84,7 +85,7 @@ struct TranscriptMoreMenu: View {
 
     var body: some View {
         ToolbarMenuButton(title: String(localized: "More"), symbol: "ellipsis", leaf: "Toolbar.Menu.More", prepare: loadPrompts) {
-            TranscriptMoreItems(includesFormat: includesFormat, includesReadAloud: includesReadAloud, userPrompts: userPrompts)
+            TranscriptMoreItems(includesShare: includesShare, includesReadAloud: includesReadAloud, userPrompts: userPrompts)
         }
         .help("More")
     }
@@ -95,9 +96,9 @@ struct TranscriptMoreMenu: View {
     }
 }
 
-/// More's items: Read Aloud and Format when they fold in, then Ask AI, Share and Move to Folder.
+/// More's items: Read Aloud when it folds in, Format and Ask AI, Share when it folds in, then Move to Folder.
 struct TranscriptMoreItems: View {
-    let includesFormat: Bool
+    let includesShare: Bool
     let includesReadAloud: Bool
     let userPrompts: [Prompt]
 
@@ -108,15 +109,13 @@ struct TranscriptMoreItems: View {
             if includesReadAloud {
                 ReadAloudMoreItem(source: model.transcriptPaneMode)
             }
-            if includesFormat {
-                Menu {
-                    TranscriptFormatItems()
-                } label: {
-                    Label("Format", systemImage: "textformat")
-                }
-                .disabled(model.transcriptPaneMode != .transcript)
-                .axLeaf("Toolbar.Transcript.Menu.Format")
+            Menu {
+                TranscriptFormatItems()
+            } label: {
+                Label("Format", systemImage: "textformat")
             }
+            .disabled(model.transcriptPaneMode != .transcript)
+            .axLeaf("Toolbar.Transcript.Menu.Format")
             if model.features.isEnabled(.ai) {
                 Menu {
                     AskAIItems(userPrompts: userPrompts)
@@ -129,13 +128,15 @@ struct TranscriptMoreItems: View {
                 ))
                 .axLeaf("Toolbar.Transcript.Menu.AskAI")
             }
-            Menu {
-                TranscriptShareItems()
-            } label: {
-                Label("Share", systemImage: "square.and.arrow.up")
+            if includesShare {
+                Menu {
+                    TranscriptShareItems()
+                } label: {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                .disabled(!model.hasTranscript)
+                .axLeaf("Toolbar.Transcript.Menu.Share")
             }
-            .disabled(!model.hasTranscript)
-            .axLeaf("Toolbar.Transcript.Menu.Share")
             if let entry = model.selectedEntryID.flatMap({ model.libraryEntry(id: $0) }) {
                 Menu {
                     EntryFolderMenuItems(model: model, entries: [entry])

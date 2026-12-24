@@ -31,7 +31,7 @@ struct ToolbarFitTests {
     @Test("each fold asks for less width than the one before, from the minimal reading down", arguments: [FitFixtures.english, FitFixtures.italian])
     func foldOrder(key: ToolbarFitKey) {
         let table = Self.table(key)
-        let folds: [ToolbarFit] = [.minimalReading, .noNew, .more, .moreWithFormat, .iconPicker, .iconRecord, .readFolded, .menuPicker]
+        let folds: [ToolbarFit] = [.minimalReading, .noNew, .more, .moreWithShare, .iconPicker, .iconRecord, .readFolded, .menuPicker]
         for (richer, poorer) in zip(folds, folds.dropFirst()) {
             #expect(table.threshold(poorer) < table.threshold(richer), "\(poorer) needs \(table.threshold(poorer)), \(richer) needs \(table.threshold(richer))")
         }
@@ -85,7 +85,7 @@ struct ToolbarFitTests {
     func noFlapping() {
         let table = Self.table(FitFixtures.english)
         let edge = table.threshold(.more)
-        var tier = ToolbarFit.moreWithFormat
+        var tier = ToolbarFit.moreWithShare
         var changes = 0
         for step in 0..<40 {
             let width = edge + CGFloat(step % 2 == 0 ? 3 : -3)
@@ -171,9 +171,9 @@ struct ToolbarFitTests {
     func foldFlags() {
         #expect(ToolbarFit.full.showsNewButton && ToolbarFit.minimalReading.showsNewButton)
         #expect(!ToolbarFit.noNew.showsNewButton)
-        #expect(!ToolbarFit.noNew.foldsAskAndShare && ToolbarFit.more.foldsAskAndShare)
-        #expect(!ToolbarFit.more.foldsFormat && ToolbarFit.moreWithFormat.foldsFormat)
-        #expect(!ToolbarFit.moreWithFormat.iconPicker && ToolbarFit.iconPicker.iconPicker)
+        #expect(!ToolbarFit.noNew.foldsAskAndFormat && ToolbarFit.more.foldsAskAndFormat)
+        #expect(!ToolbarFit.more.foldsShare && ToolbarFit.moreWithShare.foldsShare)
+        #expect(!ToolbarFit.moreWithShare.iconPicker && ToolbarFit.iconPicker.iconPicker)
         #expect(!ToolbarFit.iconPicker.iconRecord && ToolbarFit.iconRecord.iconRecord)
         #expect(!ToolbarFit.iconRecord.foldsReadAloud && ToolbarFit.readFolded.foldsReadAloud)
         #expect(!ToolbarFit.readFolded.menuPicker && ToolbarFit.menuPicker.menuPicker && ToolbarFit.menuPicker.iconPicker)

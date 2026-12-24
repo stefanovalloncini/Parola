@@ -10,7 +10,7 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     case noMeter
     case noNew
     case more
-    case moreWithFormat
+    case moreWithShare
     case iconPicker
     case iconRecord
     case readFolded
@@ -30,8 +30,8 @@ enum ToolbarFit: Int, Comparable, CaseIterable, Sendable {
     }
 
     var showsNewButton: Bool { self < .noNew }
-    var foldsAskAndShare: Bool { self >= .more }
-    var foldsFormat: Bool { self >= .moreWithFormat }
+    var foldsAskAndFormat: Bool { self >= .more }
+    var foldsShare: Bool { self >= .moreWithShare }
     var iconPicker: Bool { self >= .iconPicker }
     var iconRecord: Bool { self >= .iconRecord }
     var foldsReadAloud: Bool { self >= .readFolded }
@@ -222,12 +222,12 @@ struct ToolbarFitTable: Equatable, Sendable {
         var readButton = key.readButtonDrawn
         if case .active(_, true) = key.reading { readButton = false }
         if readButton, !tier.foldsReadAloud { total += W.readAloud }
-        if tier.foldsAskAndShare {
+        if tier.foldsAskAndFormat {
             total += W.more
         } else {
-            total += W.share + (key.hasAskAI ? W.ask : 0)
+            total += W.format + (key.hasAskAI ? W.ask : 0)
         }
-        if !tier.foldsFormat { total += W.format }
+        if !tier.foldsShare { total += W.share }
         if tier.showsNewButton { total += W.new + (key.hasRecord ? W.recordNewGap : 0) }
         if let take = key.take {
             total += capsule(take, showsMeter: tier.showsMeter, textWidth: textWidth, clockWidth: clockWidth)

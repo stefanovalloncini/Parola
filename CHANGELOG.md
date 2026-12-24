@@ -138,6 +138,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - Controls light up under the pointer, speaker colors are easier to tell apart, and scrolling a transcript is smoother.
 - A transcript with a title from the AI shows the name of its file too, under the title and when you search for it.
 - Transcript ▸ Detect Speakers… finds out who is talking in a transcript without speakers. It says Again only after that.
+- At the usual window size a transcript's Share button is in the toolbar. Format and Ask AI are under … beside it.
 
 ### Fixed
 
