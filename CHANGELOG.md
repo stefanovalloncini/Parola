@@ -177,6 +177,7 @@ Transcripts and lists:
 - Sheets, new names and unfinished edits stay with their own transcript when you open another one.
 - Transcribe Again waits for a running file instead of stopping it, runs again when a recording interrupts it, and leaves the earlier transcript open when it fails. Notes written meanwhile no longer end up on another line.
 - A list Parola can't read, such as Words after going back to an older version, is no longer replaced by an empty one.
+- Going back to an older version no longer deletes the audio of dictations that version can't read.
 - A snippet file imported again no longer makes pairs that are deleted together.
 - Burning subtitles replaces an existing video only when the new one is whole.
 - When part of the audio couldn't be read or transcribed, the transcript says so.

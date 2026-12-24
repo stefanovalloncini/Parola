@@ -217,8 +217,12 @@ public actor DictationHistoryStore {
 
     private func removeOrphanAudio(keeping records: [DictationRecord]) {
         let referenced = Set(records.compactMap(\.audioFileName))
+        let readable = Set(records.map(\.id.uuidString))
         let files = (try? FileManager.default.contentsOfDirectory(at: audioFolder, includingPropertiesForKeys: nil)) ?? []
         for file in files where !referenced.contains(file.lastPathComponent) && !isCompressing(file) {
+            // A record this version can't read, such as one a newer Parola wrote, still owns its audio.
+            let id = file.deletingPathExtension().lastPathComponent
+            if !readable.contains(id), FileManager.default.fileExists(atPath: recordsFolder.appendingPathComponent("\(id).json").path) { continue }
             try? FileManager.default.removeItem(at: file)
         }
     }

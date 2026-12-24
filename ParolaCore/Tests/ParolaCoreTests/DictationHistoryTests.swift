@@ -53,6 +53,24 @@ struct DictationHistoryTests {
         #expect(exists(folder, "audio/\(fresh.audioFileName!)"))
     }
 
+    @Test("the sweep leaves the audio of a record it can't read, as after going back to an older Parola")
+    func unreadableRecordKeepsItsAudio() async throws {
+        let folder = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = DictationHistoryStore(folder: folder, retention: .thirtyDays)
+        let now = Date()
+        let fresh = record(now, age: 3_600)
+        try await seed(fresh, in: store, folder: folder)
+        try Data(#"{"version":9,"outcome":{"later":{}}}"#.utf8).write(to: folder.appendingPathComponent("records/\(fresh.id.uuidString).json"))
+        let orphan = "audio/\(UUID().uuidString).m4a"
+        try Data([1]).write(to: folder.appendingPathComponent(orphan))
+
+        await store.sweep(now: now)
+
+        #expect(exists(folder, "audio/\(fresh.audioFileName!)"))
+        #expect(!exists(folder, orphan))
+    }
+
     @Test("with Forever the text stays and the audio still goes after seven days")
     func foreverKeepsText() async throws {
         let folder = temporaryFolder()
