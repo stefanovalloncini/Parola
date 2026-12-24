@@ -303,13 +303,13 @@ extension AppModel {
             current = EntryEdits(
                 segments: open.segments, favorites: selectedEntryFavorites,
                 notes: Dictionary(uniqueKeysWithValues: segmentNotesByID.map { (String($0.key), $0.value) }),
-                speakerAssignments: selectedEntrySpeakerAssignments
+                speakerAssignments: selectedEntrySpeakerAssignments, isTranslated: !open.translations.isEmpty
             )
         } else {
             current = try? await library.edits(of: pass.entryID)
         }
         guard current == pass.snapshot else {
-            keepLiveTranscript(of: pass, entry: entry)
+            keepLiveTranscript(of: pass, entry: entry, translated: current?.isTranslated == true)
             return
         }
         let carried = carryLiveSpeakerNames(onto: result, from: pass)
@@ -338,10 +338,12 @@ extension AppModel {
         }
     }
 
-    private func keepLiveTranscript(of pass: LivePass, entry: LibraryEntry) {
+    private func keepLiveTranscript(of pass: LivePass, entry: LibraryEntry, translated: Bool = false) {
         livePassStates[pass.entryID] = nil
         exportNotice = ExportNotice(
-            message: String(localized: "Kept your edits. Transcribe Again runs the full transcription."),
+            message: translated
+                ? String(localized: "Kept the live text with its translation. Transcribe Again runs the full transcription.")
+                : String(localized: "Kept your edits. Transcribe Again runs the full transcription."),
             failures: [], folder: nil, tone: .info
         )
         endLivePassRun()

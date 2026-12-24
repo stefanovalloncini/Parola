@@ -1,26 +1,30 @@
 import Foundation
 
-/// The parts of an entry a person edits after its transcript lands: the words, and the favorites, notes and speaker names that hang off them.
+/// The parts of an entry a person edits after its transcript lands: the words, the favorites, notes and speaker names that hang off them, and whether they are translated.
 public struct EntryEdits: Equatable, Sendable {
     public var segments: [TranscriptSegment]
     public var favorites: Set<Int>
     public var notes: [String: String]
     public var speakerAssignments: [String: UUID]
+    /// Holds a translation, which goes with the words it was made from.
+    public var isTranslated: Bool
 
     public init(
         segments: [TranscriptSegment] = [], favorites: Set<Int> = [], notes: [String: String] = [:],
-        speakerAssignments: [String: UUID] = [:]
+        speakerAssignments: [String: UUID] = [:], isTranslated: Bool = false
     ) {
         self.segments = segments
         self.favorites = favorites
         self.notes = notes
         self.speakerAssignments = speakerAssignments
+        self.isTranslated = isTranslated
     }
 
     public init(_ document: ParolaDocument) {
         self.init(
             segments: document.transcript.segments, favorites: Set(document.manifest.favoriteSegments),
-            notes: document.manifest.segmentNotes, speakerAssignments: document.manifest.speakerAssignments
+            notes: document.manifest.segmentNotes, speakerAssignments: document.manifest.speakerAssignments,
+            isTranslated: !document.transcript.translations.isEmpty
         )
     }
 

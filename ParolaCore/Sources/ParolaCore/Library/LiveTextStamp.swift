@@ -22,6 +22,7 @@ extension EntryEdits {
         var favorites: [Int]
         var notes: [String: String]
         var speakerAssignments: [String: UUID]
+        var isTranslated: Bool
     }
 
     /// The same for the same content at every launch; nil when the content can't be encoded.
@@ -29,7 +30,8 @@ extension EntryEdits {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let content = Content(
-            segments: segments, favorites: favorites.sorted(), notes: notes, speakerAssignments: speakerAssignments
+            segments: segments, favorites: favorites.sorted(), notes: notes, speakerAssignments: speakerAssignments,
+            isTranslated: isTranslated
         )
         guard let data = try? encoder.encode(content) else { return nil }
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
