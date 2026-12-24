@@ -19,6 +19,7 @@ enum DownloadText {
         case .paused: return String(localized: "Paused", bundle: bundle) + " · " + held
         case .offline, .metered, .retrying: return heldUp(state, bundle: bundle) + " · " + held
         case .running:
+            guard fraction > 0 || bytesPerSecond != nil else { return heldUp(.offline, bundle: bundle) + " · " + held }
             guard let bytesPerSecond, let secondsLeft, secondsLeft > 1 else { return held }
             let left = String(localized: "\(ETACalculator.format(secondsLeft)) left", bundle: bundle)
             return "\(held) · \(AppFormat.byteSize(Int64(bytesPerSecond)))/s · \(left)"

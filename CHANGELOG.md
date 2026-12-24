@@ -142,6 +142,7 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - Right-click a wrong word and choose Edit Segment to correct its line.
 - The empty Library says what Microphone and System Audio are for, and Dictations names the key to hold.
 - Dictation says when macOS doesn't let it use the microphone. It used to say that no sound came in.
+- A download that gets no answer says that it is waiting for the connection.
 
 ### Fixed
 
