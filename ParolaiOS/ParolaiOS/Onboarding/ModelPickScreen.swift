@@ -53,7 +53,6 @@ struct ModelPickScreen: View {
             }
         }
         .onAppear {
-            model.settings.preselectFirstRunModel()
             if lightPick == nil { lightPick = model.settings.modelName }
             if OnboardingPreview.isOn(.moreModels), isActive { showingAll = true }
         }

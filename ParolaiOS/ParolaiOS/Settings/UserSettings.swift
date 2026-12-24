@@ -58,7 +58,7 @@ final class UserSettings {
         generatesCardMetadata = defaults.object(forKey: "generateCardMetadata") == nil ? true : defaults.bool(forKey: "generateCardMetadata")
     }
 
-    /// Core's default, as long as it can run a live take: iOS records only through the streaming session. A small phone gets Whisper Small instead.
+    /// Core's default, as long as it can run a live take: iOS records only through the streaming session. Whisper Small instead of the smallest one, which gets far more words wrong.
     static func defaultModelID(
         configuration: ManagedConfiguration = .shared,
         memory: UInt64? = ModelCatalog.deviceMemory,
@@ -69,11 +69,8 @@ final class UserSettings {
         )
         if ModelCatalog.canStream(id: id, for: .take), id != ModelCatalog.fallbackModelID || configuration.defaultModel == id,
            ModelCatalog.isListed(id, installed: isInstalled(id), memory: memory, configuration: configuration) { return id }
-        return isSmallPhone(memory) && configuration.filterAllowed(ModelCatalog.all).contains { $0.id == smallPhoneModelID }
-            ? smallPhoneModelID : ModelCatalog.fallbackModelID
+        return configuration.filterAllowed(ModelCatalog.all).contains { $0.id == firstModelID } ? firstModelID : ModelCatalog.fallbackModelID
     }
-
-    private static func isSmallPhone(_ memory: UInt64?) -> Bool { memory.map { $0 < ModelCatalog.smallPhoneMemoryBytes } ?? false }
 
     /// The model a recording runs on: the picked one, or, when that can't record, a Whisper model already on the phone, else the default.
     func takeModel(
@@ -89,18 +86,8 @@ final class UserSettings {
             ?? Self.defaultModelID(configuration: configuration, isInstalled: isInstalled)
     }
 
-    nonisolated static let smallPhoneModelID = "openai_whisper-small"
-
-    var hasStoredModelPick: Bool { defaults.object(forKey: "selectedModel") != nil }
-
-    /// Preselects Whisper Small on a small phone, only while nothing is stored and no managed default applies.
-    func preselectFirstRunModel(
-        configuration: ManagedConfiguration = .shared,
-        memory: UInt64? = ModelCatalog.deviceMemory
-    ) {
-        guard !hasStoredModelPick, configuration.defaultModel == nil, Self.isSmallPhone(memory) else { return }
-        modelName = Self.smallPhoneModelID
-    }
+    /// What a first start chooses, on every phone.
+    nonisolated static let firstModelID = "openai_whisper-small"
 
     func confirmModelChoice() {
         defaults.set(modelName, forKey: "selectedModel")

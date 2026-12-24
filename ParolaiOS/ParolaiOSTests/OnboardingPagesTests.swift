@@ -36,7 +36,7 @@ struct OnboardingPagesTests {
         let ids = Set(offered(installed: false).flatMap(\.1).map(\.id))
         let fallback = UserSettings.defaultModelID(configuration: unmanaged, isInstalled: { _ in false })
         #expect(ids.contains(fallback))
-        #expect(ids.contains(UserSettings.smallPhoneModelID))
+        #expect(ids.contains(UserSettings.firstModelID))
     }
 
     @Test("every heading and tagline on the model page is translated")
@@ -55,6 +55,7 @@ struct OnboardingPagesTests {
 
     private let tiny = "openai_whisper-tiny"
     private let base = "openai_whisper-base"
+    private let small = "openai_whisper-small"
     private let turbo = "openai_whisper-large-v3_turbo"
 
     private func cards(selected: String, firstRunPick: String, memory: UInt64 = 8 << 30) -> [String] {
@@ -71,21 +72,20 @@ struct OnboardingPagesTests {
     @Test("on a first run, card one is the first-run pick")
     func firstRunCards() {
         let pick = UserSettings.defaultModelID(configuration: unmanaged, isInstalled: { _ in false })
-        #expect(cards(selected: pick, firstRunPick: pick) == [tiny, turbo])
+        #expect(cards(selected: pick, firstRunPick: pick) == [small, turbo])
     }
 
     @Test("a small phone is recommended Whisper Small, never the model that needs more memory than it has")
     func smallPhoneCards() {
-        let small = UserSettings.smallPhoneModelID
         #expect(cards(selected: small, firstRunPick: small, memory: 6 << 30) == [tiny, small])
         #expect(OnboardingModelChoices.recommended(in: ModelCatalog.all, memory: 6 << 30)?.id == small)
     }
 
-    @Test("with the recommended model installed and picked, card one falls back to the smallest Whisper")
+    @Test("with the recommended model installed and picked, card one falls back to Whisper Small")
     func installedRecommendedCards() {
         let pick = UserSettings.defaultModelID(configuration: unmanaged, isInstalled: { $0 == "openai_whisper-large-v3_turbo" })
         #expect(pick == turbo)
-        #expect(cards(selected: pick, firstRunPick: pick) == [tiny, turbo])
+        #expect(cards(selected: pick, firstRunPick: pick) == [small, turbo])
     }
 
     @Test("a model picked from More models takes card one's place")

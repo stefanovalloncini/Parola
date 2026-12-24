@@ -50,7 +50,7 @@ struct AppModelModelsTests {
         }
         let large: Set = ["openai_whisper-large-v3_turbo", "openai_whisper-large-v3", "distil-whisper_distil-large-v3"]
         #expect(listed(5.7).isDisjoint(with: large))
-        #expect(listed(5.7).contains(UserSettings.smallPhoneModelID))
+        #expect(listed(5.7).contains(UserSettings.firstModelID))
         #expect(listed(7.45).intersection(large) == ["openai_whisper-large-v3_turbo", "distil-whisper_distil-large-v3"])
     }
 
