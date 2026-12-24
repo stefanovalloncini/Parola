@@ -1099,7 +1099,7 @@ extension AppModel {
     /// The `.parola.tmp` folders a save left in the library when it was cut off, once ten minutes quiet, contents included.
     nonisolated static func staleStagingFolders(in root: URL, now: Date) -> [URL] {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey]
-        let listed = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: keys)) ?? []
+        let listed = (try? FileManager.default.contentsOfDirectory(at: root.resolvingSymlinksInPath(), includingPropertiesForKeys: keys)) ?? []
         return listed.filter { url in
             guard url.lastPathComponent.hasSuffix(".parola.tmp"),
                   let values = try? url.resourceValues(forKeys: Set(keys)), values.isDirectory == true else { return false }

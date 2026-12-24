@@ -405,10 +405,7 @@ public actor LibraryStore {
 
     private static func bundleBytes(in libraryURL: URL) -> UInt64? {
         let manager = FileManager.default
-        guard let contents = try? manager.contentsOfDirectory(
-            at: libraryURL,
-            includingPropertiesForKeys: nil
-        ) else { return nil }
+        guard let contents = try? contents(of: libraryURL) else { return nil }
         var total: UInt64 = 0
         for bundle in contents where bundle.pathExtension == "parola" {
             guard let files = manager.enumerator(
@@ -676,7 +673,8 @@ public actor LibraryStore {
 
     /// Read before the scan it belongs to, so a write landing during the scan still reads as a change.
     nonisolated static func folderStamp(of url: URL) -> Date? {
-        modificationDate(of: url)
+        // A link has a date of its own, which stays when the folder behind it changes.
+        modificationDate(of: url.resolvingSymlinksInPath())
     }
 
     /// Whether another process added, removed or renamed a bundle since this store last listed the folder.
@@ -695,6 +693,13 @@ public actor LibraryStore {
     private func folderDateMoved() -> Bool {
         guard let folderStamp else { return false }
         return Self.folderStamp(of: libraryURL) != folderStamp
+    }
+
+    /// Listed by path: by URL a folder that is a link fails, and a link is how a library gets onto another disk.
+    private nonisolated static func contents(of libraryURL: URL) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(atPath: libraryURL.path).map {
+            libraryURL.appendingPathComponent($0, isDirectory: isBundleName($0))
+        }
     }
 
     /// nil when the folder is there but would not list.
@@ -765,9 +770,8 @@ public actor LibraryStore {
     /// nil when the directory is there but its listing failed — a caller that writes an authoritative
     /// index off this scan must not read that as an empty library.
     private nonisolated func scanEntries(at libraryURL: URL) -> FolderScan? {
-        let fm = FileManager.default
-        guard let contents = try? fm.contentsOfDirectory(at: libraryURL, includingPropertiesForKeys: nil) else {
-            guard fm.fileExists(atPath: libraryURL.path) else { return FolderScan(entries: [], bundleNames: []) }
+        guard let contents = try? Self.contents(of: libraryURL) else {
+            guard FileManager.default.fileExists(atPath: libraryURL.path) else { return FolderScan(entries: [], bundleNames: []) }
             if !listingFailureLogged.withLock({ let seen = $0; $0 = true; return seen }) {
                 ParolaLog.error(.library, "library folder could not be listed")
             }
@@ -2149,7 +2153,7 @@ public actor LibraryStore {
 
     nonisolated static func verifySync(at libraryURL: URL, stampingDigests: Bool = true) -> VerificationReport {
         let fm = FileManager.default
-        guard let contents = try? fm.contentsOfDirectory(at: libraryURL, includingPropertiesForKeys: nil) else {
+        guard let contents = try? contents(of: libraryURL) else {
             return VerificationReport(healthy: [], problems: [])
         }
         var healthy: [LibraryEntry] = []

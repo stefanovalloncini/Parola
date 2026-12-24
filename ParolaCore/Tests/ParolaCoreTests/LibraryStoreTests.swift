@@ -661,6 +661,29 @@ struct LibraryStoreTests {
         #expect(entries.isEmpty)
     }
 
+    @Test("a library whose folder is a link to another disk is listed, checked, measured and searched, and comes back with the disk")
+    func libraryBehindALink() async throws {
+        let (_, disk) = try makeTempLibrary()
+        let link = disk.deletingLastPathComponent().appendingPathComponent("parola-link-\(UUID().uuidString)")
+        let away = disk.appendingPathExtension("away")
+        defer { for url in [link, disk, away] { try? FileManager.default.removeItem(at: url) } }
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: disk)
+        let entry = try await LibraryStore(libraryURL: link, extraIndexer: nil).add(transcript: makeTranscript(), audioSource: nil)
+
+        let store = LibraryStore(libraryURL: link, extraIndexer: nil)
+        #expect(await store.list().map(\.id) == [entry.id])
+        #expect(await store.verify().healthy.map(\.id) == [entry.id])
+        #expect(try #require(await store.sizeOnDisk()) > 0)
+
+        try FileManager.default.moveItem(at: disk, to: away)
+        let without = LibraryStore(libraryURL: link, extraIndexer: nil)
+        #expect(await without.list().isEmpty)
+        try FileManager.default.moveItem(at: away, to: disk)
+        #expect(await without.folderChangedElsewhere())
+        await without.dropCaches()
+        #expect(await without.list().map(\.id) == [entry.id])
+    }
+
     @Test("purgeDeletedOlderThan removes only sufficiently-old entries")
     func purgeOldDeletedOnly() async throws {
         let (store, _) = try makeTempLibrary()

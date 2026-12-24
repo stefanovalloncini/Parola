@@ -174,6 +174,7 @@ Transcripts and lists:
 - Parola asks before a quit that would end a transcription, a translation, an export or the burning of subtitles. Files and links that waited are there again at the next launch, and a transcript finished just before the quit is no longer lost.
 - An edit, a summary or a chat that couldn't be saved looked saved. Parola now says so.
 - The 30-day clean-up of Recently Deleted no longer takes a transcript you have just recovered, and Delete no longer takes rows hidden by a search.
+- A library folder that is a link to another disk no longer looks empty.
 - When the date jumps ahead, Parola waits three days before it deletes anything by age. A wrong clock could empty Recently Deleted and the dictation history at the next launch.
 - Sheets, new names and unfinished edits stay with their own transcript when you open another one.
 - Transcribe Again waits for a running file instead of stopping it, runs again when a recording interrupts it, and leaves the earlier transcript open when it fails. Notes written meanwhile no longer end up on another line.
