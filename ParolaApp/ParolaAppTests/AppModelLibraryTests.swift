@@ -1067,6 +1067,25 @@ struct AppModelLibraryTests {
         #expect(model.deletedEntries.isEmpty)
     }
 
+    @Test("a meeting saved after midnight lands under the day it began, and its calendar event is looked for from there")
+    func meetingPastMidnight() async throws {
+        let model = makeModel()
+        await model.libraryRefreshTask?.value
+        model.settings.generatesCardMetadata = false
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let words = Transcript(
+            segments: [TranscriptSegment(id: 0, start: 0, end: 1, text: "good night")], language: "en", modelName: "stub", durationSeconds: 3_600
+        )
+        var landing = RunLanding(kind: .backgroundTake, transcript: words, source: .systemAudio, category: .meeting, title: "Late call")
+        landing.startedAt = midnight.addingTimeInterval(-1_800)
+
+        let entry = try await model.land(landing).value
+        await model.awaitLandingSteps()
+
+        #expect(model.libraryEntries.first { $0.id == entry.id }?.createdAt == landing.startedAt)
+        #expect(CalendarEventRules.recorded(entry) == DateInterval(start: midnight.addingTimeInterval(-1_800), duration: 3_600))
+    }
+
     @Test("a launch that finds the clock a year ahead leaves Recently Deleted alone")
     func launchPurgeWaitsForAJumpedClock() async throws {
         let libraryURL = makeTempLibraryURL("purge-jump")

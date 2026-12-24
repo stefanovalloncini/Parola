@@ -100,6 +100,7 @@ final class AppModel {
 
     /// What a take's session holds for its entry: the name it showed, a title the user typed, and the moments they marked.
     struct TakeAnnotations: Equatable {
+        var startedAt: Date?
         var generatedTitle: String?
         var typedTitle: String?
         var markers: [TimeInterval] = []
@@ -6296,6 +6297,7 @@ final class AppModel {
             takeMarkers: annotations.markers,
             takeMarkerLabels: annotations.markerLabels,
             takeNotes: annotations.notes,
+            startedAt: annotations.startedAt,
             sourceAppBundleID: annotations.sourceAppBundleID,
             folderID: annotations.folderID,
             speakerCandidates: annotations.speakerCandidates,
@@ -6642,6 +6644,7 @@ final class AppModel {
     func annotations(of takeID: Int?) -> TakeAnnotations {
         guard let takeID, let session = recording, session.takeID == takeID else { return TakeAnnotations() }
         return TakeAnnotations(
+            startedAt: session.startedAt,
             generatedTitle: session.generatedTitle,
             typedTitle: session.titleSource == .user ? session.title : nil,
             markers: session.markers,

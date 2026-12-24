@@ -52,6 +52,7 @@ struct RunLanding {
     /// The names those markers' flags take, one per marker.
     var takeMarkerLabels: [String?] = []
     var takeNotes: [TakeNote] = []
+    var startedAt: Date?
     var sourceAppBundleID: String?
     var sourceDigest: String?
     /// The library folder the entry is filed in, captured when the item was taken in; one that is gone by landing files nowhere.
@@ -400,6 +401,7 @@ extension AppModel {
                     folderID: folderID,
                     conversationSpeakers: landing.conversationSpeakers,
                     speakerCandidates: landing.speakerCandidates,
+                    startedAt: landing.startedAt,
                     isFullTranscription: landing.isFullTranscription,
                     isLiveText: landing.isLiveText
                 )

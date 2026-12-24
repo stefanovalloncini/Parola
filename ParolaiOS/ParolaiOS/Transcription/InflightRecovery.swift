@@ -64,7 +64,7 @@ enum InflightRecovery {
         "\(takeName(startedAt: startedAt)) \(String(localized: "(recovered)"))"
     }
 
-    private static func creationDate(of file: URL) -> Date? {
+    static func creationDate(of file: URL) -> Date? {
         try? file.resourceValues(forKeys: [.creationDateKey]).creationDate
     }
 

@@ -661,6 +661,34 @@ struct LibraryStoreTests {
         #expect(entries.isEmpty)
     }
 
+    @Test("a recording that ran past midnight is listed under the day it began, below what came after it; every other keeps the moment it was saved")
+    func pastMidnight() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Rome"))
+        func at(_ day: Int, _ hour: Int, _ minute: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute)))
+        }
+        func listed(_ start: Date?, _ saved: Date) -> Date { ParolaDocument.listedDate(startedAt: start, savedAt: saved, calendar: calendar) }
+        #expect(try listed(at(24, 23, 30), at(25, 0, 30)) == at(24, 23, 30))
+        #expect(try listed(at(25, 0, 10), at(25, 9, 0)) == at(25, 9, 0), "a day of twenty-five hours is one day")
+        #expect(try listed(at(24, 9, 0), at(24, 10, 0)) == at(24, 10, 0))
+        #expect(try listed(at(26, 9, 0), at(24, 10, 0)) == at(24, 10, 0), "the clock was set back")
+        #expect(try listed(nil, at(24, 10, 0)) == at(24, 10, 0))
+
+        let (store, tmp) = try makeTempLibrary()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let began = midnight.addingTimeInterval(-1_800)
+        let memo = try await store.add(transcript: makeTranscript(), audioSource: nil)
+        let meeting = try await store.add(transcript: makeTranscript(), audioSource: nil, category: .meeting, startedAt: began)
+        #expect(meeting.createdAt == began)
+        #expect(meeting.addedAt >= midnight, "Delete audio after counts from the day it was added")
+
+        let again = LibraryStore(libraryURL: tmp, extraIndexer: nil)
+        #expect(await again.list().map(\.id) == [memo.id, meeting.id])
+        #expect(await again.list().map(\.manifest.startedAt) == [nil, began])
+    }
+
     @Test("a library whose folder is a link to another disk is listed, checked, measured and searched, and comes back with the disk")
     func libraryBehindALink() async throws {
         let (_, disk) = try makeTempLibrary()

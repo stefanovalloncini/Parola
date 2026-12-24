@@ -6,10 +6,10 @@ enum CalendarEventRules {
     nonisolated static let reach: TimeInterval = 12 * 3600
     nonisolated static let shown = 6
 
-    /// When the entry was recorded: an entry is made as its recording ends.
+    /// When the entry was recorded: from the moment it began, or, for one from before that was kept, up to when its entry was made.
     nonisolated static func recorded(_ entry: LibraryEntry) -> DateInterval {
         let length = max(0, entry.durationSeconds ?? 0)
-        return DateInterval(start: entry.createdAt.addingTimeInterval(-length), duration: length)
+        return DateInterval(start: entry.manifest.startedAt ?? entry.createdAt.addingTimeInterval(-length), duration: length)
     }
 
     /// The events a recording may be of, the nearest first: those it overlaps, then by how far off they are.

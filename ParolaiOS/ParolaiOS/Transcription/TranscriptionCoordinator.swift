@@ -1249,7 +1249,8 @@ final class TranscriptionCoordinator {
         let entry = try await library.add(
             transcript: transcript, audioSource: audio,
             title: audio.map { InflightRecovery.takeName(for: $0) } ?? InflightRecovery.takeName(startedAt: Date()),
-            source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written, isLiveText: isLiveText
+            source: .microphone, takeMarkers: extras.markers.isEmpty ? nil : extras.markers, takeNotes: written,
+            startedAt: audio.flatMap(InflightRecovery.creationDate), isLiveText: isLiveText
         )
         if await extras.notes.landed(in: entry.id) { await removeFiles(audio: audio, extras: extras) }
         return entry

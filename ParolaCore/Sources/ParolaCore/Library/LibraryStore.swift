@@ -911,6 +911,7 @@ public actor LibraryStore {
         conversationSpeakers: [String]? = nil,
         speakerCandidates: [SpeakerCandidate]? = nil,
         imported: ImportedEntry? = nil,
+        startedAt: Date? = nil,
         isFullTranscription: Bool = false,
         isLiveText: Bool = false
     ) async throws -> LibraryEntry {
@@ -946,6 +947,7 @@ public actor LibraryStore {
                     conversationSpeakers: conversationSpeakers,
                     speakerCandidates: speakerCandidates,
                     imported: imported,
+                    startedAt: startedAt,
                     isFullTranscription: isFullTranscription,
                     isLiveText: isLiveText
                 )

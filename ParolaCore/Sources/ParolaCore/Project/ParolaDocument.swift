@@ -86,6 +86,8 @@ public struct ParolaDocument: Sendable {
         public var fullTranscriptionWords: Int?
         /// Set while the words are only the take's live text. Absent on everything else, and on bundles written before it was kept.
         public var liveText: LiveTextStamp?
+        /// When a recording began. Absent on everything else, and on bundles written before it was kept.
+        public var startedAt: Date?
 
         public init(
             version: Int = Manifest.currentVersion,
@@ -130,7 +132,8 @@ public struct ParolaDocument: Sendable {
             importKey: String? = nil,
             takeNotes: [TakeNote]? = nil,
             fullTranscriptionWords: Int? = nil,
-            liveText: LiveTextStamp? = nil
+            liveText: LiveTextStamp? = nil,
+            startedAt: Date? = nil
         ) {
             self.version = version
             self.createdAt = createdAt
@@ -175,6 +178,7 @@ public struct ParolaDocument: Sendable {
             self.takeNotes = takeNotes
             self.fullTranscriptionWords = fullTranscriptionWords
             self.liveText = liveText
+            self.startedAt = startedAt
         }
 
         /// The most a length or a word count may say, well past any recording, so the library's totals stay in range.
@@ -239,6 +243,7 @@ public struct ParolaDocument: Sendable {
             case takeNotes
             case fullTranscriptionWords
             case liveText
+            case startedAt
         }
 
         public init(from decoder: any Decoder) throws {
@@ -288,6 +293,7 @@ public struct ParolaDocument: Sendable {
             takeNotes = try? c.decodeIfPresent([TakeNote].self, forKey: .takeNotes)
             fullTranscriptionWords = try? c.decodeIfPresent(Int.self, forKey: .fullTranscriptionWords)
             liveText = try? c.decodeIfPresent(LiveTextStamp.self, forKey: .liveText)
+            startedAt = try? c.decodeIfPresent(Date.self, forKey: .startedAt)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -353,6 +359,7 @@ public struct ParolaDocument: Sendable {
             }
             try c.encodeIfPresent(fullTranscriptionWords, forKey: .fullTranscriptionWords)
             try c.encodeIfPresent(liveText, forKey: .liveText)
+            try c.encodeIfPresent(startedAt, forKey: .startedAt)
         }
     }
 
@@ -369,6 +376,13 @@ public struct ParolaDocument: Sendable {
     /// Writes a `.parola` bundle atomically. The `.parola` extension is appended if missing.
     /// `audioURL: nil` produces a transcript-only bundle.
     @discardableResult
+    /// An entry's date is when it was saved. A recording saved on a later day than it began, as one that ran past midnight, gets the
+    /// moment it began, so it is listed, searched and counted under that day.
+    static func listedDate(startedAt: Date?, savedAt: Date, calendar: Calendar = .current) -> Date {
+        guard let startedAt, startedAt < savedAt, !calendar.isDate(startedAt, inSameDayAs: savedAt) else { return savedAt }
+        return startedAt
+    }
+
     public static func write(
         transcript: Transcript,
         audioURL source: URL?,
@@ -389,6 +403,7 @@ public struct ParolaDocument: Sendable {
         audioDeletedAt: Date? = nil,
         speakerCandidates: [SpeakerCandidate]? = nil,
         imported: ImportedEntry? = nil,
+        startedAt: Date? = nil,
         isFullTranscription: Bool = false,
         isLiveText: Bool = false
     ) throws -> URL {
@@ -425,7 +440,7 @@ public struct ParolaDocument: Sendable {
             let notes = takeNotes.tidied()
 
             let manifest = Manifest(
-                createdAt: imported?.createdAt ?? Date(),
+                createdAt: imported?.createdAt ?? listedDate(startedAt: startedAt, savedAt: Date()),
                 originalAudioName: originalAudioName,
                 title: title,
                 titleSource: title == nil ? nil : titleSource,
@@ -453,7 +468,8 @@ public struct ParolaDocument: Sendable {
                 importKey: imported?.key,
                 takeNotes: notes.isEmpty ? nil : notes,
                 fullTranscriptionWords: isFullTranscription ? transcript.wordCount : nil,
-                liveText: isLiveText ? LiveTextStamp() : nil
+                liveText: isLiveText ? LiveTextStamp() : nil,
+                startedAt: startedAt
             )
             try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
             // Word timings make transcript.json the biggest file in the bundle; indenting it costs more than it's worth.
