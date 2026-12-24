@@ -83,6 +83,7 @@ struct AppFormatTests {
         #expect(AppFormat.elapsed(-3) == "0:00")
         #expect(AppFormat.elapsed(.infinity) == "0:00")
         #expect(AppFormat.elapsed(.nan) == "0:00")
+        #expect(AppFormat.elapsed(1e300) == AppFormat.elapsed(Double(Int32.max)))
     }
 
     @Test("sizes carry a unit and a separator, not raw bytes")

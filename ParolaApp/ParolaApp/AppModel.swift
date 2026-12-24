@@ -7249,7 +7249,7 @@ final class AppModel {
 
     func openProjectDocument(at url: URL) async {
         do {
-            let doc = try await OffMain.io { try ParolaDocument.read(at: url) }
+            let doc = try await OffMain.io { try ParolaDocument.readReceived(at: url) }
             leaveFinishedStage()
             // Like every other transcript-install path: drop the library selection first, or
             // the debounced save pairs the stale entry id with this document's transcript.

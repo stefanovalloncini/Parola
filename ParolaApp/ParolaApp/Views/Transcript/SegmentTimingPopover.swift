@@ -120,8 +120,9 @@ struct SegmentTimingPopover: View {
     }
 
     private static func format(_ seconds: Double) -> String {
-        let hours = Int(seconds) / 3600
-        let minutes = (Int(seconds) % 3600) / 60
+        let whole = Int(min(seconds, Double(Int32.max)))
+        let hours = whole / 3600
+        let minutes = whole % 3600 / 60
         let secs = seconds.truncatingRemainder(dividingBy: 60)
         if hours > 0 {
             return String(format: "%02d:%02d:%06.3f", hours, minutes, secs)

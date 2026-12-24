@@ -1013,6 +1013,8 @@ public actor LibraryStore {
             // Off the actor: bundle copies can be multi-GB and would stall every other library call.
             try await offActorThrowingIO {
                 try FileManager.default.copyItem(at: url, to: staging)
+                try ParolaDocument.removeLinks(in: staging)
+                _ = try ParolaDocument.readTranscriptText(at: staging)
                 try ParolaDocument.updateManifest(at: staging) { manifest in
                     manifest.folderID = folderID
                     manifest.speakerNameSuggestions = nil

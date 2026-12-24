@@ -177,6 +177,19 @@ public struct ParolaDocument: Sendable {
             self.liveText = liveText
         }
 
+        /// The most a length or a word count may say, well past any recording, so the library's totals stay in range.
+        private static let mostSeconds: Double = 100_000 * 3600
+        private static let mostWords = 1_000_000_000
+
+        private static func possibleSeconds(_ seconds: Double) -> Double? {
+            (0...mostSeconds).contains(seconds) ? seconds : nil
+        }
+
+        /// Nil for a name that leads out of the document. By byte, as the file system splits a path.
+        private static func fileOfItsOwn(_ name: String) -> String? {
+            name.utf8.contains(UInt8(ascii: "/")) || name == ".." || name == "." ? nil : name
+        }
+
         /// A bundle written before the field kept one trace of a link: the sentinel a caption fetcher stamps.
         static func derivedSource(modelName: String) -> EntrySource {
             modelName.hasPrefix("youtube-") ? .web : .file
@@ -241,15 +254,15 @@ public struct ParolaDocument: Sendable {
             deletedAt = try c.decodeIfPresent(Date.self, forKey: .deletedAt)
             updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt)
             lastOpenedAt = try c.decodeIfPresent(Date.self, forKey: .lastOpenedAt)
-            audioFilename = try c.decodeIfPresent(String.self, forKey: .audioFilename)
+            audioFilename = try c.decodeIfPresent(String.self, forKey: .audioFilename).flatMap(Self.fileOfItsOwn)
             labels = try c.decodeIfPresent([String].self, forKey: .labels) ?? []
             segmentNotes = try c.decodeIfPresent([String: String].self, forKey: .segmentNotes) ?? [:]
             favoriteSegments = Array(Set(try c.decodeIfPresent([Int].self, forKey: .favoriteSegments) ?? [])).sorted()
             pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
-            durationSeconds = try c.decodeIfPresent(Double.self, forKey: .durationSeconds)
+            durationSeconds = try c.decodeIfPresent(Double.self, forKey: .durationSeconds).flatMap(Self.possibleSeconds)
             sourceDigest = try c.decodeIfPresent(String.self, forKey: .sourceDigest)
-            transcriptionSeconds = try c.decodeIfPresent(Double.self, forKey: .transcriptionSeconds)
-            wordCount = try c.decodeIfPresent(Int.self, forKey: .wordCount)
+            transcriptionSeconds = try c.decodeIfPresent(Double.self, forKey: .transcriptionSeconds).flatMap(Self.possibleSeconds)
+            wordCount = try c.decodeIfPresent(Int.self, forKey: .wordCount).flatMap { (0...Self.mostWords).contains($0) ? $0 : nil }
             source = try c.decodeIfPresent(EntrySource.self, forKey: .source)
                 ?? Manifest.derivedSource(modelName: modelName)
             aiTitle = try c.decodeIfPresent(String.self, forKey: .aiTitle)
@@ -510,6 +523,25 @@ public struct ParolaDocument: Sendable {
         let audioURL = audioURL(in: url, manifest: manifest)
 
         return ParolaDocument(transcript: transcript, audioURL: audioURL, manifest: manifest)
+    }
+
+    /// Reads a document handed over from outside the library: audio that is only a link to another file is left out.
+    public static func readReceived(at url: URL) throws -> ParolaDocument {
+        var document = try read(at: url)
+        if let audio = document.audioURL, isLink(audio) { document.audioURL = nil }
+        return document
+    }
+
+    /// Removes the links among a copied document's files; what they lead to stays.
+    static func removeLinks(in bundleURL: URL) throws {
+        for file in try FileManager.default.contentsOfDirectory(at: bundleURL, includingPropertiesForKeys: nil) where isLink(file) {
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+
+    private static func isLink(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
     }
 
     /// The transcript's spoken text, joined the way `Transcript.text` joins it, without decoding word

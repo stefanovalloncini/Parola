@@ -60,7 +60,7 @@ enum AppFormat {
 
     /// A running clock: m:ss under an hour, h:mm:ss from the hour on, counting whole seconds.
     static func elapsed(_ seconds: TimeInterval) -> String {
-        let total = seconds.isFinite ? Int(max(0, seconds)) : 0
+        let total = seconds.isFinite ? Int(min(max(0, seconds), Double(Int32.max))) : 0
         let hours = total / 3600
         let minutes = total % 3600 / 60
         let rest = total % 60
