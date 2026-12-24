@@ -114,9 +114,13 @@ extension AppModel {
         return transcript?.segments.first { $0.id == id }
     }
 
-    /// Only a card can hold the edit field, so from Paragraphs or another pane the segments come forward first.
     func editFocusedSegment() {
         guard let segment = focusedSegment else { return }
+        beginEditing(segment)
+    }
+
+    /// Only a card can hold the edit field, so from Paragraphs or another pane the segments come forward first.
+    func beginEditing(_ segment: TranscriptSegment) {
         if settings.transcriptDisplayMode != .segments || transcriptPaneMode != .transcript {
             showTranscriptLayout(.segments)
         }

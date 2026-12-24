@@ -1177,7 +1177,8 @@ struct TranscriptEditorPane: View {
                     turnText: turnText,
                     isOneVoice: host.speakers.count < 2,
                     host: host,
-                    model: model
+                    model: model,
+                    offersEdit: false
                 ).groups
                 if host.isEditable, !ids.isEmpty { groups.append([Self.assignItem(ids: ids, model: model)]) }
                 return groups

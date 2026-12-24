@@ -61,8 +61,8 @@ struct TranscriptTextMenuTests {
         model.installPlayer(for: URL(fileURLWithPath: "/tmp/TranscriptTextMenuTests.m4a"))
         let groups = menu(model, host: .main(model), segment: 1, context(link: 1), board: pasteboard()).groups
         #expect(titles(groups) == [
-            "Play from Here", "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Copy Turn", "Copy Link", "Add Note…", "Favorite",
-            "Ignore This Phrase…",
+            "Play from Here", "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Copy Turn", "Copy Link", "Edit Segment",
+            "Add Note…", "Favorite", "Ignore This Phrase…",
         ])
         #expect(!titles(groups).contains { $0.contains("Look Up") || $0.contains("Services") || $0.contains("Share") })
     }
@@ -74,7 +74,7 @@ struct TranscriptTextMenuTests {
         let groups = menu(model, host: .main(model), segment: 0, context(selection: "one beta", link: 0), board: board).groups
         #expect(titles(groups) == [
             "Read Aloud from Here", "Add Flag Here", "Start Chapter Here", "Copy", "Copy with Speaker Name", "Copy Link", "Look Up “one beta”",
-            "Add Note…", "Favorite",
+            "Edit Segment", "Add Note…", "Favorite",
             "Ignore This Phrase…",
         ])
         groups.joined().first { $0.id == "copy" }?.perform()

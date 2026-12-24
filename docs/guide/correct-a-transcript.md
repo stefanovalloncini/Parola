@@ -23,9 +23,10 @@ Parola can learn a voice when you name it, and name it for you next time. That's
 
 You read in paragraphs and correct in segments.
 
-1. Choose **View ▸ Segments** (⌃⌘2).
-2. Point at a line and click the pencil.
-3. Type, then press Return. Escape leaves the line as it was.
+1. Right-click the wrong word and choose **Edit Segment**. The page changes to segments, with that line open.
+2. Type, then press Return. Escape leaves the line as it was.
+
+For more than one line, stay in segments (**View ▸ Segments**, ⌃⌘2): point at a line and click the pencil.
 
 ![Segments, with the pointer on a line and its buttons to play, star and correct it](../../site/src/assets/shots/segments-light.png)
 

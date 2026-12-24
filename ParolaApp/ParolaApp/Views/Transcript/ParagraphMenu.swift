@@ -41,6 +41,8 @@ struct ParagraphMenu {
     let host: TranscriptHost
     let model: AppModel
     var pasteboard: NSPasteboard = .general
+    /// Off where the text is typed into as it stands.
+    var offersEdit = true
 
     var groups: [[MenuActionItem]] {
         [placeItems, copyItems, annotateItems]
@@ -119,14 +121,20 @@ struct ParagraphMenu {
         return items
     }
 
-    /// Notes and favorites live on the library entry and change the document, so only the main window offers them.
+    /// Edits, notes and favorites change the document, so only the main window offers them.
     var annotateItems: [MenuActionItem] {
         guard host.isEditable, let segment else { return [] }
         let model = model
         let hasEntry = hasEntry
         let hasNote = host.note(for: segment.id)?.isEmpty == false
         let isFavorite = host.favorites.contains(segment.id)
-        var items = [
+        var items: [MenuActionItem] = []
+        if offersEdit {
+            items.append(MenuActionItem(
+                id: "edit", title: Text("Edit Segment"), symbol: "pencil", leaf: "Chunk.MenuItem.Edit"
+            ) { model.beginEditing(segment) })
+        }
+        items += [
             MenuActionItem(
                 id: "note", title: hasNote ? Text("Edit Note…") : Text("Add Note…"), symbol: "note.text",
                 isEnabled: { hasEntry }, leaf: "Chunk.MenuItem.Note"
