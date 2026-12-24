@@ -20,11 +20,14 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
     /// When set, a stop blocks on it.
     let stopHangsOn: DispatchSemaphore?
     let changeObject: AnyObject = NSObject()
+    /// The host time a buffer of this length that arrives now was captured from.
+    private let stamp: @Sendable (Duration) -> UInt64
 
     init(
         format: AVAudioFormat, failsToStart: Bool = false, hangsOn: DispatchSemaphore? = nil, diesOnStart: Bool = false,
-        stopHangsOn: DispatchSemaphore? = nil
+        stopHangsOn: DispatchSemaphore? = nil, stamp: @escaping @Sendable (Duration) -> UInt64 = { _ in mach_absolute_time() }
     ) {
+        self.stamp = stamp
         self.hardwareFormat = format
         self.failsToStart = failsToStart
         self.hangsOn = hangsOn
@@ -85,12 +88,13 @@ final class FakeMicEngine: MicInputEngine, @unchecked Sendable {
 
     /// Feeds one buffer through the tap, as the hardware would; false once no tap is installed.
     @discardableResult
-    func deliver(_ buffer: AVAudioPCMBuffer, hostTime: UInt64 = mach_absolute_time(), untimed: Bool = false) -> Bool {
+    func deliver(_ buffer: AVAudioPCMBuffer, hostTime: UInt64? = nil, untimed: Bool = false) -> Bool {
         guard let block = lock.withLock({ block }) else { return false }
         // A tap asked for anything but the hardware's own rate and channel count gets nothing, as a real input node gives it.
         guard let tapped = tapFormat, tapped.sampleRate == hardwareFormat.sampleRate,
               tapped.channelCount == hardwareFormat.channelCount else { return false }
-        block(buffer, untimed ? AVAudioTime(sampleTime: 0, atRate: hardwareFormat.sampleRate) : AVAudioTime(hostTime: hostTime))
+        let captured = hostTime ?? stamp(.seconds(Double(buffer.frameLength) / buffer.format.sampleRate))
+        block(buffer, untimed ? AVAudioTime(sampleTime: 0, atRate: hardwareFormat.sampleRate) : AVAudioTime(hostTime: captured))
         return true
     }
 
@@ -151,8 +155,27 @@ final class FakeMicHardware: @unchecked Sendable {
     /// Buffers from now on arrive `duration` later than the real clock says, as after a gap nothing was heard in.
     func skipAhead(_ duration: Duration) { lock.withLock { arrivalOffset += duration } }
 
-    /// Arrival times stand still from now on and move only by `advance`, so a test lays out the take's timeline itself.
-    func useManualTime() { lock.withLock { manualNow = .now } }
+    /// Arrival times stand still from now on and move only by `advance`, so a test lays out the take's timeline itself. The
+    /// host times buffers carry move with them, less the Mac's sleep.
+    func useManualTime() {
+        lock.withLock {
+            let now = ContinuousClock.now
+            manualNow = now
+            manualStart = (now, mach_absolute_time())
+        }
+    }
+
+    private var manualStart: (at: ContinuousClock.Instant, host: UInt64)?
+
+    /// The host time `length` before now.
+    func hostTime(before length: Duration) -> UInt64 {
+        lock.withLock {
+            guard let manualStart, let manualNow else { return mach_absolute_time() }
+            let awake = manualStart.at.duration(to: manualNow) - slept - length
+            let ticks = AVAudioTime.hostTime(forSeconds: abs(awake / .seconds(1)))
+            return awake < .zero ? manualStart.host - ticks : manualStart.host + ticks
+        }
+    }
 
     func advance(_ duration: Duration) { lock.withLock { manualNow = (manualNow ?? .now) + duration } }
 
@@ -196,7 +219,9 @@ final class FakeMicHardware: @unchecked Sendable {
             return open()
         }
         return lock.withLock {
-            let engine = FakeMicEngine(format: device.format, failsToStart: device.fails, stopHangsOn: stopHang)
+            let engine = FakeMicEngine(
+                format: device.format, failsToStart: device.fails, stopHangsOn: stopHang, stamp: { [self] in hostTime(before: $0) }
+            )
             opened.append(engine)
             return engine
         }
@@ -213,7 +238,8 @@ final class FakeMicHardware: @unchecked Sendable {
             let dies = dyingStarts > 0
             if dies { dyingStarts -= 1 }
             let engine = FakeMicEngine(
-                format: format, failsToStart: fails, hangsOn: hangs ? hang : nil, diesOnStart: dies, stopHangsOn: stopHang
+                format: format, failsToStart: fails, hangsOn: hangs ? hang : nil, diesOnStart: dies, stopHangsOn: stopHang,
+                stamp: { [self] in hostTime(before: $0) }
             )
             opened.append(engine)
             return engine
@@ -351,7 +377,10 @@ struct MicCaptureTests {
         #expect(muted.peak == 0, "nothing said while muted reaches the live text")
         #expect(heard.peak > 0.2)
 
-        for _ in 0..<5 { for engine in engines { engine.deliver(engine.tone()) } }
+        for _ in 0..<5 {
+            let captured = mach_absolute_time()
+            for engine in engines { engine.deliver(engine.tone(), hostTime: captured) }
+        }
         await muted.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the samples after the mute")
         await heard.samples.wait(until: { $0.count >= mutedCount + 6_400 }, "the open samples after")
         await control.cancel()
