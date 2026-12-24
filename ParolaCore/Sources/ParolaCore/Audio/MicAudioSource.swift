@@ -829,15 +829,8 @@ public actor MicAudioSource: LiveAudioSource {
                 captureMute.silence(samples, endingAt: box.arrivedAt)
             }
         }
-        if early > 0 { Self.dropFirst(early, of: outBuffer) }
+        if early > 0 { outBuffer.dropFirst(early) }
         current.writer.write(outBuffer)
-    }
-
-    private static func dropFirst(_ frames: AVAudioFrameCount, of buffer: AVAudioPCMBuffer) {
-        guard let channel = buffer.floatChannelData?[0] else { return }
-        let dropped = min(frames, buffer.frameLength), kept = buffer.frameLength - dropped
-        memmove(channel, channel + Int(dropped), Int(kept) * MemoryLayout<Float>.size)
-        buffer.frameLength = kept
     }
 
     /// A converter holds back the end of what it was given until more comes; an engine that gave way sends no more, so that end

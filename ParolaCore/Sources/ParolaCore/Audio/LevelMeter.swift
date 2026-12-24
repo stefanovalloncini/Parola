@@ -91,8 +91,9 @@ public final class LevelMeter: Sendable {
         reading.withLock(\.endedAt)
     }
 
-    public func reset() {
-        reading.withLock { $0 = Reading(endedAt: $0.lastReadingAt ?? $0.endedAt) }
+    /// `keepingEnd` is false for a track that ran on past its last reading, as an app that went quiet before Stop leaves it.
+    public func reset(keepingEnd: Bool = true) {
+        reading.withLock { $0 = Reading(endedAt: keepingEnd ? $0.lastReadingAt ?? $0.endedAt : nil) }
     }
 
     /// Returns `seconds` after the first reading, which a live take can get long before its model is ready, or once

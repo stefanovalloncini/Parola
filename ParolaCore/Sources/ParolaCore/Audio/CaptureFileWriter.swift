@@ -101,7 +101,7 @@ final class CaptureFileWriter: @unchecked Sendable {
         if first { closeFile() }
     }
 
-    func write(_ buffer: AVAudioPCMBuffer) {
+    func write(_ buffer: AVAudioPCMBuffer, telling: Bool = true) {
         guard failure == nil, !isPaused else { return }
         // Held across the chunk so a close waits for it; a close holds it only to set the flag, never across its own I/O.
         let written: Result<Void, any Error>? = closed.withLockUnchecked { closed in
@@ -111,7 +111,7 @@ final class CaptureFileWriter: @unchecked Sendable {
         guard let written else { return }
         do {
             try written.get()
-            tee.forward(buffer)
+            if telling { tee.forward(buffer) }
         } catch {
             ParolaLog.error(
                 .audioRecording,
@@ -127,14 +127,15 @@ final class CaptureFileWriter: @unchecked Sendable {
         writeSilence(frames: AVAudioFrameCount(max(0, duration.wallSeconds * format.sampleRate)), format: format)
     }
 
-    func writeSilence(frames: AVAudioFrameCount, format: AVAudioFormat) {
+    /// `telling` false keeps the silence from whoever listens along, for time that is already over.
+    func writeSilence(frames: AVAudioFrameCount, format: AVAudioFormat, telling: Bool = true) {
         var remaining = frames
         guard remaining > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: min(remaining, 16_384)) else { return }
         let channels = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
         for channel in channels { if let data = channel.mData { memset(data, 0, Int(channel.mDataByteSize)) } }
         while remaining > 0 {
             buffer.frameLength = min(remaining, buffer.frameCapacity)
-            write(buffer)
+            write(buffer, telling: telling)
             remaining -= buffer.frameLength
         }
     }
