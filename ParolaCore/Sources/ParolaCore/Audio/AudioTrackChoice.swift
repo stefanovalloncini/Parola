@@ -15,6 +15,11 @@ enum AudioTrackChoice: Sendable, Equatable {
         var mediaType: AVMediaType
         var isEnabled = true
         var isEmpty = false
+        /// Seconds of the file's timeline before the track's first sound.
+        var start = 0.0
+
+        /// The engines' decoder drops an empty stretch at the start, so every line would come that much too early.
+        var startsLate: Bool { start >= 0.2 }
     }
 
     /// What the track list settles before any probe.
@@ -33,13 +38,15 @@ enum AudioTrackChoice: Sendable, Equatable {
         let audio = tracks.filter { $0.mediaType == .audio }
         guard let first = audio.first else { return .settled(tracks.isEmpty ? .asIs : .noAudioTrack) }
         let playable = audio.filter { !$0.isEmpty }
-        guard audio.count > 1, !playable.isEmpty else { return .settled(.asIs) }
+        guard audio.count > 1, !playable.isEmpty else {
+            return .settled(first.startsLate ? .tracks([first.id], heardByPlayer: true) : .asIs)
+        }
         let pick = playerPick(playable, alternateGroups: alternateGroups)
         let pickedGroups = alternateGroups.filter { $0.contains(where: pick.contains) }
         let fallbacks = playable.filter { track in
             !pick.contains(track.id) && (track.isEnabled || pickedGroups.contains { $0.contains(track.id) })
         }.map(\.id)
-        if fallbacks.isEmpty, pick == [first.id] { return .settled(.asIs) }
+        if fallbacks.isEmpty, pick == [first.id], !first.startsLate { return .settled(.asIs) }
         return .pick(pick, fallbacks: fallbacks, first: first.id)
     }
 
@@ -61,7 +68,7 @@ enum AudioTrackChoice: Sendable, Equatable {
         let audio = tracks.filter { $0.mediaType == .audio }
         guard let first = audio.first, audio.contains(where: { $0.id == id && !$0.isEmpty }) else { return nil }
         let heard = playerPick(audio.filter { !$0.isEmpty }, alternateGroups: alternateGroups) == [id]
-        return heard && first.id == id ? .asIs : .tracks([id], heardByPlayer: heard)
+        return heard && first.id == id && !first.startsLate ? .asIs : .tracks([id], heardByPlayer: heard)
     }
 
     /// nil when the file has no track `chosen` names, or its tracks could not be read in time.
@@ -99,7 +106,8 @@ enum AudioTrackChoice: Sendable, Equatable {
                 return .tracks([fallback], heardByPlayer: false)
             }
         }
-        return pick == [first] ? .asIs : .tracks(pick, heardByPlayer: true)
+        let startsLate = layout.tracks.contains { $0.id == first && $0.startsLate }
+        return pick == [first] && !startsLate ? .asIs : .tracks(pick, heardByPlayer: true)
     }
 
     private struct Layout: Sendable {
@@ -112,10 +120,11 @@ enum AudioTrackChoice: Sendable, Equatable {
         do {
             let all = try await asset.load(.tracks)
             var layout = Layout(tracks: all.map { Track(id: $0.trackID, mediaType: $0.mediaType) })
-            guard layout.tracks.filter({ $0.mediaType == .audio }).count > 1 else { return layout }
+            guard layout.tracks.contains(where: { $0.mediaType == .audio }) else { return layout }
             for (index, track) in all.enumerated() where track.mediaType == .audio {
-                let (enabled, range) = try await track.load(.isEnabled, .timeRange)
+                let (enabled, range, segments) = try await track.load(.isEnabled, .timeRange, .segments)
                 layout.tracks[index].isEnabled = enabled
+                if let opening = segments.first, opening.isEmpty { layout.tracks[index].start = opening.timeMapping.target.duration.seconds }
                 layout.tracks[index].isEmpty = range.duration.seconds.isNaN || range.duration.seconds <= 0
             }
             layout.alternateGroups = try await asset.load(.trackGroups).map { $0.trackIDs.map(\.int32Value) }

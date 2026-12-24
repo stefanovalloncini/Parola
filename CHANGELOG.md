@@ -176,6 +176,7 @@ Recordings:
 
 Transcripts and lists:
 
+- When a video's sound starts late, its lines and subtitles are in time with the picture.
 - Parola asks before a quit that would end a transcription, a translation, an export or the burning of subtitles. Files and links that waited are there again at the next launch, and a transcript finished just before the quit is no longer lost.
 - An edit, a summary or a chat that couldn't be saved looked saved. Parola now says so.
 - The 30-day clean-up of Recently Deleted no longer takes a transcript you have just recovered, and Delete no longer takes rows hidden by a search.
