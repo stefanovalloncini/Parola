@@ -30,6 +30,8 @@ struct CaptionCapture: Sendable {
     var whenInputChanges: (@Sendable (_ handler: @escaping @Sendable (MicInputChange) -> Void) -> Void)?
     /// Pauses the capture with its take, so it never restarts an input in a pause, as across a sleep; works before `start`.
     var setPaused: (@Sendable (Bool) async -> Void)?
+    /// It listens to a take that keeps its own audio, so what no decode wrote is transcribed after Stop.
+    var isFedByTake = false
     /// Moves a running microphone capture onto another input; nil for a capture that can't.
     var switchInput: (@Sendable (_ deviceUID: String?) async -> MicSwitchOutcome)?
 
@@ -102,7 +104,8 @@ struct CaptionCapture: Sendable {
             deniedText: "",
             start: { onBuffer in feed.attach(onBuffer) },
             stop: { feed.detach() },
-            interruptStart: nil
+            interruptStart: nil,
+            isFedByTake: true
         )
     }
 

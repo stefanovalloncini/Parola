@@ -1372,10 +1372,11 @@ struct StreamingRealtimeLoopTests {
         let backlog = LiveBacklog()
         let decoded = Awaitable<[Int]>([])
 
-        init(useVAD: Bool, decode: @escaping @Sendable (_ call: Int) throws -> [TranscriptionSegment]) {
+        init(useVAD: Bool, failuresAllowed: Int? = nil, decode: @escaping @Sendable (_ call: Int) throws -> [TranscriptionSegment]) {
             var config = StreamingRealtimeLoop.Configuration()
             config.useVAD = useVAD
             config.outlivesFailedDecodes = true
+            config.failedDecodesAllowed = failuresAllowed
             loop = StreamingRealtimeLoop(
                 configuration: config,
                 dependencies: .init(
@@ -1425,6 +1426,28 @@ struct StreamingRealtimeLoopTests {
         #expect(!rig.backlog.droppedAudio)
     }
 
+    @Test("live text that a take feeds goes on past two failed decodes, and ends once every decode fails")
+    func onlyLastingFailureEndsFedText() async throws {
+        let rig = TakeRig(useVAD: false, failuresAllowed: 5) { call in
+            if call != 3 { throw ScriptError() }
+            return [segment(1, 2, "kept")]
+        }
+        let runTask = LoopRun(rig.loop)
+        let installedWait = await eventually { [capture = rig.capture] in capture.installed }
+        #expect(installedWait)
+        for call in 1...8 {
+            #expect(!rig.capture.stopped, "it goes on before failure \(call)")
+            rig.capture.push(seconds: 2, value: 0.5)
+            await rig.decoded.wait(until: { $0.count == call }, "decode \(call)")
+        }
+
+        guard case .failed = await runTask.outcome() else {
+            Issue.record("five failures in a row have to end it")
+            return
+        }
+        #expect(rig.capture.stopped)
+    }
+
     @Test("a take whose last decode fails too says it dropped audio")
     func failedTailIsDropped() async throws {
         let rig = TakeRig(useVAD: false) { _ in throw ScriptError() }
@@ -1450,6 +1473,17 @@ struct StreamingRealtimeLoopTests {
             engine: .whisperKit, wantsConfirmedAudio: false, waitsForModelOnStop: false, purpose: purpose, keepsAudio: keepsAudio
         )
         #expect(configuration.outlivesFailedDecodes == outlives)
+        #expect(configuration.failedDecodesAllowed == nil)
+    }
+
+    @Test("the live text of a meeting, fed by a take that keeps its own audio, goes on past a failed decode but not past thirty")
+    func fedLiveTextOutlivesAHiccup() {
+        #expect(CaptionCapture.fed(by: LiveTakeFeed()).isFedByTake)
+        let configuration = StreamingTranscriptionSession.loopConfiguration(
+            engine: .whisperKit, wantsConfirmedAudio: false, waitsForModelOnStop: false, purpose: .captions, isFedByTake: true
+        )
+        #expect(configuration.outlivesFailedDecodes)
+        #expect(configuration.failedDecodesAllowed == 30)
     }
 }
 

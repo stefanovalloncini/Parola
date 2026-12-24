@@ -39,6 +39,8 @@ actor StreamingRealtimeLoop {
         var unwrittenVoiceSeconds: Double? = 1
         /// The run goes on past a decode that fails and reads its audio again with the next, for a take whose file keeps what no decode wrote.
         var outlivesFailedDecodes = false
+        /// How many may fail in a row, each with a second more of audio, before such a run ends after all; nil never ends it.
+        var failedDecodesAllowed: Int?
     }
 
     typealias Transcribe = @Sendable ([Float], DecodingOptions, @escaping TranscriptionCallback) async throws -> TranscriptionResult
@@ -327,7 +329,7 @@ actor StreamingRealtimeLoop {
                         [.elapsed: .duration(startedAt.duration(to: .now)), .error: .error(error)]
                     )
                 }
-                if config.outlivesFailedDecodes, failedDecodesInARow > 0 { continue }
+                if config.outlivesFailedDecodes, failedDecodesInARow > 0, failedDecodesInARow < config.failedDecodesAllowed ?? .max { continue }
                 isRunning = false
                 stopCapture()
                 guard stopRequested, flushesOnStop else { return .failed(error) }
