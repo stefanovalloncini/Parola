@@ -120,6 +120,23 @@ struct FlagsAndChaptersTests {
         #expect(transcript.chapterList.isEmpty)
     }
 
+    @Test("a chapter whose time was copied in whole seconds opens the line that begins in that second, not the one still being said")
+    func copiedTimeOpensItsLine() {
+        let segments = [
+            TranscriptSegment(id: 0, start: 17.2, end: 29.4, text: "Mostly from surfaces."),
+            TranscriptSegment(id: 1, start: 29.4, end: 41, text: "Is it the same in every street?"),
+            TranscriptSegment(id: 2, start: 41, end: 52, text: "No, up to three degrees apart.")
+        ]
+        let chapters = [
+            Chapter(id: "a", title: "Local differences", start: 29), Chapter(id: "b", title: "By hand", start: 29.1),
+            Chapter(id: "c", title: "Inside a line", start: 45)
+        ]
+
+        let openings = ChapterPlacement.openings(chapters: chapters, segments: segments)
+
+        #expect(openings == [1: ["a"], 0: ["b"], 2: ["c"]])
+    }
+
     @Test("a chapter opens at the line that holds its start, else the next spoken one; one past the end goes nowhere")
     func placement() {
         let chapters = [

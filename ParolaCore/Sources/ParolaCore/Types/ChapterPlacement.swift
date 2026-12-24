@@ -9,15 +9,20 @@ public extension Transcript {
 
 /// Where chapter headings sit among a transcript's lines.
 public enum ChapterPlacement {
-    /// The ids of the chapters each segment opens, keyed by segment id. A chapter opens at the segment that holds its
-    /// start, else the first one after it; blank segments are never picked, and a chapter past the last line goes nowhere.
+    /// The ids of the chapters each segment opens, keyed by segment id. A chapter opens at the segment that begins in its
+    /// second when its start is a whole one, as a time copied from a transcript is; else at the segment that holds its start,
+    /// or the first one after it. Blank segments are never picked, and a chapter past the last line goes nowhere.
     public static func openings(chapters: [Chapter], segments: [TranscriptSegment]) -> [TranscriptSegment.ID: [Chapter.ID]] {
         guard !chapters.isEmpty else { return [:] }
         let spoken = segments.droppingBlankText()
         guard !spoken.isEmpty else { return [:] }
         var openings: [TranscriptSegment.ID: [Chapter.ID]] = [:]
         for chapter in chapters.sorted(by: { $0.start < $1.start }) {
-            guard let index = segmentIndex(for: chapter.start, in: spoken) else { continue }
+            guard var index = segmentIndex(for: chapter.start, in: spoken) else { continue }
+            if chapter.start == chapter.start.rounded(), spoken[index].start < chapter.start,
+               index + 1 < spoken.count, spoken[index + 1].start.rounded(.down) == chapter.start {
+                index += 1
+            }
             openings[spoken[index].id, default: []].append(chapter.id)
         }
         return openings
