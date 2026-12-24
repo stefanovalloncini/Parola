@@ -10,7 +10,8 @@ struct SummaryPane<Header: View>: View {
     let failure: String?
     let measure: CGFloat?
     @Binding var titleVisible: Bool
-    let write: () -> Void
+    /// Nil on a device that can't write one: a summary that came with its transcript is there to read.
+    let write: (() -> Void)?
     let stop: () -> Void
     @Environment(PlaybackController.self) private var playback
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -81,7 +82,7 @@ struct SummaryPane<Header: View>: View {
         } description: {
             if let failure { Text(verbatim: failure) }
         } actions: {
-            Button("Try Again", action: write).buttonStyle(.bordered)
+            if let write { Button("Try Again", action: write).buttonStyle(.bordered) }
         }
     }
 
@@ -115,9 +116,11 @@ struct SummaryPane<Header: View>: View {
             Menu {
                 Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
                 ShareLink(item: text, subject: Text(verbatim: title)) { Label("Share", systemImage: "square.and.arrow.up") }
-                Divider()
-                Button(action: write) { Label("Write Again", systemImage: "arrow.clockwise") }
-                    .disabled(isWriting)
+                if let write {
+                    Divider()
+                    Button(action: write) { Label("Write Again", systemImage: "arrow.clockwise") }
+                        .disabled(isWriting)
+                }
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .font(.title3)

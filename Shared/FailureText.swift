@@ -638,7 +638,11 @@ enum FailureText {
         case FixedFailureText.appleIntelligenceUnsupportedDevice:
             return String(localized: "This device doesn't support Apple Intelligence.", bundle: bundle)
         case FixedFailureText.appleIntelligenceOff:
+            #if os(macOS)
             return String(localized: "Apple Intelligence is off. Turn it on in Settings to use this feature.", bundle: bundle)
+            #else
+            return String(localized: "Apple Intelligence is off. Turn it on in the Settings app.", bundle: bundle)
+            #endif
         case FixedFailureText.appleIntelligencePreparing:
             return String(localized: "Apple Intelligence is still preparing its model. Try again in a little while.", bundle: bundle)
         case FixedFailureText.appleIntelligenceUnavailable:

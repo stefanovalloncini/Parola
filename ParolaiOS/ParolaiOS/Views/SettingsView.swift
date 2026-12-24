@@ -25,7 +25,7 @@ struct SettingsSheet: View {
             if supportsInitialPrompt {
                 vocabularySection
             }
-            cardsSection
+            intelligenceSection
             modelsOnDeviceSection
             workflowsSection
             welcomeSection
@@ -111,14 +111,31 @@ struct SettingsSheet: View {
         }
     }
 
-    private var cardsSection: some View {
+    @ViewBuilder
+    private var intelligenceSection: some View {
         @Bindable var settings = model.settings
-        return Section {
-            Toggle("Write a title and summary with Apple Intelligence", isOn: $settings.generatesCardMetadata)
-        } footer: {
-            Text("Adds a short title and a one-line summary to a transcript once it’s done. It runs on this device and needs Apple Intelligence.")
+        if model.intelligence.isOffered {
+            Section {
+                Toggle("Write a title and summary with Apple Intelligence", isOn: $settings.generatesCardMetadata)
+            } footer: {
+                if let note = model.intelligence.note {
+                    Text(verbatim: note)
+                } else {
+                    Text("Adds a short title and a one-line summary to a transcript once it’s done. It runs on this device and needs Apple Intelligence.")
+                }
+            }
+        } else {
+            Section {
+                Text(isPad ? "Summaries, prompts and chat need Apple Intelligence, which this iPad doesn't have." : "Summaries, prompts and chat need Apple Intelligence, which this iPhone doesn't have.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text(verbatim: "Apple Intelligence")
+            }
         }
     }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     private var vocabularySection: some View {
         @Bindable var settings = model.settings

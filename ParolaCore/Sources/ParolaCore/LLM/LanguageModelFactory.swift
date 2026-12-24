@@ -141,14 +141,14 @@ public enum LanguageModelFactory {
 
     /// Why the on-device model is unavailable, in a form safe to log: `unavailableMessage`'s copy
     /// is written for a person, not for an export.
-    enum OnDeviceUnavailability: String, LogSafe {
+    public enum OnDeviceUnavailability: String, LogSafe {
         case deviceNotEligible
         case notEnabled
         case modelNotReady
         case osTooOld
         case unknown
 
-        var logToken: String { rawValue }
+        public var logToken: String { rawValue }
     }
 
     static func unavailability() -> OnDeviceUnavailability {
@@ -168,6 +168,11 @@ public enum LanguageModelFactory {
         }
         #endif
         return .osTooOld
+    }
+
+    /// Why the on-device model can't serve a request right now, for an app that shows each case differently; nil when it can.
+    public static func onDeviceObstacle() -> OnDeviceUnavailability? {
+        onDeviceUnavailableReason() == nil ? nil : unavailability()
     }
 
     /// True when the on-device model can't serve a request and waiting won't change that: the device,

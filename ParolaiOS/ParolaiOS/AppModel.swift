@@ -12,6 +12,7 @@ final class AppModel {
     @ObservationIgnored let coordinator: TranscriptionCoordinator
     let labels: LibraryLabels
     let summaries: SummaryRuns
+    let intelligence: AppleIntelligence
     let chatDrafts = ChatDrafts()
     let playback = PlaybackController()
     let dictation = DictationSession()
@@ -119,8 +120,10 @@ final class AppModel {
         libraryURL: URL = LibraryStore.defaultLibraryURL,
         defaults: UserDefaults = .standard,
         crashReportsDirectory: URL = CrashReportStore.defaultDirectory,
-        exportsURL: URL = AppModel.defaultExportsURL
+        exportsURL: URL = AppModel.defaultExportsURL,
+        intelligence: AppleIntelligence = AppleIntelligence()
     ) {
+        self.intelligence = intelligence
         self.defaults = defaults
         self.exportsURL = exportsURL
         let downloadLane = DownloadLane(defaults: defaults)

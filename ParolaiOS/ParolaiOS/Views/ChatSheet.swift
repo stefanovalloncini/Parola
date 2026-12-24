@@ -22,17 +22,19 @@ struct ChatSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let error = sessionError {
+                if let error = sessionError, displayedHistory.isEmpty {
                     ContentUnavailableView(
                         "Chat unavailable",
                         systemImage: "exclamationmark.bubble",
                         description: Text(error)
                     )
-                } else if session == nil {
+                } else if session == nil, displayedHistory.isEmpty {
                     ProgressView()
                 } else {
                     messages
-                        .safeAreaBar(edge: .bottom) { composer }
+                        .safeAreaBar(edge: .bottom) {
+                            if session != nil { composer } else if let sessionError { whyNotNow(sessionError) }
+                        }
                         .scrollEdgeEffectStyle(.hard, for: .bottom)
                 }
             }
@@ -45,6 +47,7 @@ struct ChatSheet: View {
             }
         }
         .task(id: transcript.chatHistory?.last?.id) { await rebuildSession() }
+        .onChange(of: model.intelligence.obstacle) { _, _ in Task { await rebuildSession() } }
     }
 
     private var isSending: Bool { asked != nil }
@@ -139,6 +142,17 @@ struct ChatSheet: View {
         }
     }
 
+    /// In the composer's place under a chat that can be read and not gone on with.
+    private func whyNotNow(_ reason: String) -> some View {
+        Text(verbatim: reason)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, DS.Layout.screenMargin)
+            .padding(.vertical, DS.Spacing.regular)
+    }
+
     private var composer: some View {
         @Bindable var drafts = model.chatDrafts
         return HStack(alignment: .bottom, spacing: DS.Spacing.small) {
@@ -188,6 +202,9 @@ struct ChatSheet: View {
             // The question being answered keeps its session; its save brings this back.
             guard !isSending else { return }
         }
+        displayedHistory = history
+        // On a device that will never have a model, a chat that came with its transcript is there to read.
+        guard model.intelligence.isOffered else { return }
         sessionError = nil
         do {
             let s = try await TranscriptChat.makeSession(

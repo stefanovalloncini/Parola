@@ -100,7 +100,11 @@ struct TranscriptDetailView: View {
                         Button("Transcribe Again") { transcribe(loaded) }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("The new text replaces this one, your edits and speaker names included. Line notes, stars, the summary and the chat stay.")
+                        if Self.summary(of: loaded) == nil, !hasChat {
+                            Text("The new text replaces this one, your edits and speaker names included. Line notes and stars stay.")
+                        } else {
+                            Text("The new text replaces this one, your edits and speaker names included. Line notes, stars, the summary and the chat stay.")
+                        }
                     }
                     .alert(AudioDeletionCopy.title(for: loaded.entry), isPresented: $confirmingAudioDelete) {
                         Button("Delete Audio", role: .destructive) { deleteAudio() }
@@ -204,7 +208,7 @@ struct TranscriptDetailView: View {
                     header: header, summary: Self.summary(of: loaded), title: title,
                     isWriting: model.summaries.isWriting(entryID), failure: model.summaries.failures[entryID],
                     measure: measure, titleVisible: $titleVisible,
-                    write: { model.summaries.start(for: entryID) },
+                    write: model.intelligence.isOffered ? { model.summaries.start(for: entryID) } : nil,
                     stop: {
                         model.summaries.stop(entryID)
                         if Self.summary(of: loaded) == nil { part = .transcript }
@@ -288,38 +292,44 @@ struct TranscriptDetailView: View {
                 .animation(.easeOut(duration: 0.2), value: titleVisible)
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Menu {
-                Button("Summarize") { summarize(loaded) }
-                Divider()
-                ForEach(Prompt.builtIns) { prompt in
-                    Button(prompt.displayName()) {
-                        model.runPrompt(prompt, on: loaded.document.transcript, of: entryID)
-                    }
+            if model.intelligence.isOffered { promptMenu(loaded) }
+            if model.intelligence.isOffered || hasChat {
+                Button { showingChat = true } label: {
+                    Image(systemName: "bubble.left.and.text.bubble.right")
                 }
-                Divider()
-                Button("YouTube Chapters") {
-                    model.generateYouTubeChapters(for: loaded.document.transcript, of: entryID)
-                }
-            } label: {
-                if let running = model.runningPrompt, running.entryID != entryID {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "sparkles")
-                }
+                .disabled(transcriptIsEmpty)
+                .accessibilityLabel(Text("Chat"))
             }
-            .disabled(model.isRunningPrompt || transcriptIsEmpty)
-            .accessibilityLabel(Text("Prompts"))
-            Button { showingChat = true } label: {
-                Image(systemName: "bubble.left.and.text.bubble.right")
-            }
-            .disabled(transcriptIsEmpty)
-            .accessibilityLabel(Text("Chat"))
             ShareLink(item: shareText)
                 .disabled(shareText.isEmpty)
         }
         ToolbarItem(placement: .topBarTrailing) {
             moreMenu(loaded)
         }
+    }
+
+    private func promptMenu(_ loaded: LoadedEntry) -> some View {
+        Menu {
+            Button("Summarize") { summarize(loaded) }
+            Divider()
+            ForEach(Prompt.builtIns) { prompt in
+                Button(prompt.displayName()) {
+                    model.runPrompt(prompt, on: loaded.document.transcript, of: entryID)
+                }
+            }
+            Divider()
+            Button("YouTube Chapters") {
+                model.generateYouTubeChapters(for: loaded.document.transcript, of: entryID)
+            }
+        } label: {
+            if let running = model.runningPrompt, running.entryID != entryID {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: "sparkles")
+            }
+        }
+        .disabled(model.isRunningPrompt || transcriptIsEmpty)
+        .accessibilityLabel(Text("Prompts"))
     }
 
     private func moreMenu(_ loaded: LoadedEntry) -> some View {
@@ -470,6 +480,8 @@ struct TranscriptDetailView: View {
     private static func summary(of loaded: LoadedEntry) -> Summary? {
         loaded.document.transcript.summary.flatMap { $0.isBlank ? nil : $0 }
     }
+
+    private var hasChat: Bool { loaded?.document.transcript.chatHistory?.isEmpty == false }
 
     /// A part stays while it is on screen, even with nothing in it yet.
     private func parts(of loaded: LoadedEntry) -> [TranscriptPart] {

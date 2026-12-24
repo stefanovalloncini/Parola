@@ -680,35 +680,6 @@
         }
       }
     },
-    "Apple Intelligence is off. Turn it on in Settings to use this feature.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Intelligence ist deaktiviert. Zum Verwenden dieser Funktion in den Einstellungen aktivieren."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Intelligence está desactivado. Actívalo en Ajustes para usar esta función."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Intelligence est désactivée. Activez-la dans Réglages pour utiliser cette fonction."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Intelligence è disattivata. Attivala in Impostazioni per usare questa funzione."
-          }
-        }
-      }
-    },
     "Apple Intelligence is still preparing its model. Try again in a little while.": {
       "extractionState": "manual",
       "localizations": {
@@ -15409,6 +15380,151 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrivi titolo e riassunto con Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Summaries, prompts and chat need Apple Intelligence, which this iPhone doesn't have.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassungen, Prompts und Chat brauchen Apple Intelligence, und das gibt es auf diesem iPhone nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los resúmenes, los prompts y el chat necesitan Apple Intelligence, que este iPhone no tiene."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les résumés, les prompts et la discussion ont besoin d'Apple Intelligence, que cet iPhone n'a pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riassunti, prompt e chat hanno bisogno di Apple Intelligence, che questo iPhone non ha."
+          }
+        }
+      }
+    },
+    "Summaries, prompts and chat need Apple Intelligence, which this iPad doesn't have.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassungen, Prompts und Chat brauchen Apple Intelligence, und das gibt es auf diesem iPad nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los resúmenes, los prompts y el chat necesitan Apple Intelligence, que este iPad no tiene."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les résumés, les prompts et la discussion ont besoin d'Apple Intelligence, que cet iPad n'a pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riassunti, prompt e chat hanno bisogno di Apple Intelligence, che questo iPad non ha."
+          }
+        }
+      }
+    },
+    "The new text replaces this one, your edits and speaker names included. Line notes and stars stay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der neue Text ersetzt diesen, auch deine Änderungen und die Sprechernamen. Zeilennotizen und Sterne bleiben erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El texto nuevo sustituye a este, incluidas tus correcciones y los nombres de los hablantes. Se conservan las notas de las líneas y las estrellas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nouveau texte remplace celui-ci, y compris vos modifications et les noms des intervenants. Les notes des lignes et les étoiles sont conservées."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il nuovo testo sostituisce questo, comprese le tue modifiche e i nomi degli speaker. Restano le note sulle righe e le stelle."
+          }
+        }
+      }
+    },
+    "Apple Intelligence is off. Turn it on in the Settings app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence ist deaktiviert. Aktiviere sie in der App „Einstellungen“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence está desactivado. Actívalo en la app Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence est désactivée. Activez-la dans l'app Réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence è disattivata. Attivala nell'app Impostazioni."
+          }
+        }
+      }
+    },
+    "\"%@\" has no summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ hat keine Zusammenfassung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” no tiene resumen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » n'a pas de résumé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non ha un riassunto."
           }
         }
       }

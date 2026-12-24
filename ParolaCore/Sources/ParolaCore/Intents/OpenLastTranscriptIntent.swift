@@ -22,6 +22,9 @@ enum ParolaIntentError: LocalizedError, CustomLocalizedStringResourceConvertible
         case .transcriptNotFound:
             return "That transcript isn't in your library anymore."
         case .noSummary(let title):
+            #if os(iOS)
+            if LanguageModelFactory.onDeviceObstacle() == .deviceNotEligible { return "\"\(title)\" has no summary." }
+            #endif
             return "\"\(title)\" has no summary yet. Open it in Parola and summarize it first."
         case .emptyText:
             return "There's no text to add."

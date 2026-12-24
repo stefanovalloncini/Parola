@@ -34,6 +34,7 @@ struct ParolaiOSApp: App {
                 .environment(model.playback)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
+                        model.intelligence.refresh()
                         model.refreshLibraryIfChangedElsewhere()
                         model.dictation.resetStaleState()
                         model.endStaleRecordingActivities()
