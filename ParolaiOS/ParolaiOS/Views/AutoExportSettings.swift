@@ -83,6 +83,13 @@ struct AutoExportSettings: View {
         rule.presetIDs.compactMap { id in ExportPreset.formatPreset(id: id).map(title) }
     }
 
+    /// What people read and send first, then subtitles, then the formats for programs.
+    static let formats: [ExportPreset] = {
+        let first: [ExportFormat] = [.txt, .docx, .pdf, .md, .srt, .vtt]
+        let all = ExportPreset.formatPresets
+        return first.compactMap { format in all.first { $0.spec.format == format } } + all.filter { !first.contains($0.spec.format) }
+    }()
+
     static func title(of preset: ExportPreset) -> String {
         Bundle.main.localizedString(forKey: preset.name, value: nil, table: nil)
     }
@@ -138,7 +145,7 @@ private struct AutoExportRuleEditor: View {
             }
             Section {
                 FlowLayout(spacing: DS.Spacing.small) {
-                    ForEach(ExportPreset.formatPresets) { preset in
+                    ForEach(AutoExportSettings.formats) { preset in
                         let isOn = rule.presetIDs.contains(preset.id)
                         FilterChip(title: AutoExportSettings.title(of: preset), isSelected: isOn) {
                             if isOn {
