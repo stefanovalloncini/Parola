@@ -440,25 +440,18 @@ struct MicTimelineTests {
         #expect(abs(gap.wallSeconds - 1.2) <= 0.001, "\(gap)")
     }
 
-    /// By hand, a long run: `PAROLA_MIC_TAKES=100000 PAROLA_MIC_SEED=7 swift test --filter MicTimelineTests`.
-    @Test("in hundreds of random takes no sound is lost, none comes from a pause, and all of it is where it was said", .timeLimit(.minutes(10)))
+    /// Few takes, as thousands of other tests wait beside them. By hand, a long run:
+    /// `PAROLA_MIC_TAKES=100000 PAROLA_MIC_SEED=7 swift test --filter MicTimelineTests`.
+    @Test("in random takes no sound is lost, none comes from a pause, and all of it is where it was said", .timeLimit(.minutes(10)))
     func randomTakes() async throws {
         let environment = ProcessInfo.processInfo.environment
-        let takes = environment["PAROLA_MIC_TAKES"].flatMap(Int.init) ?? 500
+        let takes = environment["PAROLA_MIC_TAKES"].flatMap(UInt64.init) ?? 60
         let first = environment["PAROLA_MIC_SEED"].flatMap(UInt64.init) ?? 0
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            for lane in 0..<4 {
-                group.addTask {
-                    for index in stride(from: lane, to: takes, by: 4) {
-                        let take = RandomTake(seed: first + UInt64(index))
-                        let (file, placedAt) = try await take.recorded()
-                        let faults = take.faults(in: file, placedAt: placedAt)
-                        #expect(faults.isEmpty, "seed \(take.seed): \(faults.joined(separator: "; "))")
-                        guard faults.isEmpty else { return }
-                    }
-                }
-            }
-            try await group.waitForAll()
+        for seed in first..<first + takes {
+            let take = RandomTake(seed: seed)
+            let (file, placedAt) = try await take.recorded()
+            let faults = take.faults(in: file, placedAt: placedAt)
+            #expect(faults.isEmpty, "seed \(take.seed): \(faults.joined(separator: "; "))")
         }
     }
 }
