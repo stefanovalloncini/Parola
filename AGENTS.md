@@ -14,7 +14,7 @@ Before you add a feature or a setting, read [docs/adding-a-feature.md](docs/addi
 | `site/` or `docs/guide/` | `pnpm gate` in `site/` |
 | Anything else, before a pull request | `scripts/check.sh` (15 minutes or more) |
 
-- On a pull request GitHub runs the core suite, the bench's tests and the website's checks. The Mac app and iPhone suites run only on your Mac.
+- On a pull request GitHub runs the core suite, the bench's tests and the website's checks. The Mac app and iPhone suites run there once a night, on `main` only, so run them on your Mac first.
 - A compiler warning in Parola's sources fails the check.
 - A step fails when it runs fewer tests than `scripts/test-baseline.txt` records. Use `--update-baseline` only when you removed tests on purpose.
 - The suites use scripted audio and canned transcripts. If a change touches the microphone, another app's sound, permissions or a real speech model, say in the pull request what you tried by hand and what you didn't.

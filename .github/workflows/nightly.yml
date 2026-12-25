@@ -15,9 +15,8 @@ concurrency:
 jobs:
   parola-app:
     name: ParolaApp (check.sh)
-    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -46,6 +45,10 @@ jobs:
         run: |
           defaults write com.apple.universalaccess reduceMotion -bool false
           defaults write com.apple.universalaccess reduceTransparency -bool false
+
+      # The window tests need more room than the 1024 × 768 these Macs start with.
+      - name: Make the screen larger
+        run: swift scripts/largest-screen.swift
 
       - name: scripts/check.sh, app suite
         env:
