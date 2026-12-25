@@ -30,7 +30,8 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(shopping.waitForNonExistence(timeout: 5))
 
         app.buttons["More"].tap()
-        app.buttons["Recently Deleted"].tap()
+        // iOS 27 adds the count under the title to the label.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Recently Deleted")).firstMatch.tap()
         let deleted = app.staticTexts["Shopping list, 30 days left"]
         XCTAssertTrue(deleted.waitForExistence(timeout: 5))
         app.navigationBars["Recently Deleted"].buttons["Edit"].tap()
