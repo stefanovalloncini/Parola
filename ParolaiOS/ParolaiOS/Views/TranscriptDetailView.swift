@@ -854,6 +854,7 @@ private struct FindBar: View {
             }
             .fixedSize()
         }
+        .tint(DS.Color.accentInk)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, DS.Layout.screenMargin)
         .padding(.vertical, DS.Spacing.snug)

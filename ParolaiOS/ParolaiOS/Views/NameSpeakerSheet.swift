@@ -61,7 +61,7 @@ struct NameSpeakerSheet: View {
                     }
                 }
             }
-            .tint(DS.Color.accentFill)
+            .tint(DS.Color.accentInk)
             .navigationTitle("Rename Speaker")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

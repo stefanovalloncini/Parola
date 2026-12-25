@@ -41,7 +41,7 @@ struct SpeakersSheet: View {
                     }
                 }
             }
-            .tint(DS.Color.accentFill)
+            .tint(DS.Color.accentInk)
             .navigationTitle("Speakers")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
