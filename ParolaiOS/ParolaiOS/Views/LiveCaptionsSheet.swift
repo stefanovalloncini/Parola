@@ -334,7 +334,7 @@ private struct LiveCaptionsErrorCard: View {
                 .buttonStyle(.borderedProminent)
             }
             Button("Try Again", action: onRetry)
-                .buttonStyle(.bordered)
+                .quietButton()
         }
     }
 

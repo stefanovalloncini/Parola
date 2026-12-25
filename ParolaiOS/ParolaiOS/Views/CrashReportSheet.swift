@@ -36,7 +36,7 @@ struct CrashReportSheet: View {
                     Button { dismiss() } label: {
                         Text("Don’t Send").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .quietButton()
                 }
                 .padding()
                 .background(.bar)

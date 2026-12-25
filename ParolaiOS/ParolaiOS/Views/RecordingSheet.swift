@@ -561,7 +561,7 @@ struct RecordingSheet: View {
                     } label: {
                         Text("Choose Another Model").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .quietButton()
                 }
             }
             .buttonBorderShape(.capsule)

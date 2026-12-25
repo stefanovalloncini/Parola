@@ -50,6 +50,7 @@ struct SettingsSheet: View {
                     }
                 }
             }
+            .tint(DS.Color.accentInk)
             .onChange(of: settings.modelName) {
                 if !supportsTranslate { settings.translate = false }
             }
@@ -253,6 +254,7 @@ struct SettingsSheet: View {
 
             LabeledContent("Version", value: appVersion)
             Link("Privacy Policy", destination: SupportLinks.privacy)
+                .foregroundStyle(DS.Color.accentInk)
             NavigationLink("Acknowledgements") {
                 AcknowledgementsView()
                     .navigationTitle("Acknowledgements")

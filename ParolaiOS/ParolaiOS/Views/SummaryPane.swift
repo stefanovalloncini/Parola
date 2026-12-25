@@ -71,7 +71,7 @@ struct SummaryPane<Header: View>: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button("Stop", action: stop)
-                .buttonStyle(.bordered)
+                .quietButton()
                 .buttonBorderShape(.capsule)
         }
     }
@@ -82,7 +82,7 @@ struct SummaryPane<Header: View>: View {
         } description: {
             if let failure { Text(verbatim: failure) }
         } actions: {
-            if let write { Button("Try Again", action: write).buttonStyle(.bordered) }
+            if let write { Button("Try Again", action: write).quietButton() }
         }
     }
 

@@ -25,7 +25,7 @@ struct RunningText: View {
                         .foregroundStyle(.secondary)
                 }
                 Button("Stop", action: stop)
-                    .buttonStyle(.bordered)
+                    .quietButton()
                     .buttonBorderShape(.capsule)
             }
             LazyVStack(alignment: .leading, spacing: DS.Spacing.medium) {

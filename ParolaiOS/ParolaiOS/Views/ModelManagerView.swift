@@ -172,7 +172,7 @@ struct ModelManagerView: View {
     private func trailing(_ entry: ModelInfo) -> some View {
         if let reason = repairReason(entry) {
             Button(reason == .outdated ? "Update" : "Repair") { model.downloadModel(entry.name) }
-                .buttonStyle(.bordered)
+                .quietButton()
                 .controlSize(.small)
         } else if entry.name == model.settings.modelName, entry.isInstalled {
             Text("In Use")
@@ -185,7 +185,7 @@ struct ModelManagerView: View {
             ProgressView()
         } else if entry.isInstalled {
             Button("Use") { model.settings.modelName = entry.name }
-                .buttonStyle(.bordered)
+                .quietButton()
                 .controlSize(.small)
                 .accessibilityLabel(Text("Use \(entry.label)"))
         } else {
@@ -270,7 +270,7 @@ private struct ComingModelRow: View {
             .accessibilityElement(children: .combine)
             if download.state == .metered {
                 Button("Download Anyway") { model.downloadAnyway(download.id) }
-                    .buttonStyle(.bordered)
+                    .quietButton()
                     .controlSize(.small)
                     .padding(.bottom, DS.Spacing.tight)
             }
@@ -314,7 +314,7 @@ private struct StoppedModelRow: View {
             }
             Spacer(minLength: 0)
             Button(action, action: resume)
-                .buttonStyle(.bordered)
+                .quietButton()
                 .controlSize(.small)
         }
         .swipeActions(edge: .trailing) { deleteButton }
