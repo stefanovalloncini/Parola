@@ -59,6 +59,8 @@ The iPhone and iPad app isn't released yet. If you build it from source, this is
 - The screen stays on during Live Captions, and what was said before a lock stays on the page.
 - A recording started from Control Center says why it can't run while Live Activities are off.
 - Long recordings use less battery and storage.
+- Labels, speakers, captions and other small pages are easier to read, and so are buttons in the dark.
+- Holding a line of a transcript no longer cuts its first letters.
 - The app is in Spanish, French and German too.
 - Siri and Shortcuts ask for the unlock before they read or change transcripts. Actions that couldn't run there are gone, and the dictation keyboard is left out for now.
 - A recording stops and says why when the iPhone is full, and waits when the microphone goes away. One with words missing is transcribed again from its audio.

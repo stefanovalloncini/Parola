@@ -72,13 +72,15 @@ struct ModelPickScreen: View {
             firstRunPick: lightPick ?? selected,
             catalog: catalog
         )
+        // Marked only where it is also the one already chosen: a mark on the other card would argue with the tick.
         let recommendedID = OnboardingModelChoices.recommended(in: catalog)?.id
+        let markedID = recommendedID == UserSettings.firstModelID ? recommendedID : nil
         return ChoiceStack {
             ForEach(choices, id: \.id) { variant in
                 ModelChoiceCard(
                     variant: variant,
                     isSelected: variant.id == selected,
-                    isRecommended: variant.id == recommendedID,
+                    isRecommended: variant.id == markedID,
                     isInstalled: ModelStore.shared.isInstalled(variant.id),
                     choose: { choose(variant.id) }
                 )
