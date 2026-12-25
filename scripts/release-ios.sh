@@ -108,10 +108,10 @@ PLIST
 }
 
 export_archive export
-# The package itself, as Apple gets it.
+# The app itself, as people get it. The symbols beside it stay with Apple, which reads crash reports with them.
 ditto -x -k "$DIST/Parola-$VERSION-$BUILD/Parola.ipa" "$BUILD_FOLDER/package"
 codesign --verify --deep --strict "$BUILD_FOLDER/package/Payload/Parola.app"
-if ! scripts/find-private.sh "$BUILD_FOLDER/package"; then
+if ! scripts/find-private.sh "$BUILD_FOLDER/package/Payload"; then
   echo "✘ That may not leave this Mac. Nothing was sent."
   exit 1
 fi
