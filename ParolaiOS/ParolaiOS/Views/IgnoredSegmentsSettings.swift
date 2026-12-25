@@ -161,7 +161,7 @@ private struct PhraseListSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add Phrases") {
+                    Button("Add") {
                         add(text)
                         dismiss()
                     }
@@ -176,7 +176,8 @@ private struct PhraseListSheet: View {
                 }
             }
         }
-        .tint(DS.Color.accentFill)
+        // The settings' tint comes along and would color the words in the bar.
+        .tint(nil)
         .halfHeightForm()
     }
 }
