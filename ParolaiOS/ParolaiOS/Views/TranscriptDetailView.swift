@@ -1047,6 +1047,8 @@ private struct SegmentView: View {
             if IgnoredSegments.offersAsPhrase(segment.text) {
                 Button(action: onIgnorePhrase) { Label("Ignore This Phrase…", systemImage: "eye.slash") }
             }
+        } preview: {
+            lifted
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(spokenLabel))
@@ -1064,6 +1066,22 @@ private struct SegmentView: View {
         let spoken = note.map { $0.isEmpty ? body : "\(body) \(String(localized: "Note: \($0)"))" } ?? body
         guard showSpeaker, let speaker = TranscriptDetailView.speakerLabel(for: segment.speaker) else { return spoken }
         return "\(speaker), \(TranscriptDetailView.segmentTimecode(segment.start)). \(spoken)"
+    }
+
+    /// The line on a card of its own: lifted as it is, the system's rounded corners cut its first letters.
+    private var lifted: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            if showSpeaker, let speaker = TranscriptDetailView.speakerLabel(for: segment.speaker) {
+                Text(speaker)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(DS.speakerColor(for: speaker, slots: slots))
+            }
+            Text(TranscriptDetailView.displayText(segment.text))
+                .font(.body)
+                .lineLimit(8)
+        }
+        .padding(DS.Spacing.medium)
+        .frame(width: 320, alignment: .leading)
     }
 
     @ViewBuilder
