@@ -65,7 +65,7 @@ struct TranscriptDetailView: View {
                     }
                     .sheet(item: promptOutput) { output in
                         PromptOutputSheet(output: output, transcriptTitle: title)
-                            .presentationDetents([.medium, .large])
+                            .halfHeightSheet()
                             .failureAlert()
                     }
                     .sheet(isPresented: $showingSpeakers) {
@@ -74,21 +74,21 @@ struct TranscriptDetailView: View {
                             transcript: loaded.document.transcript
                         ) { show($0) }
                         .environment(model)
-                        .presentationDetents([.medium, .large])
+                        .halfHeightForm()
                         .failureAlert(.quietSheet)
                     }
                     .sheet(item: $namingLine) { line in
                         if let speaker = line.speaker {
                             NameSpeakerSheet(entryID: loaded.entry.id, transcript: loaded.document.transcript, line: line, speaker: speaker) { show($0) }
                                 .environment(model)
-                                .presentationDetents([.medium, .large])
+                                .halfHeightForm()
                                 .failureAlert(.quietSheet)
                         }
                     }
                     .sheet(isPresented: $showingLabels) {
                         LabelsSheet(entry: loaded.entry)
                             .environment(model)
-                            .presentationDetents([.medium, .large])
+                            .halfHeightForm()
                             .failureAlert()
                     }
                     .alert("Rename", isPresented: $renaming) {

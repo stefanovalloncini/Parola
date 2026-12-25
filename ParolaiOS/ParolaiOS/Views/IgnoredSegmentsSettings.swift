@@ -177,6 +177,6 @@ private struct PhraseListSheet: View {
             }
         }
         .tint(DS.Color.accentFill)
-        .presentationDetents([.medium, .large])
+        .halfHeightForm()
     }
 }

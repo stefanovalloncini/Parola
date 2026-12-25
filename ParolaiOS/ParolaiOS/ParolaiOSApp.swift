@@ -110,7 +110,7 @@ private struct AppRoot: View {
                 file: model.crashReportOfferFile,
                 dismiss: { model.crashReportOffer = nil }
             )
-            .presentationDetents([.medium, .large])
+            .halfHeightSheet()
         }
         #if PAROLA_KEYBOARD
         .fullScreenCover(isPresented: Binding(

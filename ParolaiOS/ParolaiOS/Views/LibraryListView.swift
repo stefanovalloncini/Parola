@@ -141,7 +141,7 @@ struct LibraryListView: View {
         }
         .sheet(item: $labeling) { entry in
             LabelsSheet(entry: entry)
-                .presentationDetents([.medium, .large])
+                .halfHeightForm()
                 .failureAlert()
         }
         .sheet(item: $sharing) { payload in

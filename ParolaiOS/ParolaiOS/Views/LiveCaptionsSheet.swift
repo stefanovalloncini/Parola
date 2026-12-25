@@ -84,7 +84,7 @@ struct LiveCaptionsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfHeightSheet()
         .cellularDownloadPrompt(model.downloadGate)
         .keepsScreenAwake(state.isActive)
         .task {
