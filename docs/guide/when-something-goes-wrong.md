@@ -81,7 +81,9 @@ The first run of a new model is slow, because macOS prepares it for your Mac. Th
 
 ## macOS won't open Parola
 
-If your copy of Parola isn't checked by Apple, macOS stops it the first time. Click **Done**, open System Settings ▸ Privacy & Security, scroll down to Security, and click **Open Anyway**. Only do this with a copy from [Parola's own page](https://github.com/stefanovalloncini/Parola/releases).
+The first time, macOS says that Parola was downloaded from the internet and that Apple found no malicious software in it. Click **Open**.
+
+If it says instead that Apple couldn't check Parola, or that it's damaged, delete that copy and download it again from [Parola's own page](https://github.com/stefanovalloncini/Parola/releases/latest).
 
 ## Where the files are
 

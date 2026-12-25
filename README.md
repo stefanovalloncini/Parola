@@ -35,7 +35,7 @@ It works right after the first launch with Apple Speech, which needs no download
 - **Afterwards.** Search, summaries, chapters, translation and questions across your library, with Apple Intelligence, a model on your Mac, or an online service you connect.
 - **Out again.** Subtitles, documents and plain text, or straight to Notion, Obsidian, Bear, Apple Notes or a webhook.
 
-The app is in English, Italian, Spanish, French and German. An iPhone and iPad app is in `ParolaiOS/` and isn't released yet.
+The app is in English, Italian, Spanish, French and German. An app for iPhone and iPad is in `ParolaiOS/` and isn't in the App Store yet: [what it does and doesn't do](docs/guide/iphone-and-ipad.md).
 
 ## Privacy
 

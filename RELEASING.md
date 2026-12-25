@@ -167,11 +167,6 @@ gh release create vX.Y.Z dist/Parola-X.Y.Z.dmg appcast.xml --verify-tag --title 
 
 Because `SUFeedURL` points at `releases/latest/download/appcast.xml`, existing installs pick up the new version on their next Sparkle check. Every release needs `appcast.xml` among its files: a latest release without it leaves installed copies with no feed to read.
 
-After the first release only:
-
-- Set `released` to `true` in `site/src/data/links.ts`, run `pnpm gate` and deploy the site (`site/README.md`), so its button leads to the download instead of the source.
-- Take out the sentences that say there is no release yet: "Install" in `README.md` and "Supported versions" in `SECURITY.md`.
-
 ## The iPhone and iPad app
 
 It goes out through the App Store and TestFlight, with the same version as the Mac app.

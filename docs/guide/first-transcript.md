@@ -1,6 +1,6 @@
 # Your first transcript
 
-Parola needs macOS 26 and a Mac with Apple Silicon. [The home page](https://parola.stefanovalloncini.com/) says how to get it.
+Parola needs macOS 26 and a Mac with Apple Silicon. Download it from the [latest release](https://github.com/stefanovalloncini/Parola/releases/latest), open the disk image and drag Parola to Applications.
 
 You can start right after you open it. The speech recognizer built into macOS does the writing until you choose another model, so you don't have to download anything first.
 

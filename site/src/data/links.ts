@@ -2,7 +2,7 @@ import type { Locale } from "../i18n";
 
 const repository = "https://github.com/stefanovalloncini/Parola";
 
-// Set to true when the first signed build is on the Releases page.
+// False takes the download button back to the build steps, if a release has to be withdrawn.
 export const released: boolean = true;
 
 export const contact = "parola@stefanovalloncini.com";
