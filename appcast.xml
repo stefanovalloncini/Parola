@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Parola</title>
+        <link>https://github.com/stefanovalloncini/Parola/releases/latest/download/appcast.xml</link>
+        <description>Updates for Parola.</description>
+        <language>en</language>
+        <!-- New items go directly below this line, newest first. -->
+        <item>
+            <title>Version 1.1.0</title>
+            <pubDate>Fri, 25 Dec 2026 14:39:39 +0000</pubDate>
+            <sparkle:version>5954</sparkle:version>
+            <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[
+The changes you are most likely to notice:
+
+- Ask Library answers questions across your recordings and shows the lines each answer comes from. Catch Me Up, in the live transcript panel, sums up a meeting still being recorded.
+- Edit by voice: select text in any app and say what to change. You can also ask a question aloud, or speak and have the text go in translated.
+- During a recording you can write notes that keep their time, and mute or change the microphone.
+- A transcription opens at once on the page its text ends on. With Whisper the first lines come within seconds.
+- Cohere Transcribe 2.0 Nano made the fewest mistakes in our tests on Italian and on voices far from the microphone, and Parakeet TDT Ultra is the fastest model. Apple Speech transcripts get word timings and speakers.
+- Trim Audio… cuts parts out of a recording, and Compare with Previous shows what a new transcription changed.
+- The Library can list your next meetings from the calendar, and Join & Record opens the call and records it.
+- Qwen3.5 4B, a language model you can download, writes summaries and answers on your Mac. Hide personal data puts placeholders in what you export, copy or send.
+]]></description>
+            <enclosure url="https://github.com/stefanovalloncini/Parola/releases/download/v1.1.0/Parola-1.1.0.dmg" sparkle:edSignature="vm+i05L51o1T3AiqE2NK+viLuL+81FlE1AlrWsG5nvLlkrW3NMABahO4UcJHN1R9BzGLnKJUlujUUqLds9UAAg==" length="86430843" type="application/octet-stream"></enclosure>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: VjITf7vBX9bpKJrwQCSdqoVOlIkfJgexcbhyi5rE+YEv3Z/RAoFYktAYFOsbz1Zw2UbsIZCqCsYq3TGDxmG3AQ==
+length: 2594
+-->
