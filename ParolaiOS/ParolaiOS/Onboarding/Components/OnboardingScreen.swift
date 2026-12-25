@@ -11,7 +11,7 @@ enum OnboardingLayout {
     }
 
     static func columnWidth(for width: CGFloat) -> CGFloat {
-        isWide(width: width) ? min(padColumn, width - padMargin * 2) : max(width - margin * 2, 0)
+        min(padColumn, max(width - (isWide(width: width) ? padMargin : margin) * 2, 0))
     }
 
     /// Where every headline after Welcome starts, from the top of the page: one row for all of them, so none moves between pages.
