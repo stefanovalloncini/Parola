@@ -55,7 +55,11 @@ the same file. The build moves the Italian 404 page to `it/404.html`, where Clou
 
 ## Deploy
 
-The build in `dist/` is plain static files. `wrangler.jsonc` serves it from Cloudflare:
+A push to `main` that changes the site, the guide, `README.md` or `CHANGELOG.md` deploys it once `pnpm gate` passes on
+GitHub (`.github/workflows/site.yml`). The job signs in with the secret `CLOUDFLARE_API_TOKEN` of the `website`
+environment. To deploy again without a change, start the workflow by hand on `main`.
+
+The build in `dist/` is plain static files, which `wrangler.jsonc` serves from Cloudflare. By hand:
 
 ```sh
 SITE_URL=https://parola.stefanovalloncini.com pnpm build
