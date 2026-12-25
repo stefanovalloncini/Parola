@@ -44,7 +44,7 @@ The changes you are most likely to notice:
 - When a model refuses a part of a long transcript, the summary covers the rest and says which minutes are missing. It used to fail as a whole.
 
 ### iPhone and iPad
-The iPhone and iPad app isn't released yet. If you build it from source, this is new:
+This is the first version made for the App Store. If you built the app from source before, this is new:
 
 - Summaries, notes with their times, labels and the Words list, as on the Mac.
 - You can name one turn, merge two speakers, and delete a recording's audio but keep its transcript.
