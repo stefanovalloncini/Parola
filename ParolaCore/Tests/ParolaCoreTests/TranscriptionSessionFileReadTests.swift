@@ -79,7 +79,7 @@ struct TranscriptionSessionFileReadTests {
     private func makeSession(
         in directory: URL,
         transcriber: (any Transcriber)? = nil,
-        fileReadDeadline: Duration = .seconds(3),
+        fileReadDeadline: Duration = FileReadDeadline.header,
         fileReadClock: any Clock<Duration> = ContinuousClock(),
         abandonGrace: Duration = .seconds(5)
     ) async throws -> TranscriptionSession {
@@ -124,7 +124,7 @@ struct TranscriptionSessionFileReadTests {
                 try await session.transcribe(source: FileAudioSource(url: wedged), options: options)
             }
             await clock.waitForSleeper()
-            clock.advance(by: .seconds(3))
+            clock.advance(by: FileReadDeadline.header)
             do {
                 if try await run.value("the run on a file that never opens to give up") != nil {
                     Issue.record("a run on a file that never opens should fail")
@@ -163,7 +163,7 @@ struct TranscriptionSessionFileReadTests {
                 try await session.transcribe(source: FileAudioSource(url: held), options: TranscriptionOptions(model: "openai_whisper-tiny"))
             }
             await clock.waitForSleeper()
-            clock.advance(by: .seconds(3))
+            clock.advance(by: FileReadDeadline.header)
             do {
                 if try await run.value("the run on a file macOS holds back to give up") != nil {
                     Issue.record("a run on a file macOS holds back should fail")
@@ -270,7 +270,7 @@ struct TranscriptionSessionFileReadTests {
         await inGate.wait("the run to park inside the readability gate")
         await clock.waitForSleeper()
         run.cancel()
-        clock.advance(by: .seconds(3))
+        clock.advance(by: FileReadDeadline.header)
 
         await #expect(throws: CancellationError.self) { try await run.value("the cancelled run to end") }
     }
@@ -300,9 +300,9 @@ struct TranscriptionSessionFileReadTests {
             }
             await swapper.swapped.wait("the engine to swap the file for a FIFO")
             await clock.waitForSleeper()
-            clock.advance(by: .seconds(3))
+            clock.advance(by: FileReadDeadline.header)
             await clock.waitForSleeper()
-            clock.advance(by: .seconds(3))
+            clock.advance(by: FileReadDeadline.header)
             return try await run.value("the run to finish while its file no longer reads")
         }
         #expect(transcript?.segments.count == 1)
