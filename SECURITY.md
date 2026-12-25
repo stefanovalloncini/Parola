@@ -21,4 +21,4 @@ Problems in a dependency belong with that project. If Parola uses the dependency
 
 ## Supported versions
 
-There is no tagged release yet. Fixes go to `main`. Once releases exist, only the latest one gets fixes.
+Only the latest release gets fixes.

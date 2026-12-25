@@ -3,7 +3,7 @@ import type { Locale } from "../i18n";
 const repository = "https://github.com/stefanovalloncini/Parola";
 
 // Set to true when the first signed build is on the Releases page.
-export const released: boolean = false;
+export const released: boolean = true;
 
 export const contact = "parola@stefanovalloncini.com";
 

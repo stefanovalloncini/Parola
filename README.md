@@ -17,7 +17,13 @@
 
 ## Install
 
-Parola needs macOS 26 on a Mac with Apple Silicon. There is no release to download yet: until there is one, [build it from source](#build-from-source).
+Parola needs macOS 26 on a Mac with Apple Silicon. Download it from the [latest release](https://github.com/stefanovalloncini/Parola/releases/latest), open the disk image and drag Parola to Applications. Or use Homebrew:
+
+```sh
+brew install --cask stefanovalloncini/parola/parola
+```
+
+You can also [build it from source](#build-from-source).
 
 It works right after the first launch with Apple Speech, which needs no download. Whisper, Parakeet and Cohere models can be added in Settings.
 
