@@ -238,7 +238,7 @@ Everything else:
 
 - On a busy Mac a dictation could type its words twice.
 - Two dictations that end at almost the same moment both reach the app. The second could be pasted twice in place of the first.
-- A silent dictation, or a pause at the end of one, no longer types [BLANK_AUDIO] or [Silence] into your text.
+- A silent dictation, or a pause at the end of one, no longer types [BLANK_AUDIO], [Silence] or an invented sentence into your text.
 - Parola no longer crashes in small windows on macOS 27.0.
 - The default model stays when the disk with your models isn't connected, and canceling a transcription no longer stops a model download.
 - A Whisper model works offline from its first transcription.

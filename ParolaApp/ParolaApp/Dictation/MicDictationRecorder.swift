@@ -550,6 +550,7 @@ private actor MicTake {
             if settings.keepsAudio { keepAudio(url) } else { MicDictationRecorder.discardScratch(url) }
             onRunEnded?()
         }
+        if try await OffMain.io({ SilentRecording.isSilent(url) }) { return "" }
         let transcript = try await fallbackSession.transcribe(
             source: FileAudioSource(url: url),
             options: options(),

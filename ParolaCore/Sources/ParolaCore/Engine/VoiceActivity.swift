@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 @preconcurrency import WhisperKit
 
@@ -30,5 +31,32 @@ enum VoiceActivity {
             averages.append(AudioProcessor.calculateAverageEnergy(of: buffer))
         }
         return false
+    }
+}
+
+/// Tells a recording with nothing in it from one with words. A speech model answers silence with a sentence of its own.
+public enum SilentRecording {
+    /// Whether `url` holds no voice and is never louder than a silent room. False when it can't be read.
+    public static func isSilent(_ url: URL) -> Bool {
+        guard let file = try? AVAudioFile(forReading: url), file.length > 0 else { return false }
+        let format = file.processingFormat, rate = Int(format.sampleRate)
+        guard rate > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * 30)) else { return false }
+        while file.framePosition < file.length {
+            guard (try? file.read(into: buffer)) != nil, buffer.frameLength > 0, let channels = buffer.floatChannelData else { return false }
+            for channel in 0..<Int(format.channelCount) {
+                let samples = Array(UnsafeBufferPointer(start: channels[channel], count: Int(buffer.frameLength)))
+                if reachesFloor(samples, rate: rate) || VoiceActivity.hasVoicedRun(in: samples[...], sampleRate: rate) { return false }
+            }
+        }
+        return true
+    }
+
+    private static func reachesFloor(_ samples: [Float], rate: Int) -> Bool {
+        let length = max(1, rate / 10)
+        return stride(from: 0, to: samples.count, by: length).contains { start in
+            let part = samples[start..<min(samples.count, start + length)]
+            let meanSquare = part.reduce(0) { $0 + $1 * $1 } / Float(part.count)
+            return AudioLevel.normalised(rms: meanSquare.squareRoot()) >= LevelMeter.soundFloor
+        }
     }
 }
