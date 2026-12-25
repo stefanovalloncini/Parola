@@ -9,5 +9,5 @@ import Foundation
 /// - ``Transcript`` and ``TranscriptSegment`` — output value types.
 /// - ``Exporters`` — render a `Transcript` to txt / srt / vtt / json.
 public enum Parola {
-    public static let version = "1.0.0"
+    public static let version = "1.1.0"
 }
