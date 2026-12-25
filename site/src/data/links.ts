@@ -9,6 +9,7 @@ export const contact = "parola@stefanovalloncini.com";
 
 export const links = {
   repository,
+  features: "/guide/features/",
   releases: `${repository}/releases`,
   download: `${repository}/releases/latest`,
   buildForPhone: `${repository}/blob/main/CONTRIBUTING.md#iphone-and-ipad`,

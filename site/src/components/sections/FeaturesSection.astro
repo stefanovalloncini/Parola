@@ -1,4 +1,5 @@
 ---
+import { links } from "../../data/links";
 import { translator } from "../../i18n";
 
 const t = translator(Astro.currentLocale);
@@ -6,6 +7,7 @@ const t = translator(Astro.currentLocale);
 const copy = t({
   en: {
     label: "Also in Parola",
+    all: "Everything Parola does",
     items: [
       {
         title: "Meetings",
@@ -27,6 +29,7 @@ const copy = t({
   },
   it: {
     label: "Altro in Parola",
+    all: "Tutto quello che fa Parola (in inglese)",
     items: [
       {
         title: "Riunioni",
@@ -62,6 +65,11 @@ const copy = t({
         </div>
       ))}
     </dl>
+    <p class="all">
+      <a class="link" href={links.features} hreflang="en">
+        {copy.all}
+      </a>
+    </p>
   </div>
 </section>
 
@@ -76,6 +84,11 @@ const copy = t({
     gap: 40px clamp(28px, 3.4vw, 48px);
     padding-top: 32px;
     border-top: 1px solid var(--hairline);
+  }
+
+  .all {
+    margin-top: 32px;
+    font-size: 16px;
   }
 
   dt {

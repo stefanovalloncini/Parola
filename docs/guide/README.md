@@ -2,6 +2,10 @@
 
 What people do with Parola on the Mac, one thing per page. A page takes two or three minutes. If you're new, read the first one; the others can wait until you need them.
 
+## At a glance
+
+- [Everything Parola does](features.md): all the features, with a line on each.
+
 ## First steps
 
 - [Your first transcript](first-transcript.md): turn a file, a link or your own voice into text.

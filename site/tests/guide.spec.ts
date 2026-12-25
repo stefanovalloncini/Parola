@@ -62,7 +62,9 @@ test("the menu has every page, marks this one, and leads on to the next", async 
   expect([...listed].sort()).toEqual(paths.slice(1).sort());
   await expect(menu.locator("[aria-current=page]")).toHaveText("Your first transcript");
   await page.locator("article footer").getByRole("link").first().click();
-  await expect(page).toHaveURL(new RegExp(`${listed[1]}$`));
+  await expect(page).toHaveURL(
+    new RegExp(`${listed[listed.indexOf("/guide/first-transcript/") + 1]}$`),
+  );
 });
 
 test("Edit this page names the file the page is made from", async ({ page }) => {

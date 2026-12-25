@@ -44,4 +44,5 @@ Before you add a feature or a setting, read [docs/adding-a-feature.md](docs/addi
 - The subject is one imperative line of about 50 characters with no trailing period. Leave out the body.
 - The only trailer is `Release: minor` for a new feature, or `Release: major` when something people depend on is removed or renamed. Most commits have none. See [docs/versioning.md](docs/versioning.md).
 - A change users would notice adds a line under `## Unreleased` in `CHANGELOG.md`, in the same commit.
+- A new feature also gets its line in `docs/guide/features.md`, which the website shows.
 - Keep plans, notes and review write-ups out of the repository.
