@@ -213,12 +213,15 @@ build_dmg() {
   echo "▶ Checking the signatures, and that nothing private is inside…"
   scripts/check-release.sh "$CONTENTS" "$TEAM_ID"
 
+  echo "▶ Making the DMG. Leave its window alone: what is moved in there is moved in the DMG too…"
   create-dmg --volname "Parola $VERSION" --window-size 540 400 --icon-size 96 \
     --icon "Parola.app" 160 170 --hide-extension "Parola.app" --app-drop-link 380 170 \
     ${HOW_TO_OPEN[@]+"${HOW_TO_OPEN[@]}"} "$DMG" "$CONTENTS"
   if [ "$PREVIEW" -eq 0 ]; then
     codesign --force --timestamp --identifier app.parola.ParolaApp.dmg --sign "$IDENTITY" "$DMG"
   fi
+  echo "▶ Opening the DMG to see that the app is in it…"
+  scripts/check-dmg.sh "$DMG"
   ditto "$BUILD_FOLDER/SourcePackages/artifacts/sparkle/Sparkle/bin" "$SPARKLE_TOOLS"
 }
 
