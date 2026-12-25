@@ -3,6 +3,7 @@ import Testing
 @testable import Parola
 import ParolaCore
 import ParolaDictation
+import ParolaTestSupport
 
 private final class ResolverProbe: @unchecked Sendable {
     private let lock = NSLock()
@@ -82,7 +83,8 @@ struct DictationReleasePathTests {
 
     @Test("fallback release resolves the workflow only for insertion")
     func fallbackResolutions() async throws {
-        let audio = try makeTakeWAV("release-path", seconds: 0.3)
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent("release-path-\(UUID().uuidString).wav")
+        _ = try TestAudio.write(channels: [TestAudio.sine(seconds: 0.3, hz: 220, amplitude: 0.3)], to: audio)
         defer { try? FileManager.default.removeItem(at: audio) }
         try await withMocksCleared([.audioSource, .transcriber]) {
             await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: audio)
