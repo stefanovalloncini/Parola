@@ -1,0 +1,154 @@
+---
+import { guideHome } from "../../data/guide";
+import { contact, links } from "../../data/links";
+import { localeOf, translator } from "../../i18n";
+import TextPage from "./TextPage.astro";
+
+const locale = localeOf(Astro.currentLocale);
+const guide = await guideHome(locale);
+const copy = translator(locale)({
+  en: {
+    title: "Support – Parola",
+    description: "How to get help with Parola on iPhone, iPad and Mac.",
+    heading: "Support",
+    lead: "Help with Parola on iPhone, iPad and Mac.",
+    write: "Write to",
+    issue: contact
+      ? "If you have a GitHub account, you can also open an issue on"
+      : "Open an issue on",
+    maker: "One person makes Parola and answers as time allows.",
+    tell: "It helps to say which device you have, which version of iOS or macOS it runs, and what you did before the problem. Don’t attach a recording you wouldn’t want someone else to hear.",
+    phone: "On iPhone and iPad",
+    answers: [
+      {
+        question: "The words don’t appear while I record",
+        answer:
+          "The speech model may still be downloading. The recording goes on in the meantime, and you can transcribe it later from the library.",
+      },
+      {
+        question: "The text has many mistakes",
+        answer:
+          "In Settings, pick the language you speak, then try a larger model. Parola offers only the models your device has the memory for.",
+      },
+      {
+        question: "Speakers aren’t named",
+        answer:
+          "The iPhone and iPad app doesn’t tell voices apart. It shows the speakers of a transcript made on a Mac.",
+      },
+      {
+        question: "A file wasn’t transcribed",
+        answer:
+          "It stays in the library with the words “Not transcribed”. Open it to see why, and tap Transcribe to try again.",
+      },
+      {
+        question: "I can’t find summaries or chat",
+        answer:
+          "They need Apple Intelligence, which an iPhone 12, for example, doesn’t have. If your device supports it, turn it on in the Settings app.",
+      },
+      {
+        question: "The summary got something wrong",
+        answer:
+          "A language model on your device writes it. Check names and numbers against the transcript. Write Again, in the summary’s menu, makes a new one.",
+      },
+      {
+        question: "I deleted a transcript by mistake",
+        answer:
+          "In the library, tap the three dots, then Recently Deleted. It stays there for 30 days.",
+      },
+    ],
+    mac: "On the Mac",
+    guide: "The guide explains each part of the Mac app:",
+    guideLink: "open the guide",
+  },
+  it: {
+    title: "Assistenza – Parola",
+    description: "Come avere aiuto con Parola su iPhone, iPad e Mac.",
+    heading: "Assistenza",
+    lead: "Aiuto per Parola su iPhone, iPad e Mac.",
+    write: "Scrivi a",
+    issue: contact
+      ? "Se hai un account GitHub, puoi anche aprire una segnalazione su"
+      : "Apri una segnalazione su",
+    maker: "Parola la fa una persona sola, che risponde quando può.",
+    tell: "Aiuta sapere che dispositivo hai, con quale versione di iOS o macOS, e che cosa hai fatto prima del problema. Non allegare una registrazione che non faresti ascoltare ad altri.",
+    phone: "Su iPhone e iPad",
+    answers: [
+      {
+        question: "Le parole non compaiono mentre registro",
+        answer:
+          "Forse il modello vocale si sta ancora scaricando. Intanto la registrazione continua, e puoi trascriverla dopo dalla libreria.",
+      },
+      {
+        question: "Il testo ha molti errori",
+        answer:
+          "Nelle Impostazioni scegli la lingua in cui parli, poi prova un modello più grande. Parola propone solo i modelli per cui il tuo dispositivo ha abbastanza memoria.",
+      },
+      {
+        question: "Chi parla non ha un nome",
+        answer:
+          "L’app per iPhone e iPad non distingue le voci. Mostra chi parla nelle trascrizioni fatte su un Mac.",
+      },
+      {
+        question: "Un file non è stato trascritto",
+        answer:
+          "Resta nella libreria con la scritta “Non trascritta”. Aprilo per vedere perché, e tocca Trascrivi per riprovare.",
+      },
+      {
+        question: "Non trovo i riassunti o la chat",
+        answer:
+          "Hanno bisogno di Apple Intelligence, che un iPhone 12, per esempio, non ha. Se il tuo dispositivo è compatibile, attivala nell’app Impostazioni.",
+      },
+      {
+        question: "Il riassunto contiene un errore",
+        answer:
+          "Lo scrive un modello linguistico sul tuo dispositivo. Confronta nomi e numeri con la trascrizione. Riscrivi, nel menu del riassunto, ne fa uno nuovo.",
+      },
+      {
+        question: "Ho eliminato una trascrizione per sbaglio",
+        answer:
+          "Nella libreria tocca i tre puntini, poi Eliminati di recente. Resta lì per 30 giorni.",
+      },
+    ],
+    mac: "Sul Mac",
+    guide: "La guida spiega ogni parte dell’app per Mac:",
+    guideLink: guide.locale === "it" ? "apri la guida" : "apri la guida (in inglese)",
+  },
+});
+---
+
+<TextPage title={copy.title} description={copy.description} heading={copy.heading} lead={copy.lead}>
+  <div class="ask">
+    <p>
+      {contact && (
+        <Fragment>
+          {copy.write} <a href={`mailto:${contact}`}>{contact}</a>.{" "}
+        </Fragment>
+      )}
+      {copy.issue} <a href={links.feedback}>GitHub</a>. {copy.maker}
+    </p>
+    <p>{copy.tell}</p>
+  </div>
+
+  <h2>{copy.phone}</h2>
+  {copy.answers.map(({ question, answer }) => (
+    <Fragment>
+      <h3>{question}</h3>
+      <p>{answer}</p>
+    </Fragment>
+  ))}
+
+  <h2>{copy.mac}</h2>
+  <p>
+    {copy.guide}{" "}
+    <a href={guide.href} hreflang={guide.locale}>
+      {copy.guideLink}
+    </a>
+    .
+  </p>
+</TextPage>
+
+<style>
+  .ask {
+    margin-top: 32px;
+  }
+</style>

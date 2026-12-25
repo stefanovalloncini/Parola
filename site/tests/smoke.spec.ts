@@ -3,9 +3,11 @@ import { expect, test } from "@playwright/test";
 const pages = [
   { path: "/", lang: "en" },
   { path: "/privacy/", lang: "en" },
+  { path: "/support/", lang: "en" },
   { path: "/404", lang: "en" },
   { path: "/it/", lang: "it" },
   { path: "/it/privacy/", lang: "it" },
+  { path: "/it/support/", lang: "it" },
   { path: "/it/404.html", lang: "it" },
 ];
 const homes = ["/", "/it/"];

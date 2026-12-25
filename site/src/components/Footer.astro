@@ -41,6 +41,7 @@ const year = new Date().getFullYear();
       <a href={links.changelog}>{t({ en: "What’s new", it: "Novità" })}</a>
       <a href={links.releases}>{t({ en: "Releases", it: "Versioni" })}</a>
       <a href={pathFor(locale, "/privacy/")}>Privacy</a>
+      <a href={pathFor(locale, "/support/")}>{t({ en: "Support", it: "Assistenza" })}</a>
       <a href={links.feedback}>Feedback</a>
       <a href={switchTo} hreflang={other} lang={other}>
         {other === "it" ? "Italiano" : "English"}

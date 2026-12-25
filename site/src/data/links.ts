@@ -5,6 +5,9 @@ const repository = "https://github.com/stefanovalloncini/Parola";
 // Set to true when the first signed build is on the Releases page.
 export const released: boolean = false;
 
+// The address on the support and privacy pages. Without one they name GitHub only.
+export const contact: string = "";
+
 export const links = {
   repository,
   releases: `${repository}/releases`,

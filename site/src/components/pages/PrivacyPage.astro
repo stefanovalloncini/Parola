@@ -1,7 +1,7 @@
 ---
-import { links } from "../../data/links";
+import { contact, links } from "../../data/links";
 import { translator } from "../../i18n";
-import Base from "../../layouts/Base.astro";
+import TextPage from "./TextPage.astro";
 
 const t = translator(Astro.currentLocale);
 const copy = t({
@@ -9,7 +9,7 @@ const copy = t({
     title: "Privacy – Parola",
     description: "What Parola and this website do with your data.",
     lead: "Parola is built to keep your recordings and transcripts on your device.",
-    updated: "Last updated 24 December 2026.",
+    updated: "Last updated 25 December 2026.",
     app: "The Mac app",
     local:
       "Parola transcribes on your Mac, and your audio stays there unless you choose online transcription for files, described below. There is no account, and Parola sends no analytics, crash reports or usage data anywhere.",
@@ -47,13 +47,14 @@ const copy = t({
     siteText:
       "This website sets no cookies and loads nothing from other servers. Its fonts and images come from this site too.",
     questions: "Questions",
+    write: "Write to",
     ask: "Open an issue on",
   },
   it: {
     title: "Privacy – Parola",
     description: "Cosa fanno Parola e questo sito con i tuoi dati.",
     lead: "Parola nasce per tenere le tue registrazioni e trascrizioni sul tuo dispositivo.",
-    updated: "Ultimo aggiornamento: 24 dicembre 2026.",
+    updated: "Ultimo aggiornamento: 25 dicembre 2026.",
     app: "L’app per Mac",
     local:
       "Parola trascrive sul tuo Mac e il tuo audio resta lì, a meno che tu non scelga la trascrizione online per i file, descritta più sotto. Non serve un account e Parola non invia da nessuna parte statistiche, rapporti sugli arresti anomali o dati d’uso.",
@@ -91,97 +92,58 @@ const copy = t({
     siteText:
       "Questo sito non usa cookie e non carica nulla da altri server. Anche i caratteri e le immagini arrivano da qui.",
     questions: "Domande",
+    write: "Scrivi a",
     ask: "Apri una segnalazione su",
   },
 });
 ---
 
-<Base title={copy.title} description={copy.description}>
-  <article class="narrow legal">
-    <h1 class="t-title">Privacy</h1>
-    <p class="t-lead">{copy.lead}</p>
-    <p class="updated">{copy.updated}</p>
+<TextPage title={copy.title} description={copy.description} heading="Privacy" lead={copy.lead}>
+  <p class="updated">{copy.updated}</p>
 
-    <h2>{copy.app}</h2>
-    <p>{copy.local}</p>
-    <p>{copy.online}</p>
-    <ul>
-      {copy.reasons.map((reason) => (
-        <li>{reason}</li>
-      ))}
-    </ul>
-    <p>{copy.apple}</p>
-    <p>{copy.programs}</p>
-    <p>{copy.log}</p>
-
-    <h2>{copy.mobile}</h2>
-    <p>{copy.mobileLocal}</p>
-    <p>{copy.mobileOnline}</p>
-    <ul>
-      {copy.mobileReasons.map((reason) => (
-        <li>{reason}</li>
-      ))}
-    </ul>
-    {copy.mobileRest.map((text) => (
-      <p>{text}</p>
+  <h2>{copy.app}</h2>
+  <p>{copy.local}</p>
+  <p>{copy.online}</p>
+  <ul>
+    {copy.reasons.map((reason) => (
+      <li>{reason}</li>
     ))}
+  </ul>
+  <p>{copy.apple}</p>
+  <p>{copy.programs}</p>
+  <p>{copy.log}</p>
 
-    <h2>{copy.site}</h2>
-    <p>{copy.siteText}</p>
+  <h2>{copy.mobile}</h2>
+  <p>{copy.mobileLocal}</p>
+  <p>{copy.mobileOnline}</p>
+  <ul>
+    {copy.mobileReasons.map((reason) => (
+      <li>{reason}</li>
+    ))}
+  </ul>
+  {copy.mobileRest.map((text) => (
+    <p>{text}</p>
+  ))}
 
-    <h2>{copy.questions}</h2>
-    <p>
-      {copy.ask} <a href={links.feedback}>GitHub</a>.
-    </p>
-  </article>
-</Base>
+  <h2>{copy.site}</h2>
+  <p>{copy.siteText}</p>
+
+  <h2>{copy.questions}</h2>
+  <p>
+    {contact && (
+      <Fragment>
+        {copy.write} <a href={`mailto:${contact}`}>{contact}</a>.{" "}
+      </Fragment>
+    )}
+    {copy.ask} <a href={links.feedback}>GitHub</a>.
+  </p>
+</TextPage>
 
 <style>
-  .legal {
-    padding-block: clamp(56px, 8vw, 112px);
-  }
-
-  .legal .t-lead {
-    margin-top: 16px;
-  }
-
-  .legal .updated {
+  .updated {
     margin-top: 10px;
     margin-bottom: 40px;
     font-size: 14px;
     color: var(--muted);
-  }
-
-  h2 {
-    margin: 40px 0 12px;
-    font-family: var(--font-display);
-    font-size: 24px;
-    font-weight: 650;
-    letter-spacing: -0.018em;
-    color: var(--ink);
-  }
-
-  p:not(.t-lead),
-  li {
-    max-width: 38em;
-    color: var(--ink-body);
-  }
-
-  p + p {
-    margin-top: 14px;
-  }
-
-  ul {
-    margin: 14px 0;
-    display: grid;
-    gap: 10px;
-    padding-left: 1.2em;
-    list-style: disc;
-  }
-
-  a {
-    color: var(--link);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
 </style>

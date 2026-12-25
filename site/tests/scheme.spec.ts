@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-const pages = ["/", "/privacy/", "/404", "/it/", "/it/privacy/", "/it/404.html"];
+const pages = [
+  "/",
+  "/privacy/",
+  "/support/",
+  "/404",
+  "/it/",
+  "/it/privacy/",
+  "/it/support/",
+  "/it/404.html",
+];
 
 function channels(color: string): number[] {
   return (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
