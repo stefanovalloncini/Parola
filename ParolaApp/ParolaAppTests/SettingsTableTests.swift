@@ -252,7 +252,6 @@ struct SettingsTableTests {
             "karaokeHighlight": .bool(true),
             "seekOnDoubleClick": .bool(false),
             "generateCardMetadata": .bool(true),
-            "showAITitles": .bool(true),
             "showAISummaries": .bool(true),
             "customTitlePrompt": .string(""),
             "customSummaryPrompt": .string(""),
@@ -425,7 +424,7 @@ struct SettingsTableTests {
         "liveCaptions.fontSize", "liveCaptions.opacity", "presenter.fontSize",
         "introductionComplete", "modelOfferDeclined", "shortcutsSidebarCollapsed", "recordingPillOrigin", "dictationHUDSpots",
         "inspectorDetailsExpanded", "inspectorInsightsExpanded", "settingsParts", "videoCaptionSize", "videoCaptionSpeakerNames", "showTips",
-        "showTitlesInWidgets", "SUAutomaticallyUpdate",
+        "showTitlesInWidgets", "SUAutomaticallyUpdate", "showAITitles",
     ]
 
     private static let fallbackWhereLaunchStoresNothing: [String: Scalar] = [
@@ -462,6 +461,7 @@ struct SettingsTableTests {
         "videoCaptionSpeakerNames": .bool(false),
         "showTips": .bool(true),
         "showTitlesInWidgets": .bool(true),
+        "showAITitles": .bool(true),
         "SUAutomaticallyUpdate": .bool(false),
     ]
 

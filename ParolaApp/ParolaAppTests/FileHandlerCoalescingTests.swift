@@ -160,7 +160,7 @@ struct FileHandlerCoalescingTests {
         let progress = model.makeFileProgressCoalescer(runToken: token)
         let stage = model.makeFileStageHandler(fileURL: URL(fileURLWithPath: "/tmp/FileHandlerCoalescingTests/again.wav"), runToken: token)
         stage(.transcribing)
-        model.makeFileLinesHandler(runToken: token)([LiveLine(start: 0, text: "Hello")])
+        model.makeFileLinesHandler(runToken: token)((0..<5).map { LiveLine(start: Double($0), text: "Hello") })
         progress.send(70)
         #expect(await waitUntil { model.fileTranscribeFraction == 0.7 && !model.liveRun.transcript.segments.isEmpty })
 
