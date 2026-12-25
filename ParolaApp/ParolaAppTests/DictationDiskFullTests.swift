@@ -32,6 +32,7 @@ extension TranscriberMockSuites {
             try await withMocksCleared([.transcriber]) {
                 await installMockTranscriber(segments: [(0, 1, "what was saved")])
                 let file = try makeTakeWAV("cut", prefix: RecordingScratch.dictationPrefix)
+                try TestAudio.tone(seconds: 0.3, hz: 220, amplitude: 0.3, at: file)
                 defer { try? FileManager.default.removeItem(at: file) }
                 let recorder = recorder(cutting: file)
                 try await recorder.start()

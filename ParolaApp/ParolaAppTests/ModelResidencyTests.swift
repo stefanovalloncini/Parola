@@ -900,6 +900,7 @@ extension TranscriberMockSuites {
         @Test("a finished fallback transcription tells the app its run ended")
         func fallbackRunEndIsReported() async throws {
             let audio = try makeTakeWAV("fallback-run-end", seconds: 0.3)
+            try TestAudio.tone(seconds: 0.3, hz: 220, amplitude: 0.3, at: audio)
             defer { try? FileManager.default.removeItem(at: audio) }
             try await withMocksCleared([.audioSource, .transcriber]) {
                 await MockAudioSourceRegistry.shared.install(kind: .mic, fixtureURL: audio)
