@@ -39,6 +39,8 @@ the build and the Playwright tests.
 
 - `docs/guide/README.md` is the list of pages. Its headings and links are the menu beside each page and the order of
   "Next". A page it doesn't list stops the build.
+- `src/data/technical.ts` names the files of `docs/` that are shown with the guide, such as `cli.md`. They are in the
+  same list.
 - A link to another file of the repository leads to GitHub, one to another page of the guide stays on the website. A link
   to a file or a heading that isn't there stops the build.
 - A picture is a capture from `src/assets/shots/`, linked as `../../site/src/assets/shots/<view>-light.png` with a text

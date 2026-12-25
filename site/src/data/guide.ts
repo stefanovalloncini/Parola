@@ -3,12 +3,22 @@ import { getCollection, type CollectionEntry } from "astro:content";
 import { pathFor, type Locale } from "../i18n";
 import { links } from "./links";
 import { shotNamed, type Shot } from "./shots";
+import { technical } from "./technical";
 
 type Entry = CollectionEntry<"guide">;
 
 const contents = "README";
 const folder = "docs/guide/";
 const website = "https://parola.stefanovalloncini.com/";
+
+const fileOf = (id: string) => `${technical.includes(id) ? "docs/" : folder}${id}.md`;
+
+/** The page made from a file of the repository, when the website has one. */
+function idFrom(path: string): string | undefined {
+  if (!path.endsWith(".md")) return undefined;
+  if (path.startsWith(folder)) return path.slice(folder.length, -".md".length);
+  return technical.find((id) => path === fileOf(id));
+}
 
 /** A line of the guide's list of pages, which docs/guide/README.md holds. */
 export interface GuideLink {
@@ -70,7 +80,7 @@ function groupsIn(body: string, locale: Locale, all: Map<string, Entry>): GuideG
   const groups = body.split(/^## /m).slice(1);
   return groups.map((group) => ({
     title: group.split("\n")[0]?.trim() ?? "",
-    pages: [...group.matchAll(/^- \[(.+?)\]\((?:\.\.\/)?([\w-]+)\.md\): (.+)$/gm)].map(
+    pages: [...group.matchAll(/^- \[(.+?)\]\((?:\.\.\/)*([\w-]+)\.md\): (.+)$/gm)].map(
       ([, title = "", slug = "", note = ""]) => {
         if (!all.has(slug))
           throw new Error(`${folder}README.md lists ${slug}.md, which isn't there.`);
@@ -92,14 +102,14 @@ function resolve(href: string, from: Entry, all: Map<string, Entry>): string {
   if (href.startsWith("#")) return href;
   if (href.startsWith(website)) return `/${href.slice(website.length)}`;
   if (/^[a-z]+:/i.test(href)) return href;
-  const { pathname, hash } = new URL(href, `file:///${folder}${from.id}.md`);
+  const { pathname, hash } = new URL(href, `file:///${fileOf(from.id)}`);
   const path = decodeURIComponent(pathname.slice(1));
-  const problem = `${folder}${from.id}.md links to ${href}, which isn't there.`;
-  if (!path.startsWith(folder) || !path.endsWith(".md")) {
+  const problem = `${fileOf(from.id)} links to ${href}, which isn't there.`;
+  const id = idFrom(path);
+  if (!id) {
     if (!existsSync(`../${path}`)) throw new Error(problem);
     return `${links.repository}/blob/main/${path}${hash}`;
   }
-  const id = path.slice(folder.length, -".md".length);
   const target = all.get(id);
   const headings = (target?.rendered?.metadata?.["headings"] ?? []) as { slug: string }[];
   if (!target || (hash && !headings.some(({ slug }) => slug === hash.slice(1)))) {
@@ -119,7 +129,7 @@ function pictureFrom(json: string, from: Entry): GuidePicture {
   const { src, alt } = JSON.parse(attribute(json)) as { src: string; alt?: string };
   const shot = shotNamed(src.replace(/^.*\/shots\//, "").replace(/-light\.png$/, ""));
   if (!shot || !alt)
-    throw new Error(`${folder}${from.id}.md: ${src} needs a light capture and a text.`);
+    throw new Error(`${fileOf(from.id)}: ${src} needs a light capture and a text.`);
   return { shot, alt };
 }
 
@@ -130,6 +140,7 @@ function partsOf(entry: Entry, all: Map<string, Entry>): (string | GuidePicture)
       (_, href: string) => `href="${resolve(attribute(href), entry, all)}"`,
     )
     .replaceAll(" ▸ ", "\u00a0▸ ")
+    .replace(/<pre(?![^>]*tabindex)/g, '<pre tabindex="0"')
     .replace(/<table>[\s\S]*?<\/table>/g, '<div class="table">$&</div>');
   return html
     .split(/<p>\s*<img __ASTRO_IMAGE_="([^"]+)"[^>]*>\s*<\/p>/)
@@ -154,10 +165,10 @@ export async function guidePages(locale: Locale): Promise<GuidePageData[]> {
     const [heading = "", lead = ""] = (entry.body ?? "").trim().split(/\n{2,}/);
     return {
       slug,
-      title: heading.replace(/^# /, ""),
+      title: plain(heading.replace(/^# /, "")),
       description: plain(lead),
       parts: partsOf(entry, all),
-      edit: `${links.repository}/edit/main/${folder}${entry.id}.md`,
+      edit: `${links.repository}/edit/main/${fileOf(entry.id)}`,
       groups,
       next: order[place + 1],
     };

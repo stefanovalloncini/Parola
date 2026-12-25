@@ -20,8 +20,8 @@ export const links = {
   translations: `${repository}/blob/main/CONTRIBUTING.md#translations`,
   whisperKit: "https://github.com/argmaxinc/WhisperKit",
   fluidAudio: "https://github.com/FluidInference/FluidAudio",
-  mcpDocs: `${repository}/blob/main/docs/mcp.md`,
-  deploymentDocs: `${repository}/blob/main/docs/deployment.md`,
+  mcpDocs: "/guide/mcp/",
+  deploymentDocs: "/guide/deployment/",
   issues: `${repository}/issues`,
   feedback: `${repository}/issues/new`,
 } as const;

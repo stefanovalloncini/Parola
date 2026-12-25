@@ -1,6 +1,6 @@
 # The Parola guide
 
-What people do with Parola on the Mac, one thing per page. A page takes two or three minutes. If you're new, read the first one; the others can wait until you need them.
+What people do with Parola on the Mac, one thing per page. A page takes two or three minutes. If you're new, start with [your first transcript](first-transcript.md); the others can wait until you need them.
 
 ## At a glance
 
@@ -32,3 +32,13 @@ What people do with Parola on the Mac, one thing per page. A page takes two or t
 - [When something goes wrong](when-something-goes-wrong.md): no sound, no text, a lost recording.
 - [Keyboard shortcuts](keyboard-shortcuts.md): all of them.
 - [iPhone and iPad](iphone-and-ipad.md): what the smaller app does and doesn't do.
+
+## For developers and IT
+
+- [The parola command](../cli.md): transcribe, record and read the library from Terminal.
+- [MCP server](../mcp.md): let Claude, Codex, Cursor and other programs use Parola.
+- [parola:// links](../links.md): open a part of the app or start a recording from a link.
+- [Webhooks](../webhooks.md): the JSON Parola posts for a finished transcript.
+- [Speech engines](../engines.md): what each one can do, and the files a model of your own needs.
+- [Accuracy](../accuracy.md): how many words each model gets wrong, and how we measured it.
+- [Managed deployment](../deployment.md): set defaults and switch features off on a company's Macs.

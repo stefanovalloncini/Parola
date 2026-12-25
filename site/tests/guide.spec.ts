@@ -1,11 +1,13 @@
 import { existsSync, readdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { technical } from "../src/data/technical";
 
 const source = "../docs/guide";
 const slugs = readdirSync(source)
   .filter((name) => name.endsWith(".md") && name !== "README.md")
-  .map((name) => name.replace(/\.md$/, ""));
+  .map((name) => name.replace(/\.md$/, ""))
+  .concat(technical);
 const paths = ["/guide/", ...slugs.map((slug) => `/guide/${slug}/`)];
 
 for (const path of paths) {
@@ -71,7 +73,7 @@ test("Edit this page names the file the page is made from", async ({ page }) => 
   for (const slug of slugs) {
     await page.goto(`/guide/${slug}/`);
     const href = await page.getByRole("link", { name: "Edit this page" }).getAttribute("href");
-    const file = /\/edit\/main\/(docs\/guide\/.+)$/.exec(href ?? "")?.[1] ?? "";
+    const file = /\/edit\/main\/(docs\/.+)$/.exec(href ?? "")?.[1] ?? "";
     expect(existsSync(`../${file}`), href ?? slug).toBe(true);
   }
 });
@@ -116,6 +118,9 @@ for (const path of [
   "/guide/first-transcript/",
   "/guide/keyboard-shortcuts/",
   "/guide/automation/",
+  "/guide/features/",
+  "/guide/mcp/",
+  "/guide/accuracy/",
 ]) {
   test(`${path} has no axe violations`, async ({ page }) => {
     await page.goto(path);
