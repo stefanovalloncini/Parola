@@ -220,7 +220,9 @@ private struct WordEditor: View {
                 Toggle("Regex", isOn: Binding(get: { rule.regex }, set: { rule.setRegex($0) }))
             }
             Section {
-                LabeledContent("Used") { Text(rule.hitCount, format: .number) }
+                if rule.hitCount > 0 {
+                    LabeledContent("Used") { Text(rule.hitCount, format: .number) }
+                }
                 Text(lastUsed)
                     .foregroundStyle(.secondary)
                 if rule.source == .learned {

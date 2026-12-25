@@ -302,17 +302,18 @@ struct TranscriptDetailView: View {
                 .opacity(titleVisible ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: titleVisible)
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if model.intelligence.isOffered { promptMenu(loaded) }
-            if model.intelligence.isOffered || hasChat {
-                Button { showingChat = true } label: {
-                    Image(systemName: "bubble.left.and.text.bubble.right")
+        if !transcriptIsEmpty {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if model.intelligence.isOffered { promptMenu(loaded) }
+                if model.intelligence.isOffered || hasChat {
+                    Button { showingChat = true } label: {
+                        Image(systemName: "bubble.left.and.text.bubble.right")
+                    }
+                    .accessibilityLabel(Text("Chat"))
                 }
-                .disabled(transcriptIsEmpty)
-                .accessibilityLabel(Text("Chat"))
+                ShareLink(item: shareText)
+                    .disabled(shareText.isEmpty)
             }
-            ShareLink(item: shareText)
-                .disabled(shareText.isEmpty)
         }
         ToolbarItem(placement: .topBarTrailing) {
             moreMenu(loaded)
@@ -338,7 +339,7 @@ struct TranscriptDetailView: View {
                 Image(systemName: "sparkles")
             }
         }
-        .disabled(model.isRunningPrompt || transcriptIsEmpty)
+        .disabled(model.isRunningPrompt)
         .accessibilityLabel(Text("Prompts"))
     }
 

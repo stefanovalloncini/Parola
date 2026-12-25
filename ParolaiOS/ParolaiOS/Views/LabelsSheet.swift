@@ -23,8 +23,7 @@ struct LabelsSheet: View {
                         TextField("New Label", text: $newName)
                             .submitLabel(.done)
                             .onSubmit(add)
-                        Button("Add", action: add)
-                            .disabled(cleanedName.isEmpty)
+                        if !cleanedName.isEmpty { Button("Add", action: add) }
                     }
                 }
                 if !names.isEmpty {
