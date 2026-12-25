@@ -9,7 +9,7 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <!-- New items go directly below this line, newest first. -->
         <item>
             <title>Version 1.1.0</title>
-            <pubDate>Fri, 25 Dec 2026 14:39:39 +0000</pubDate>
+            <pubDate>Fri, 25 Dec 2026 14:52:28 +0000</pubDate>
             <sparkle:version>5954</sparkle:version>
             <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
@@ -25,10 +25,10 @@ The changes you are most likely to notice:
 - The Library can list your next meetings from the calendar, and Join & Record opens the call and records it.
 - Qwen3.5 4B, a language model you can download, writes summaries and answers on your Mac. Hide personal data puts placeholders in what you export, copy or send.
 ]]></description>
-            <enclosure url="https://github.com/stefanovalloncini/Parola/releases/download/v1.1.0/Parola-1.1.0.dmg" sparkle:edSignature="vm+i05L51o1T3AiqE2NK+viLuL+81FlE1AlrWsG5nvLlkrW3NMABahO4UcJHN1R9BzGLnKJUlujUUqLds9UAAg==" length="86430843" type="application/octet-stream"></enclosure>
+            <enclosure url="https://github.com/stefanovalloncini/Parola/releases/download/v1.1.0/Parola-1.1.0.dmg" sparkle:edSignature="gf4zc/FIOmo1Oec+ijcUjfA/ZWElHwxE1jcIEwxDJhyDzoqtABfWtLGyS+9lpyociBJfNw8fQGmsSbaHW8EEBQ==" length="86430605" type="application/octet-stream"></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: VjITf7vBX9bpKJrwQCSdqoVOlIkfJgexcbhyi5rE+YEv3Z/RAoFYktAYFOsbz1Zw2UbsIZCqCsYq3TGDxmG3AQ==
+edSignature: ACD+y4StGHWie//0RA2ETGFFhPHqVPZvbTt/jnaDwCwDJwmwCBiQCpZREDq+/p2wRcsNu0lriQi7+utr2v4jCQ==
 length: 2594
 -->
