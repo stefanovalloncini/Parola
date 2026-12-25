@@ -13,9 +13,7 @@ const copy = translator(locale)({
     heading: "Support",
     lead: "Help with Parola on iPhone, iPad and Mac.",
     write: "Write to",
-    issue: contact
-      ? "If you have a GitHub account, you can also open an issue on"
-      : "Open an issue on",
+    issue: "If you have a GitHub account, you can also open an issue on",
     maker: "One person makes Parola and answers as time allows.",
     tell: "It helps to say which device you have, which version of iOS or macOS it runs, and what you did before the problem. Don’t attach a recording you wouldn’t want someone else to hear.",
     phone: "On iPhone and iPad",
@@ -66,9 +64,7 @@ const copy = translator(locale)({
     heading: "Assistenza",
     lead: "Aiuto per Parola su iPhone, iPad e Mac.",
     write: "Scrivi a",
-    issue: contact
-      ? "Se hai un account GitHub, puoi anche aprire una segnalazione su"
-      : "Apri una segnalazione su",
+    issue: "Se hai un account GitHub, puoi anche aprire una segnalazione su",
     maker: "Parola la fa una persona sola, che risponde quando può.",
     tell: "Aiuta sapere che dispositivo hai, con quale versione di iOS o macOS, e che cosa hai fatto prima del problema. Non allegare una registrazione che non faresti ascoltare ad altri.",
     phone: "Su iPhone e iPad",
@@ -119,12 +115,8 @@ const copy = translator(locale)({
 <TextPage title={copy.title} description={copy.description} heading={copy.heading} lead={copy.lead}>
   <div class="ask">
     <p>
-      {contact && (
-        <Fragment>
-          {copy.write} <a href={`mailto:${contact}`}>{contact}</a>.{" "}
-        </Fragment>
-      )}
-      {copy.issue} <a href={links.feedback}>GitHub</a>. {copy.maker}
+      {copy.write} <a href={`mailto:${contact}`}>{contact}</a>. {copy.issue}{" "}
+      <a href={links.feedback}>GitHub</a>. {copy.maker}
     </p>
     <p>{copy.tell}</p>
   </div>

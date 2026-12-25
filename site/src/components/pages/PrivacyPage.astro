@@ -48,7 +48,7 @@ const copy = t({
       "This website sets no cookies and loads nothing from other servers. Its fonts and images come from this site too.",
     questions: "Questions",
     write: "Write to",
-    ask: "Open an issue on",
+    ask: "or open an issue on",
   },
   it: {
     title: "Privacy – Parola",
@@ -93,7 +93,7 @@ const copy = t({
       "Questo sito non usa cookie e non carica nulla da altri server. Anche i caratteri e le immagini arrivano da qui.",
     questions: "Domande",
     write: "Scrivi a",
-    ask: "Apri una segnalazione su",
+    ask: "o apri una segnalazione su",
   },
 });
 ---
@@ -130,12 +130,8 @@ const copy = t({
 
   <h2>{copy.questions}</h2>
   <p>
-    {contact && (
-      <Fragment>
-        {copy.write} <a href={`mailto:${contact}`}>{contact}</a>.{" "}
-      </Fragment>
-    )}
-    {copy.ask} <a href={links.feedback}>GitHub</a>.
+    {copy.write} <a href={`mailto:${contact}`}>{contact}</a> {copy.ask}{" "}
+    <a href={links.feedback}>GitHub</a>.
   </p>
 </TextPage>
 
