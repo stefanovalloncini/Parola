@@ -198,6 +198,9 @@ struct RecentlyDeletedView: View {
             }
             Spacer(minLength: 0)
         }
+        // Beside a keyboard an iPad fills a selected row with the accent, and the days on it can't be read.
+        .foregroundStyle(Color.primary, Color.secondary)
+        .listRowBackground(selected.contains(entry.id) ? DS.Color.selectionWash : Color.clear)
         .padding(.vertical, DS.Spacing.tight)
         .listRowInsets(EdgeInsets(top: 6, leading: DS.Layout.screenMargin, bottom: 6, trailing: DS.Layout.screenMargin))
         .listRowSeparator(.hidden)
