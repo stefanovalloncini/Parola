@@ -217,7 +217,8 @@ struct TranscriptToolbarTests {
     func formatIsOffOutsideTheTranscript() async {
         await withIsolatedDefaults { defaults in
             let model = makeModel(defaults)
-            let hosted = host(model)
+            // Wide enough for Aa to have a place of its own; narrower, it is under More.
+            let hosted = host(model, width: 1700)
             defer { hosted.close() }
             let drawn = await waitUntil { element(Self.format, in: hosted) != nil }
             #expect(drawn)
